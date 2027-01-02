@@ -36,6 +36,11 @@ vi.mock('@/components/providers/auth-session-provider', () => ({
   }),
 }));
 
+const mockRequestLogin = vi.fn((): Promise<boolean> => new Promise<boolean>(() => undefined));
+vi.mock('@/components/providers/login-prompt-provider', () => ({
+  useLoginPrompt: () => ({ requestLogin: mockRequestLogin }),
+}));
+
 // Feed wires useAIFilter (via EventDiscoveryPanel's showAITrigger). Mock the API-key
 // gate so the AI trigger actually renders under the same conditions Discovery's does.
 vi.mock('@/features/onboarding/use-has-api-key', () => ({
@@ -127,6 +132,7 @@ let mockEventsItems: any[] = [
 let mockSubscriptions: any[] = [];
 let mockHasMore = false;
 let shouldRejectToggle = false;
+let mockRole: 'user' | 'moderator' = 'user';
 
 let mockRequestSpy = vi.fn().mockImplementation(async (document: any, variables: any) => {
   const queryStr = JSON.stringify(document);
@@ -136,15 +142,21 @@ let mockRequestSpy = vi.fn().mockImplementation(async (document: any, variables:
     };
   }
 
+  if (queryStr.includes('query me {')) {
+    return { me: { id: 'user-1', email: 'user@test.dev', role: mockRole } };
+  }
+
   if (queryStr.includes('toggleFavorite')) {
     if (shouldRejectToggle) {
       throw new Error('toggleFavorite mutation failed');
     }
-    const item = mockEventsItems.find((e) => e.id === variables.eventId);
+    // The client is called with one object ({ document, variables }), so `variables` can be missing here.
+    const eventId = variables?.eventId ?? document?.variables?.eventId;
+    const item = mockEventsItems.find((e) => e.id === eventId);
     const nextFavorited = item ? !item.isFavorited : true;
     return {
       toggleFavorite: {
-        eventId: variables.eventId,
+        eventId,
         isFavorited: nextFavorited,
         favoriteCount: Math.max(0, (item?.favoriteCount ?? 0) + (nextFavorited ? 1 : -1)),
       },
@@ -214,6 +226,7 @@ afterEach(() => {
   mockSubscriptions = [];
   mockHasMore = false;
   shouldRejectToggle = false;
+  mockRole = 'user';
   if ((global as any).__resetNuqsStore) {
     (global as any).__resetNuqsStore();
   }
@@ -244,13 +257,15 @@ function renderWithProviders() {
 }
 
 describe('FeedContent', () => {
-  it('redirects unauthenticated users to /login and does not render content', async () => {
+  it('makes no request and draws nothing without a session (the sign-in popup is the page gate\'s, feed-gate.test.tsx)', async () => {
     mockSession = null;
 
     const { container } = renderWithProviders();
 
+    // Settled state, not a wall-clock wait: the queries are disabled without a session, so none is loading or fetching.
     await waitFor(() => {
-      expect(mockRouterPush).toHaveBeenCalledWith('/login');
+      expect(lastQueryClient!.isFetching()).toBe(0);
+      expect(lastQueryClient!.getQueryCache().findAll().every((query) => query.state.fetchStatus === 'idle')).toBe(true);
     });
 
     expect(mockRequestSpy).not.toHaveBeenCalled();
@@ -298,8 +313,50 @@ describe('FeedContent', () => {
     expect(screen.getByRole('button', { name: 'Filter with AI' })).toBeInTheDocument();
   });
 
-  it('renders empty feed state with subscribe CTA when feed query returns no events', async () => {
+  // Story 11.28 (AC 6, 11): the AI button says "coming soon" and sends no mutation.
+  it('shows the coming-soon message when the AI button is clicked and sends no resolvePromptToEventFilter request', async () => {
+    renderWithProviders();
+    await waitFor(() => {
+      expect(screen.getByText('Event Feed 1')).toBeInTheDocument();
+    });
+    openFilterDrawer();
+    fireEvent.click(screen.getByRole('button', { name: 'Filter with AI' }));
+    expect(await screen.findByText('AI filters are coming soon.')).toBeInTheDocument();
+    expect(mockRequestSpy.mock.calls.some((args: any[]) => /resolvePromptToEventFilter/.test(String(args[0])))).toBe(false);
+  });
+
+  // Story 11.28 (Task 3.4, review patch): the new values are offered by the feed's lists and a pick reaches the feed query.
+  it.each([
+    [/^Type/, 'Activity', 'ACTIVITY'],
+    [/^Type/, 'Public Service', 'PUBLIC_SERVICE'],
+    [/^Category/, 'Parenting', 'PARENTING'],
+    [/^Category/, 'Nature & Adventure', 'NATURE_AND_ADVENTURE'],
+  ])('offers %s option "%s" and picking it reaches the feed query as %s', async (accordion, label, value) => {
+    renderWithProviders();
+    await waitFor(() => {
+      expect(screen.getByText('Event Feed 1')).toBeInTheDocument();
+    });
+    openFilterDrawer();
+    fireEvent.click(screen.getByRole('button', { name: accordion }));
+    mockRequestSpy.mockClear();
+    fireEvent.click(await screen.findByRole('button', { name: label }));
+    await waitFor(() => expect(JSON.stringify(mockRequestSpy.mock.calls.at(-1)?.[1]?.query)).toContain(value));
+  });
+
+  it('asks a regular user with an empty feed to browse events, never to follow accounts', async () => {
     mockEventsItems = [];
+
+    renderWithProviders();
+
+    const ctaButton = await screen.findByRole('link', { name: 'Browse events' });
+    expect(ctaButton).toHaveAttribute('href', '/');
+    expect(screen.getByText('Your feed is empty.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Manage Subscriptions' })).not.toBeInTheDocument();
+  });
+
+  it('renders empty feed state with subscribe CTA for a moderator when feed query returns no events', async () => {
+    mockEventsItems = [];
+    mockRole = 'moderator';
 
     renderWithProviders();
 
@@ -575,5 +632,28 @@ describe('FeedContent - Story 9.4a (AI filter expression wiring)', () => {
 
     const secondQuery = mockRequestSpy.mock.calls[mockRequestSpy.mock.calls.length - 1][1]?.query;
     expect(secondQuery).not.toEqual(firstQuery);
+  });
+
+  it('a favorite written on the feed reaches the frozen Discovery card (slice review C17 round 2, item 2)', async () => {
+    mockEventsItems = [
+      {
+        id: 'evt-1', eventName: 'Event Feed 1', slug: 'event-feed-1', isFavorited: true, favoriteCount: 5, imageUrl: null, location: 'Location 1',
+        types: ['FESTIVAL'], categories: ['MUSIC'],
+        schedules: [{ id: 'evt-1-schedule', isMainSchedule: true, eventStartDate: new Date('2026-08-12T12:00:00Z').toISOString(), ticketPrice: '100' }],
+      },
+    ];
+    renderWithProviders();
+    await waitFor(() => expect(screen.getByText('Event Feed 1')).toBeInTheDocument());
+    // A Discovery card of the same event, frozen for the visit (it never refetches): the favorite written on this page must reach it.
+    lastQueryClient!.setQueryDefaults(['discovery'], { gcTime: Infinity });
+    lastQueryClient!.setQueryData(['discovery', { viewer: 'u1', list: 'ANYTIME' }], {
+      pages: [{ events: { items: [{ id: 'evt-1', isFavorited: true, favoriteCount: 5 }] } }],
+      pageParams: [],
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Remove from Favorites/ }));
+    await waitFor(() => {
+      const card = (lastQueryClient!.getQueryData(['discovery', { viewer: 'u1', list: 'ANYTIME' }]) as any).pages[0].events.items[0];
+      expect(card).toMatchObject({ isFavorited: false, favoriteCount: 4 }); // the server unfavorited it
+    });
   });
 });

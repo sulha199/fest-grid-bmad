@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslations, useFormatter } from 'next-intl';
 import { useAuthSession } from '@/components/providers/auth-session-provider';
+import { useRequireSession } from '@/features/auth/use-require-session';
 import { useRouter, Link } from '@/i18n/navigation';
 import { graphqlClient } from '@/lib/graphql-client';
 import { useSearchParams } from 'next/navigation';
@@ -20,7 +21,7 @@ import {
   Subscription,
   PostExtractionStatus as GeneratedPostExtractionStatus,
 } from '@/generated/graphql';
-import { PostCard, PostCardSkeleton, BlockingLoader, useSoftDeleteWithUndo, PageContainer, GridContainer, AccountAvatar, useInfiniteScroll, StatusBadge } from '@festgrid/ui';
+import { AppHeader, PostCard, PostCardSkeleton, BlockingLoader, useSoftDeleteWithUndo, PageContainer, GridContainer, AccountAvatar, useInfiniteScroll, StatusBadge } from '@festgrid/ui';
 import { AlertCircle, TriangleAlert, Ban, Clock, Hourglass, History, Loader2 } from 'lucide-react';
 import { usePostSelectionStore } from './post-selection-store';
 import { toast } from 'sonner';
@@ -30,7 +31,9 @@ import { SummaryBar } from '@/features/post-selection/components/summary-bar';
 import { ExtractionStatusFilter, type PostExtractionStatus } from '@/features/posts/ExtractionStatusFilter';
 import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 
-export function PostsSelectContent() {
+/** `withAppHeader`: only the `/posts/select` page draws the app header; the same content is also a tab of Account Settings, which has its own. */
+export function PostsSelectContent({ withAppHeader = false }: { withAppHeader?: boolean }) {
+  const appHeader = withAppHeader ? <AppHeader /> : null;
   const t = useTranslations('ManualPostSelectionPage');
   const format = useFormatter();
   const router = useRouter();
@@ -184,12 +187,8 @@ export function PostsSelectContent() {
     }
   );
 
-  // 5. Handle auth redirect
-  useEffect(() => {
-    if (!authLoading && !session) {
-      router.push('/login');
-    }
-  }, [authLoading, session, router]);
+  // A signed-out visitor gets the sign-in popup over the empty page; nothing is fetched until there is a session.
+  useRequireSession();
 
   // 6. Wizard Redirection Logic
   useEffect(() => {
@@ -286,12 +285,6 @@ export function PostsSelectContent() {
     enabled: !!activeAccountId,
   });
 
-  const { sentinelRef } = useInfiniteScroll({
-    hasNextPage: !!hasNextPage,
-    isFetchingNextPage,
-    fetchNextPage,
-  });
-
   const refetchPosts = () => refetch();
 
   const posts = useMemo(() => {
@@ -300,6 +293,13 @@ export function PostsSelectContent() {
       .flatMap((page) => page.postsByAccount.items)
       .filter((post) => (seen.has(post.id) ? false : (seen.add(post.id), true)));
   }, [postsData]);
+
+  const { sentinelRef } = useInfiniteScroll({
+    hasNextPage: !!hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+    progressKey: posts.length,
+  });
 
   // A selected post that has since left Pending (queued by this user elsewhere or by another
   // subscriber) can no longer be selected: drop it so it is not submitted or counted.
@@ -449,55 +449,67 @@ export function PostsSelectContent() {
     );
   };
 
+  // Signed out: the page stays empty behind the sign-in popup.
+  if (!authLoading && !session) return null
+
   if (isLoading) {
     return (
-      <div className="p-4 sm:p-8 space-y-8 max-w-7xl mx-auto animate-pulse">
-        <div className="h-10 w-48 bg-muted rounded" />
-        <div className="flex gap-4 border-b pb-2">
-          <div className="h-8 w-32 bg-muted rounded" />
-          <div className="h-8 w-32 bg-muted rounded" />
+      <PageContainer>
+        {appHeader}
+        <div className="space-y-8 animate-pulse">
+          <div className="h-10 w-48 bg-muted rounded" />
+          <div className="flex gap-4 border-b pb-2">
+            <div className="h-8 w-32 bg-muted rounded" />
+            <div className="h-8 w-32 bg-muted rounded" />
+          </div>
+          <GridContainer baseCols={1} colsStep={1} gap="gap-4">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div key={i} className="h-64 bg-muted rounded-xl" />
+            ))}
+          </GridContainer>
         </div>
-        <GridContainer baseCols={1} colsStep={1} gap="gap-4">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="h-64 bg-muted rounded-xl" />
-          ))}
-        </GridContainer>
-      </div>
+      </PageContainer>
     );
   }
 
   if (hasError) {
     return (
-      <div className="p-4 sm:p-8 max-w-xl mx-auto text-center space-y-4 mt-20">
-        <p className="text-destructive dark:text-red-400 font-medium">Failed to load content. Please try again later.</p>
-        <button
-          onClick={refetchAll}
-          className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2"
-        >
-          Retry
-        </button>
-      </div>
+      <PageContainer>
+        {appHeader}
+        <div className="max-w-xl mx-auto mt-20 text-center space-y-4">
+          <p className="text-destructive dark:text-red-400 font-medium">Failed to load content. Please try again later.</p>
+          <button
+            onClick={refetchAll}
+            className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2"
+          >
+            Retry
+          </button>
+        </div>
+      </PageContainer>
     );
   }
 
   // If user has no subscriptions, keep empty until redirected to wizard
   if (subscriptions.length === 0) {
     return (
-      <div className="p-4 sm:p-8 max-w-xl mx-auto text-center space-y-4 mt-20">
-        <p className="text-muted-foreground font-medium">{t('noSubscriptionsEmptyState')}</p>
-        <Link
-          href="/settings/account"
-          className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2"
-        >
-          {t('noSubscriptionsCta')}
-        </Link>
-      </div>
+      <PageContainer>
+        {appHeader}
+        <div className="max-w-xl mx-auto mt-20 text-center space-y-4">
+          <p className="text-muted-foreground font-medium">{t('noSubscriptionsEmptyState')}</p>
+          <Link
+            href="/settings/account"
+            className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2"
+          >
+            {t('noSubscriptionsCta')}
+          </Link>
+        </div>
+      </PageContainer>
     );
   }
 
   return (
     <PageContainer>
-      <BlockingLoader active={isExtracting} label="Extracting event data..." />
+      {appHeader}
 
       <div>
         <h1 className="text-3xl font-bold">{t('title')}</h1>
@@ -752,6 +764,7 @@ export function PostsSelectContent() {
       />
 
       <SubscriptionCapDialog state={capState} onClose={clearCapRefusal} />
+      <BlockingLoader active={isExtracting} label="Extracting event data..." />
     </PageContainer>
   );
 }

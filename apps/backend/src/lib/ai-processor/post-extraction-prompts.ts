@@ -3,7 +3,12 @@
  * events) and the per-event tier call v3 (multi-event posts only). Ported byte for byte from the gated POC (`merge-call-v4.ts` and
  * `tier-call-event-v3.ts`, findings 12.24; owner 2026-12-12: frozen after the blind gate, no v5). NEVER edit a text or a schema here: the
  * fingerprint ratchet (`extraction-fingerprint.ratchet.test.ts`) fails on any difference, and the only way past it is the replay gate
- * (FR141). Matching inputs (`coreEventName`, `activityType`, `registrationAudience`, `participationMode`) are never exposed (AD-60).
+ * (FR141). Matching inputs (`coreEventName`, `activityType`, `registrationAudience`, `participationMode`, `publicService`) are never exposed (AD-60).
+ *
+ * Story 11.39 (owner, 2026-12-26, Story 11.38 verdict A) added `publicService` to arms S and X: wording A of the POC, ported exactly (a test
+ * proves it equals arm A built over the frozen pre-11.39 text). The tier call did not change. The recorded second-call fingerprints
+ * (`extraction-fingerprints.ts`) are written only after the owner's replay gate passes, from the `release` output; until then the ratchet's
+ * second-call lines are red on purpose. Never edit a text or a schema here to make a hash fit.
  *
  * Nothing in this file reads the environment: the home country of the location part is pinned to "ID" (owner 2026-12-14, gate item 11).
  */
@@ -11,8 +16,16 @@
 /** The location part's home-country hint is part of the frozen text and is `ID`. */
 export const POST_CALL_HOME_COUNTRY = 'ID';
 
+/** Story 11.39: what `publicService` means (wording A of Story 11.38). */
+const PUBLIC_SERVICE_NOTICE =
+  'an official notice or service from a government body, a state company, a public utility or a telecom operator that residents are meant to know about or act on ' +
+  '(a SIM service, a road closure or traffic change, a vehicle-tax discount or amnesty, a toll opening, a planned power or water outage, an operator service notice), ' +
+  'even when it also carries an offer or a discount';
+const PUBLIC_SERVICE_NOT_NOTICE =
+  'False for an event that people attend, and for an ordinary commercial promotion, sale or product launch that only mentions a government body, a utility or an operator.';
+
 export const POST_CALL_S_SYSTEM = [
-  "You read ONE social media post that announces ONE event, and return ONE JSON object with five independent parts.",
+  "You read ONE social media post that announces ONE event, and return ONE JSON object with six independent parts.",
   "",
   "PART \"locations\" - the items listed under \"Location items\":",
   "For each item, give locationKeywords: 1 to 5 short place names that let someone find the location on a map, ordered from the MOST specific to the most general: first the place as named (venue, building, market, village), then its district, then its city or regency, then optionally the province. Use the location text first; when it does not state the wider area, you may take it from the event name, the hashtags or eventArea, but never invent a place those do not support. Each keyword is ONE place name, never a sentence, never a summary of several places (no \"various locations\", \"berbagai lokasi\"). Also give countryCode: the ISO 3166-1 alpha-2 code of the country the place is in. Most places are in the country with code \"ID\", but give the real country for a place elsewhere, and null when you cannot tell. Return every id.",
@@ -41,7 +54,10 @@ export const POST_CALL_S_SYSTEM = [
   "PART \"participation mode\" - participationMode:",
   "Return participationMode: what the people who come to or take part in this event DO, judged from the event itself and not from the post's tone. compete: they compete to win or to be ranked or judged (contests, tournaments, battles, auditions, championships, an elite race with prize money). move: they take part by moving or making something together for the experience and not to win (fun runs, rides, walks, exercise sessions, a run or ride with distance categories, timing or finisher medals). enjoy: they watch or enjoy it (concerts, shows, exhibitions, screenings, festivals, a fair with many things). learn: they receive knowledge or a skill (talks, seminars, workshops, classes). spend: they buy or redeem offers (promotions, bazaars, markets, sales, discounts, openings with deals). other: none of these, or you cannot tell. Use compete only when winning or ranking is the point; a fun run or ride that has prizes or a timer is still move.",
   "",
-  "The five parts do not depend on each other: return an empty list for a part that has nothing, and for activityType return NONE when the name is the main event itself.",
+  "PART \"public service\" - publicService:",
+  `Return publicService: true when this post is ${PUBLIC_SERVICE_NOTICE}. ${PUBLIC_SERVICE_NOT_NOTICE}`,
+  "",
+  "The six parts do not depend on each other: return an empty list for a part that has nothing, and for activityType return NONE when the name is the main event itself.",
 ].join('\n');
 
 export const POST_CALL_X_SYSTEM = [
@@ -57,6 +73,7 @@ export const POST_CALL_X_SYSTEM = [
   "Never write a phone number, email address or personal name into any field.",
   "For each event of the list also return registrationAudience: whom the post asks to sign up, apply or take part, judged from its call to action and not from the event itself. PUBLIC when it invites visitors or participants to attend or register, or has no sign-up call (this is the default; a post that only mentions vendors or sponsors in passing, or promotes a vendor's own product, is PUBLIC). VENDOR when it asks tenants, vendors, exhibitors, sellers, UMKM or brands to apply for a booth or stand. SPONSOR when it asks sponsors or partners to join. MIXED when it addresses visitors or participants and also asks vendors or sponsors, or asks both vendors and sponsors.",
   "For each event of the list also return participationMode: what the people who come to or take part in this event DO, judged from the event itself and not from the post's tone. compete: they compete to win or to be ranked or judged (contests, tournaments, battles, auditions, championships, an elite race with prize money). move: they take part by moving or making something together for the experience and not to win (fun runs, rides, walks, exercise sessions, a run or ride with distance categories, timing or finisher medals). enjoy: they watch or enjoy it (concerts, shows, exhibitions, screenings, festivals, a fair with many things). learn: they receive knowledge or a skill (talks, seminars, workshops, classes). spend: they buy or redeem offers (promotions, bazaars, markets, sales, discounts, openings with deals). other: none of these, or you cannot tell. Use compete only when winning or ranking is the point; a fun run or ride that has prizes or a timer is still move.",
+  `For each event of the list also return publicService: true when that event is ${PUBLIC_SERVICE_NOTICE}. ${PUBLIC_SERVICE_NOT_NOTICE}`,
   "",
   "The two parts do not depend on each other: return an empty list for a part that has nothing. Return one entry in events for every event of the list, and for activityType return NONE when the name is the main event itself.",
 ].join('\n');
@@ -113,8 +130,9 @@ export function buildPostCallSchemaS() {
       activityType: { type: 'STRING', enum: [...ACTIVITY_TYPE_ENUM] },
       registrationAudience: { type: 'STRING', enum: [...REGISTRATION_AUDIENCE_ENUM] },
       participationMode: { type: 'STRING', enum: [...PARTICIPATION_MODE_ENUM] },
+      publicService: { type: 'BOOLEAN' },
     },
-    required: ['locations', 'options', 'coreEventName', 'activityType', 'registrationAudience', 'participationMode'],
+    required: ['locations', 'options', 'coreEventName', 'activityType', 'registrationAudience', 'participationMode', 'publicService'],
   };
 }
 
@@ -134,8 +152,9 @@ export function buildPostCallSchemaX(eventNames: readonly string[]) {
             activityType: { type: 'STRING', enum: [...ACTIVITY_TYPE_ENUM] },
             registrationAudience: { type: 'STRING', enum: [...REGISTRATION_AUDIENCE_ENUM] },
             participationMode: { type: 'STRING', enum: [...PARTICIPATION_MODE_ENUM] },
+            publicService: { type: 'BOOLEAN' },
           },
-          required: ['event', 'coreEventName', 'activityType', 'registrationAudience', 'participationMode'],
+          required: ['event', 'coreEventName', 'activityType', 'registrationAudience', 'participationMode', 'publicService'],
         },
       },
     },

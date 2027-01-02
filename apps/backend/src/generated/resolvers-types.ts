@@ -1,6 +1,7 @@
 /* eslint-disable */
 import { GraphQLResolveInfo, GraphQLScalarType, GraphQLScalarTypeConfig } from 'graphql';
-import { SocialMediaAccountProfileParent, SubscriptionParent, EventParent, EventLinkDescriptorParent, RegistrationOptionDescriptorParent, ReportParent, WidgetParent, PublicWidgetParent, AIEventFilterParent, AccountVoteParent, EmbedDomainParent, RankedAccountVoteParent, CoordinatesParent, ScheduleParent, UnprocessedScraperPayloadParent, PayloadContextParent } from '../lib/graphql-mappers.js';
+import { SocialMediaAccountProfileParent, SubscriptionParent, EventParent, EventLinkDescriptorParent, RegistrationOptionDescriptorParent, ReportParent, UserSettingsParent, WidgetParent, PublicWidgetParent, AIEventFilterParent, AccountVoteParent, EmbedDomainParent, RankedAccountVoteParent, CoordinatesParent, ScheduleParent, UnprocessedScraperPayloadParent, PayloadContextParent, EventGroupParent } from '../lib/graphql-mappers.js';
+import { DiscoveryRefreshHandle } from '../lib/discovery/refresh-discovery-bucket.js';
 import { GraphQLContext } from '../lib/auth/context.js';
 export type Maybe<T> = T | null;
 export type InputMaybe<T> = Maybe<T>;
@@ -32,6 +33,12 @@ export type AiEventFilter = {
   prompt: Scalars['String']['output'];
   resolvedFilter?: Maybe<EventFilter>;
   updatedAt: Scalars['String']['output'];
+};
+
+export type AcceptConsentInput = {
+  adultConfirmed?: InputMaybe<Scalars['Boolean']['input']>;
+  legalVersion: Scalars['Int']['input'];
+  personalization?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
 export type AccountType =
@@ -163,6 +170,13 @@ export type CastVoteInput = {
   platform?: InputMaybe<Scalars['String']['input']>;
 };
 
+export type ConsentStatus = {
+  __typename?: 'ConsentStatus';
+  legalVersion: Scalars['Int']['output'];
+  personalizationConsented: Scalars['Boolean']['output'];
+  termsAccepted: Scalars['Boolean']['output'];
+};
+
 export type Coordinates = {
   __typename?: 'Coordinates';
   lat: Scalars['Float']['output'];
@@ -228,6 +242,10 @@ export type DateOffsetUnit =
   | 'DAY'
   | 'MONTH'
   | 'WEEK';
+
+export type DatePrecision =
+  | 'day'
+  | 'month';
 
 export type DateRangeFilter = {
   __typename?: 'DateRangeFilter';
@@ -295,6 +313,45 @@ export type DestinationKind =
   | 'LINK_HUB'
   | 'SHORTENER';
 
+export type DiscoveryInfo = {
+  __typename?: 'DiscoveryInfo';
+  generatedAt?: Maybe<Scalars['String']['output']>;
+  ids: Array<Scalars['ID']['output']>;
+  source: DiscoverySource;
+  stale: Scalars['Boolean']['output'];
+};
+
+export type DiscoveryInput = {
+  excludeIds?: InputMaybe<Array<Scalars['ID']['input']>>;
+  ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  latitude?: InputMaybe<Scalars['Float']['input']>;
+  list: DiscoveryList;
+  longitude?: InputMaybe<Scalars['Float']['input']>;
+  personalized?: InputMaybe<Scalars['Boolean']['input']>;
+  seen?: InputMaybe<Array<Scalars['String']['input']>>;
+};
+
+export type DiscoveryList =
+  | 'ANYTIME'
+  | 'NEXT_7_DAYS'
+  | 'TODAY';
+
+export type DiscoveryRefresh = {
+  __typename?: 'DiscoveryRefresh';
+  bucket: DiscoveryInfo;
+};
+
+
+export type DiscoveryRefreshBucketArgs = {
+  list: DiscoveryList;
+};
+
+export type DiscoverySource =
+  | 'ANONYMOUS'
+  | 'DATE'
+  | 'MERGED'
+  | 'OWN';
+
 export type EmbedDomain = {
   __typename?: 'EmbedDomain';
   createdAt: Scalars['String']['output'];
@@ -315,7 +372,9 @@ export type Event = {
   durableImageUrl?: Maybe<Scalars['String']['output']>;
   durableThumbnailUrl?: Maybe<Scalars['String']['output']>;
   eventName: Scalars['String']['output'];
+  eventTiers: Array<EventTier>;
   favoriteCount: Scalars['Int']['output'];
+  fromPrice?: Maybe<Scalars['Int']['output']>;
   hasPrivateContact: Scalars['Boolean']['output'];
   hashtags?: Maybe<Array<Scalars['String']['output']>>;
   highlight?: Maybe<Scalars['String']['output']>;
@@ -328,6 +387,7 @@ export type Event = {
   isExpiredForCurrentUser: Scalars['Boolean']['output'];
   isFavorited: Scalars['Boolean']['output'];
   isHiddenForCurrentUser: Scalars['Boolean']['output'];
+  lastViewedAt?: Maybe<Scalars['String']['output']>;
   links?: Maybe<Array<EventLinkDescriptor>>;
   location?: Maybe<Scalars['String']['output']>;
   /** Place names for searching `location` on a map, most specific first. Null when none are known: older rows, or the location text was corrected. */
@@ -365,7 +425,9 @@ export type EventCategory =
   | 'HOLIDAY'
   | 'HOME_AND_LIVING'
   | 'MUSIC'
+  | 'NATURE_AND_ADVENTURE'
   | 'OTHER'
+  | 'PARENTING'
   | 'RELIGION_AND_SPIRITUALITY'
   | 'SCIENCE_AND_ENGINEERING'
   | 'SPORTS_AND_FITNESS'
@@ -374,6 +436,8 @@ export type EventCategory =
 
 export type EventConnection = {
   __typename?: 'EventConnection';
+  catalogueVersion?: Maybe<Scalars['String']['output']>;
+  discovery?: Maybe<DiscoveryInfo>;
   hasMore: Scalars['Boolean']['output'];
   items: Array<Event>;
   totalCount: Scalars['Int']['output'];
@@ -405,6 +469,54 @@ export type EventFilterInput = {
   types?: InputMaybe<Array<EventType>>;
   venueType?: InputMaybe<Scalars['String']['input']>;
 };
+
+export type EventGroup = {
+  __typename?: 'EventGroup';
+  /** The main event of an ACTIVITY group. It is not a member. */
+  anchorEvent?: Maybe<Event>;
+  confidence: Scalars['Float']['output'];
+  createdAt: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  kind: EventGroupKind;
+  memberCount: Scalars['Int']['output'];
+  members: Array<Event>;
+  name: Scalars['String']['output'];
+  /** ACTIVE, not yet reviewed, and from a less certain source (cross-account or containment): the group review queue. */
+  needsReview: Scalars['Boolean']['output'];
+  reviewedAt?: Maybe<Scalars['String']['output']>;
+  source: EventGroupSource;
+  status: EventGroupStatus;
+  windowEndDate?: Maybe<Scalars['String']['output']>;
+  windowStartDate?: Maybe<Scalars['String']['output']>;
+};
+
+export type EventGroupConnection = {
+  __typename?: 'EventGroupConnection';
+  edges: Array<EventGroupEdge>;
+  pageInfo: PageInfo;
+};
+
+export type EventGroupEdge = {
+  __typename?: 'EventGroupEdge';
+  cursor: Scalars['String']['output'];
+  node: EventGroup;
+};
+
+export type EventGroupKind =
+  | 'ACTIVITY'
+  | 'PROGRAMME'
+  | 'SERIES';
+
+export type EventGroupSource =
+  | 'ACTIVITY_TYPE'
+  | 'PROGRAMME_TITLE'
+  | 'SERIES_CONTAINMENT'
+  | 'SERIES_CROSS_ACCOUNT'
+  | 'SERIES_EXACT';
+
+export type EventGroupStatus =
+  | 'ACTIVE'
+  | 'DISSOLVED';
 
 export type EventLink = {
   __typename?: 'EventLink';
@@ -448,7 +560,37 @@ export type EventSourcePost = {
   title?: Maybe<Scalars['String']['output']>;
 };
 
+/** One ticket tier of an event. Price is whole rupiah. `lowConfidence` is true when the amount is not in the caption text (it came from the poster). */
+export type EventTier = {
+  __typename?: 'EventTier';
+  audience: EventTierAudience;
+  conditions?: Maybe<Scalars['String']['output']>;
+  endDate?: Maybe<Scalars['String']['output']>;
+  kind: EventTierKind;
+  label: Scalars['String']['output'];
+  lowConfidence: Scalars['Boolean']['output'];
+  price?: Maybe<Scalars['Int']['output']>;
+  startDate?: Maybe<Scalars['String']['output']>;
+};
+
+export type EventTierAudience =
+  | 'CHILD'
+  | 'GROUP'
+  | 'LOCAL_RESIDENT'
+  | 'MEMBER'
+  | 'OTHER'
+  | 'PUBLIC'
+  | 'SPONSOR'
+  | 'STUDENT'
+  | 'VENDOR';
+
+export type EventTierKind =
+  | 'OTHER'
+  | 'TIME_WINDOW'
+  | 'VARIANT';
+
 export type EventType =
+  | 'ACTIVITY'
   | 'CIVIC'
   | 'COMPETITION'
   | 'EXHIBITION'
@@ -459,6 +601,7 @@ export type EventType =
   | 'OTHER'
   | 'PERFORMANCE'
   | 'PROMOTION'
+  | 'PUBLIC_SERVICE'
   | 'SEMINAR'
   | 'WORKSHOP';
 
@@ -505,6 +648,18 @@ export type ExtractionQuota = {
   limit: Scalars['Int']['output'];
   remaining: Scalars['Int']['output'];
   used: Scalars['Int']['output'];
+};
+
+export type FeatureInterestChange =
+  | 'CREATED'
+  | 'REMOVED'
+  | 'UNCHANGED';
+
+export type FeatureInterestResult = {
+  __typename?: 'FeatureInterestResult';
+  change: FeatureInterestChange;
+  featureId: Scalars['String']['output'];
+  interested: Scalars['Boolean']['output'];
 };
 
 export type FilterNode = {
@@ -864,34 +1019,52 @@ export type ModeratorAccountProfileFilters = {
 
 export type Mutation = {
   __typename?: 'Mutation';
+  acceptConsent: ConsentStatus;
   acknowledgeJobEnded: Scalars['Boolean']['output'];
   addOutboundLinkBlock: OutboundLinkBlock;
   applyPostReextraction: ApplyPostReextractionResult;
   castVote: AccountVote;
+  /** Changes an active group between SERIES and PROGRAMME. A change to or from ACTIVITY is BAD_USER_INPUT: dissolve instead. Moderators only. */
+  changeEventGroupKind: EventGroup;
   clearAccountDefaultLocation: SocialMediaAccountProfile;
+  clearViewHistory: Scalars['Boolean']['output'];
   createApiKey: ApiKey;
+  createScoutFilter: ScoutFilter;
   createUserLocation: UserLocation;
   createWidget: Widget;
   deleteAIEventFilter: AiEventFilter;
   deleteApiKey: ApiKey;
   deleteEventPermanently: Scalars['Boolean']['output'];
   deleteOutboundLinkBlock: OutboundLinkBlock;
+  deleteScoutFilter: ScoutFilterChange;
   deleteUnprocessedPayload: Scalars['Boolean']['output'];
   deleteUserLocation: UserLocation;
   deleteWidget: Widget;
   deregisterEmbedDomain: EmbedDomain;
+  /** Removes one event from its group; a SERIES or PROGRAMME left with fewer than two members, or an ACTIVITY group left with none, is dissolved in the same transaction. A detached event is never put back by a detector; when the group dissolves by itself because of the detach, the member left stays eligible for a later group (only the detached event is marked). Moderators only. NOT_FOUND when the event is in no group. */
+  detachEventFromGroup: EventGroup;
+  /** Dissolves an active group: every member is restored, the status becomes DISSOLVED, nothing is deleted. Moderators only. */
+  dissolveEventGroup: EventGroup;
   editAccountDefaultLocation: SocialMediaAccountProfile;
   extractEventDataFromUrl: ExtractEventDataFromUrlResult;
   ignoreSubsequentReports: Report;
+  /** Marks an active group as reviewed (it leaves the review queue). Moderators only. */
+  markEventGroupReviewed: EventGroup;
   markJobsOpened: Scalars['Boolean']['output'];
   markSubscriptionViewed: Subscription;
+  nextDiscoveryBatch: Array<Scalars['ID']['output']>;
   previewPostReextraction: StartPostReextractionPreviewResult;
+  recordEventView: Scalars['Boolean']['output'];
+  refreshDiscoveryBucket: DiscoveryRefresh;
   registerEmbedDomain: EmbedDomain;
   registerFcmToken: Scalars['Boolean']['output'];
   removeSubscription: Subscription;
+  /** Renames an active group (trimmed, 1 to 120 characters). Moderators only. */
+  renameEventGroup: EventGroup;
   replayActorRun: ReplayActorRunResult;
   reportSystemError: Scalars['Boolean']['output'];
   reprocessPayload: ReprocessResult;
+  resetPersonalization: Scalars['Boolean']['output'];
   resolveAccountTypeClassificationReview: AccountTypeClassificationReview;
   resolveDefaultLocationChange: DefaultLocationChangeRequest;
   resolvePromptToEventFilter: ResolvedAiEventFilterResult;
@@ -923,7 +1096,10 @@ export type Mutation = {
    * last entry. Returns one result per distinct scheduleId, in first-seen order.
    */
   setCalendarAdditions: Array<ToggleCalendarAdditionResult>;
+  setFeatureInterest: FeatureInterestResult;
   setImageStorageOptIn: SocialMediaAccountProfile;
+  setNotInterested: Scalars['Boolean']['output'];
+  setScoutFilterNotification: ScoutFilterChange;
   submitCorrection: Correction;
   submitReport: Report;
   subscribeToAccount: SubscribeToAccountResult;
@@ -937,11 +1113,17 @@ export type Mutation = {
    */
   undoEventMerge: Event;
   unregisterFcmToken: Scalars['Boolean']['output'];
+  updateScoutFilter: ScoutFilter;
   updateUserLocation: UserLocation;
   updateUserSettings: UserSettings;
   updateUserTimezone: Scalars['Boolean']['output'];
   updateWidget: Widget;
   withdrawVote: AccountVote;
+};
+
+
+export type MutationAcceptConsentArgs = {
+  input: AcceptConsentInput;
 };
 
 
@@ -965,6 +1147,12 @@ export type MutationCastVoteArgs = {
 };
 
 
+export type MutationChangeEventGroupKindArgs = {
+  id: Scalars['ID']['input'];
+  kind: EventGroupKind;
+};
+
+
 export type MutationClearAccountDefaultLocationArgs = {
   accountId: Scalars['ID']['input'];
 };
@@ -972,6 +1160,11 @@ export type MutationClearAccountDefaultLocationArgs = {
 
 export type MutationCreateApiKeyArgs = {
   input: CreateApiKeyInput;
+};
+
+
+export type MutationCreateScoutFilterArgs = {
+  input: ScoutFilterInput;
 };
 
 
@@ -1008,6 +1201,12 @@ export type MutationDeleteOutboundLinkBlockArgs = {
 };
 
 
+export type MutationDeleteScoutFilterArgs = {
+  action: SoftDeleteAction;
+  id: Scalars['ID']['input'];
+};
+
+
 export type MutationDeleteUnprocessedPayloadArgs = {
   payloadId: Scalars['ID']['input'];
 };
@@ -1031,6 +1230,16 @@ export type MutationDeregisterEmbedDomainArgs = {
 };
 
 
+export type MutationDetachEventFromGroupArgs = {
+  eventId: Scalars['ID']['input'];
+};
+
+
+export type MutationDissolveEventGroupArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
 export type MutationEditAccountDefaultLocationArgs = {
   accountId: Scalars['ID']['input'];
   asModeratorCorrection?: InputMaybe<Scalars['Boolean']['input']>;
@@ -1048,14 +1257,41 @@ export type MutationIgnoreSubsequentReportsArgs = {
 };
 
 
+export type MutationMarkEventGroupReviewedArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
 export type MutationMarkSubscriptionViewedArgs = {
   subscriptionId: Scalars['ID']['input'];
+};
+
+
+export type MutationNextDiscoveryBatchArgs = {
+  excludeIds?: InputMaybe<Array<Scalars['ID']['input']>>;
+  latitude?: InputMaybe<Scalars['Float']['input']>;
+  list: DiscoveryList;
+  longitude?: InputMaybe<Scalars['Float']['input']>;
+  timezone?: InputMaybe<Scalars['String']['input']>;
 };
 
 
 export type MutationPreviewPostReextractionArgs = {
   postId?: InputMaybe<Scalars['ID']['input']>;
   url?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+export type MutationRecordEventViewArgs = {
+  eventId: Scalars['ID']['input'];
+  level: Scalars['Int']['input'];
+};
+
+
+export type MutationRefreshDiscoveryBucketArgs = {
+  latitude?: InputMaybe<Scalars['Float']['input']>;
+  longitude?: InputMaybe<Scalars['Float']['input']>;
+  timezone?: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -1073,6 +1309,12 @@ export type MutationRegisterFcmTokenArgs = {
 export type MutationRemoveSubscriptionArgs = {
   action: SoftDeleteAction;
   id: Scalars['ID']['input'];
+};
+
+
+export type MutationRenameEventGroupArgs = {
+  id: Scalars['ID']['input'];
+  name: Scalars['String']['input'];
 };
 
 
@@ -1175,9 +1417,27 @@ export type MutationSetCalendarAdditionsArgs = {
 };
 
 
+export type MutationSetFeatureInterestArgs = {
+  featureId: Scalars['String']['input'];
+  interested: Scalars['Boolean']['input'];
+};
+
+
 export type MutationSetImageStorageOptInArgs = {
   accountId: Scalars['ID']['input'];
   optedIn: Scalars['Boolean']['input'];
+};
+
+
+export type MutationSetNotInterestedArgs = {
+  eventId: Scalars['ID']['input'];
+  value: Scalars['Boolean']['input'];
+};
+
+
+export type MutationSetScoutFilterNotificationArgs = {
+  id: Scalars['ID']['input'];
+  requested: Scalars['Boolean']['input'];
 };
 
 
@@ -1224,6 +1484,12 @@ export type MutationUndoEventMergeArgs = {
 
 export type MutationUnregisterFcmTokenArgs = {
   token: Scalars['String']['input'];
+};
+
+
+export type MutationUpdateScoutFilterArgs = {
+  id: Scalars['ID']['input'];
+  input: ScoutFilterInput;
 };
 
 
@@ -1450,6 +1716,7 @@ export type Query = {
   __typename?: 'Query';
   activeJobs: Array<Job>;
   addressAutocomplete: Array<AddressSuggestion>;
+  discovery: EventConnection;
   embedDomainsForWidget: Array<EmbedDomain>;
   event?: Maybe<Event>;
   eventBySlug?: Maybe<Event>;
@@ -1462,6 +1729,10 @@ export type Query = {
   job?: Maybe<Job>;
   jobsFinishedSinceLastOpened: Scalars['Int']['output'];
   me: Me;
+  /** One group in any status, moderators only. Null when it does not exist. */
+  moderatorEventGroup?: Maybe<EventGroup>;
+  /** Active event groups, moderators only. `needsReview: true` is the review queue (oldest first). The members of the whole page are read in one query. */
+  moderatorEventGroups: EventGroupConnection;
   /**
    * Combined count of items awaiting moderator action across Moderator Items
    * (Section 3.9.3): pending Reports plus Default Location changes in
@@ -1478,10 +1749,13 @@ export type Query = {
   moderatorPendingItemCount: Scalars['Int']['output'];
   myAIEventFilters: Array<AiEventFilter>;
   myApiKeys: Array<ApiKey>;
+  myConsentStatus: ConsentStatus;
   myExtractionQuota: ExtractionQuota;
+  myFeatureInterests: Array<Scalars['String']['output']>;
   myJobs: JobConnection;
   myLocations: Array<UserLocation>;
   myReports: Array<Report>;
+  myScoutFilters: ScoutFilterList;
   mySettings: UserSettings;
   mySubscriptions: Array<Subscription>;
   myWidgets: Array<Widget>;
@@ -1530,6 +1804,14 @@ export type QueryAddressAutocompleteArgs = {
 };
 
 
+export type QueryDiscoveryArgs = {
+  input: DiscoveryInput;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  offset?: InputMaybe<Scalars['Int']['input']>;
+  timezone?: InputMaybe<Scalars['String']['input']>;
+};
+
+
 export type QueryEmbedDomainsForWidgetArgs = {
   widgetId: Scalars['ID']['input'];
 };
@@ -1555,6 +1837,8 @@ export type QueryEventLinksForCorrectionArgs = {
 export type QueryEventsArgs = {
   expression?: InputMaybe<FilterNodeInput>;
   filter?: InputMaybe<EventFilterInput>;
+  history?: InputMaybe<Scalars['Boolean']['input']>;
+  historyCursor?: InputMaybe<Scalars['String']['input']>;
   includeMyArchived?: InputMaybe<Scalars['Boolean']['input']>;
   includeSoftDeleted?: InputMaybe<Scalars['Boolean']['input']>;
   limit?: InputMaybe<Scalars['Int']['input']>;
@@ -1583,6 +1867,18 @@ export type QueryIsOriginAllowedForWidgetArgs = {
 
 export type QueryJobArgs = {
   id: Scalars['ID']['input'];
+};
+
+
+export type QueryModeratorEventGroupArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+export type QueryModeratorEventGroupsArgs = {
+  after?: InputMaybe<Scalars['String']['input']>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  needsReview?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
 
@@ -1911,6 +2207,7 @@ export type Schedule = {
   __typename?: 'Schedule';
   applicableDaysOfWeek?: Maybe<Array<DayOfWeek>>;
   createdAt: Scalars['String']['output'];
+  datePrecision: DatePrecision;
   displayEndDate?: Maybe<Scalars['String']['output']>;
   displayIsDummy: Scalars['Boolean']['output'];
   displayStartDate?: Maybe<Scalars['String']['output']>;
@@ -1949,6 +2246,69 @@ export type ScheduleStage =
 export type ScheduleTimezoneStatus =
   | 'NEEDS_CLARIFICATION'
   | 'RESOLVED';
+
+export type ScoutFilter = {
+  __typename?: 'ScoutFilter';
+  categories: Array<EventCategory>;
+  createdAt: Scalars['String']['output'];
+  deletedAt?: Maybe<Scalars['String']['output']>;
+  id: Scalars['ID']['output'];
+  keyword?: Maybe<Scalars['String']['output']>;
+  location?: Maybe<ScoutFilterLocation>;
+  notificationRequested: Scalars['Boolean']['output'];
+  position: Scalars['Int']['output'];
+  time?: Maybe<ScoutTimeWindow>;
+  types: Array<EventType>;
+  updatedAt: Scalars['String']['output'];
+};
+
+export type ScoutFilterChange = {
+  __typename?: 'ScoutFilterChange';
+  filter: ScoutFilter;
+  interestChange: FeatureInterestChange;
+};
+
+export type ScoutFilterInput = {
+  categories?: InputMaybe<Array<EventCategory>>;
+  keyword?: InputMaybe<Scalars['String']['input']>;
+  location?: InputMaybe<ScoutFilterLocationInput>;
+  time?: InputMaybe<ScoutTimeWindow>;
+  types?: InputMaybe<Array<EventType>>;
+};
+
+export type ScoutFilterList = {
+  __typename?: 'ScoutFilterList';
+  items: Array<ScoutFilter>;
+  limit?: Maybe<Scalars['Int']['output']>;
+};
+
+export type ScoutFilterLocation = {
+  __typename?: 'ScoutFilterLocation';
+  coordinates?: Maybe<Coordinates>;
+  kind: ScoutLocationKind;
+  label?: Maybe<Scalars['String']['output']>;
+  locationPreferenceId?: Maybe<Scalars['ID']['output']>;
+  radiusMeters: Scalars['Int']['output'];
+};
+
+export type ScoutFilterLocationInput = {
+  coordinates?: InputMaybe<CoordinatesInput>;
+  kind: ScoutLocationKind;
+  label?: InputMaybe<Scalars['String']['input']>;
+  locationPreferenceId?: InputMaybe<Scalars['ID']['input']>;
+  radiusMeters: Scalars['Int']['input'];
+};
+
+export type ScoutLocationKind =
+  | 'CURRENT_POSITION'
+  | 'PICKED_PLACE'
+  | 'SAVED_LOCATION';
+
+export type ScoutTimeWindow =
+  | 'NEXT_7_DAYS'
+  | 'THIS_MONTH'
+  | 'THIS_WEEKEND'
+  | 'TODAY';
 
 export type ScraperActorRun = {
   __typename?: 'ScraperActorRun';
@@ -2165,7 +2525,10 @@ export type UpdateUserLocationInput = {
 };
 
 export type UpdateUserSettingsInput = {
+  adultConfirmed?: InputMaybe<Scalars['Boolean']['input']>;
   hidePastEventsAfterDays?: InputMaybe<Scalars['Int']['input']>;
+  keepViewHistory?: InputMaybe<Scalars['Boolean']['input']>;
+  personalizationEnabled?: InputMaybe<Scalars['Boolean']['input']>;
   pushNotificationsEnabled?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
@@ -2191,6 +2554,9 @@ export type UserSettings = {
   createdAt: Scalars['String']['output'];
   hidePastEventsAfterDays: Scalars['Int']['output'];
   id: Scalars['ID']['output'];
+  keepViewHistory: Scalars['Boolean']['output'];
+  personalizationAvailable: Scalars['Boolean']['output'];
+  personalizationEnabled: Scalars['Boolean']['output'];
   pushNotificationsEnabled: Scalars['Boolean']['output'];
   updatedAt: Scalars['String']['output'];
 };
@@ -2303,6 +2669,7 @@ export type DirectiveResolverFn<TResult = {}, TParent = {}, TContext = {}, TArgs
 /** Mapping between all available schema types and the resolvers types */
 export type ResolversTypes = ResolversObject<{
   AIEventFilter: ResolverTypeWrapper<AIEventFilterParent>;
+  AcceptConsentInput: AcceptConsentInput;
   AccountType: AccountType;
   AccountTypeClassificationReview: ResolverTypeWrapper<Omit<AccountTypeClassificationReview, 'account'> & { account: ResolversTypes['SocialMediaAccountProfile'] }>;
   AccountVote: ResolverTypeWrapper<AccountVoteParent>;
@@ -2322,6 +2689,7 @@ export type ResolversTypes = ResolversObject<{
   Boolean: ResolverTypeWrapper<Scalars['Boolean']['output']>;
   CalendarAdditionChangeInput: CalendarAdditionChangeInput;
   CastVoteInput: CastVoteInput;
+  ConsentStatus: ResolverTypeWrapper<ConsentStatus>;
   Coordinates: ResolverTypeWrapper<CoordinatesParent>;
   CoordinatesInput: CoordinatesInput;
   Correction: ResolverTypeWrapper<Correction>;
@@ -2332,6 +2700,7 @@ export type ResolversTypes = ResolversObject<{
   CreateWidgetInput: CreateWidgetInput;
   DateAnchor: DateAnchor;
   DateOffsetUnit: DateOffsetUnit;
+  DatePrecision: DatePrecision;
   DateRangeFilter: ResolverTypeWrapper<DateRangeFilter>;
   DateRangeFilterInput: DateRangeFilterInput;
   DateTime: ResolverTypeWrapper<Scalars['DateTime']['output']>;
@@ -2341,23 +2710,39 @@ export type ResolversTypes = ResolversObject<{
   DefaultLocationChangeRequestStatus: DefaultLocationChangeRequestStatus;
   DefaultLocationChangeSource: DefaultLocationChangeSource;
   DestinationKind: DestinationKind;
+  DiscoveryInfo: ResolverTypeWrapper<DiscoveryInfo>;
+  DiscoveryInput: DiscoveryInput;
+  DiscoveryList: DiscoveryList;
+  DiscoveryRefresh: ResolverTypeWrapper<DiscoveryRefreshHandle>;
+  DiscoverySource: DiscoverySource;
   EmbedDomain: ResolverTypeWrapper<EmbedDomainParent>;
   Event: ResolverTypeWrapper<EventParent>;
   EventCategory: EventCategory;
   EventConnection: ResolverTypeWrapper<Omit<EventConnection, 'items'> & { items: Array<ResolversTypes['Event']> }>;
   EventFilter: ResolverTypeWrapper<Omit<EventFilter, 'location'> & { location?: Maybe<ResolversTypes['LocationFilter']> }>;
   EventFilterInput: EventFilterInput;
+  EventGroup: ResolverTypeWrapper<EventGroupParent>;
+  EventGroupConnection: ResolverTypeWrapper<Omit<EventGroupConnection, 'edges'> & { edges: Array<ResolversTypes['EventGroupEdge']> }>;
+  EventGroupEdge: ResolverTypeWrapper<Omit<EventGroupEdge, 'node'> & { node: ResolversTypes['EventGroup'] }>;
+  EventGroupKind: EventGroupKind;
+  EventGroupSource: EventGroupSource;
+  EventGroupStatus: EventGroupStatus;
   EventLink: ResolverTypeWrapper<EventLink>;
   EventLinkDescriptor: ResolverTypeWrapper<EventLinkDescriptorParent>;
   EventLinkInput: EventLinkInput;
   EventQueryConditionInput: EventQueryConditionInput;
   EventSourcePost: ResolverTypeWrapper<Omit<EventSourcePost, 'account' | 'coauthors'> & { account?: Maybe<ResolversTypes['SocialMediaAccountProfile']>, coauthors: Array<ResolversTypes['SocialMediaAccountProfile']> }>;
+  EventTier: ResolverTypeWrapper<EventTier>;
+  EventTierAudience: EventTierAudience;
+  EventTierKind: EventTierKind;
   EventType: EventType;
   ExtractEventDataFromUrlResult: ResolverTypeWrapper<ExtractEventDataFromUrlResult>;
   ExtractionErrorCode: ExtractionErrorCode;
   ExtractionJobState: ExtractionJobState;
   ExtractionJobStatus: ResolverTypeWrapper<ExtractionJobStatus>;
   ExtractionQuota: ResolverTypeWrapper<ExtractionQuota>;
+  FeatureInterestChange: FeatureInterestChange;
+  FeatureInterestResult: ResolverTypeWrapper<FeatureInterestResult>;
   FilterNode: ResolverTypeWrapper<FilterNode>;
   FilterNodeInput: FilterNodeInput;
   Float: ResolverTypeWrapper<Scalars['Float']['output']>;
@@ -2457,6 +2842,14 @@ export type ResolversTypes = ResolversObject<{
   Schedule: ResolverTypeWrapper<ScheduleParent>;
   ScheduleStage: ScheduleStage;
   ScheduleTimezoneStatus: ScheduleTimezoneStatus;
+  ScoutFilter: ResolverTypeWrapper<Omit<ScoutFilter, 'location'> & { location?: Maybe<ResolversTypes['ScoutFilterLocation']> }>;
+  ScoutFilterChange: ResolverTypeWrapper<Omit<ScoutFilterChange, 'filter'> & { filter: ResolversTypes['ScoutFilter'] }>;
+  ScoutFilterInput: ScoutFilterInput;
+  ScoutFilterList: ResolverTypeWrapper<Omit<ScoutFilterList, 'items'> & { items: Array<ResolversTypes['ScoutFilter']> }>;
+  ScoutFilterLocation: ResolverTypeWrapper<Omit<ScoutFilterLocation, 'coordinates'> & { coordinates?: Maybe<ResolversTypes['Coordinates']> }>;
+  ScoutFilterLocationInput: ScoutFilterLocationInput;
+  ScoutLocationKind: ScoutLocationKind;
+  ScoutTimeWindow: ScoutTimeWindow;
   ScraperActorRun: ResolverTypeWrapper<ScraperActorRun>;
   SetAccountDefaultLocationInput: SetAccountDefaultLocationInput;
   SocialMediaAccountProfile: ResolverTypeWrapper<SocialMediaAccountProfileParent>;
@@ -2488,7 +2881,7 @@ export type ResolversTypes = ResolversObject<{
   UpdateUserSettingsInput: UpdateUserSettingsInput;
   UpdateWidgetInput: UpdateWidgetInput;
   UserLocation: ResolverTypeWrapper<Omit<UserLocation, 'locationDetails'> & { locationDetails: ResolversTypes['LocationDetails'] }>;
-  UserSettings: ResolverTypeWrapper<UserSettings>;
+  UserSettings: ResolverTypeWrapper<UserSettingsParent>;
   ValidationError: ResolverTypeWrapper<ValidationError>;
   ValidationErrorDetail: ResolverTypeWrapper<ValidationErrorDetail>;
   Widget: ResolverTypeWrapper<WidgetParent>;
@@ -2499,6 +2892,7 @@ export type ResolversTypes = ResolversObject<{
 /** Mapping between all available schema types and the resolvers parents */
 export type ResolversParentTypes = ResolversObject<{
   AIEventFilter: AIEventFilterParent;
+  AcceptConsentInput: AcceptConsentInput;
   AccountTypeClassificationReview: Omit<AccountTypeClassificationReview, 'account'> & { account: ResolversParentTypes['SocialMediaAccountProfile'] };
   AccountVote: AccountVoteParent;
   ActorRunConnection: ActorRunConnection;
@@ -2514,6 +2908,7 @@ export type ResolversParentTypes = ResolversObject<{
   Boolean: Scalars['Boolean']['output'];
   CalendarAdditionChangeInput: CalendarAdditionChangeInput;
   CastVoteInput: CastVoteInput;
+  ConsentStatus: ConsentStatus;
   Coordinates: CoordinatesParent;
   CoordinatesInput: CoordinatesInput;
   Correction: Correction;
@@ -2524,19 +2919,27 @@ export type ResolversParentTypes = ResolversObject<{
   DateRangeFilterInput: DateRangeFilterInput;
   DateTime: Scalars['DateTime']['output'];
   DefaultLocationChangeRequest: Omit<DefaultLocationChangeRequest, 'account' | 'newLocation' | 'previousLocation'> & { account: ResolversParentTypes['SocialMediaAccountProfile'], newLocation: ResolversParentTypes['LocationDetails'], previousLocation?: Maybe<ResolversParentTypes['LocationDetails']> };
+  DiscoveryInfo: DiscoveryInfo;
+  DiscoveryInput: DiscoveryInput;
+  DiscoveryRefresh: DiscoveryRefreshHandle;
   EmbedDomain: EmbedDomainParent;
   Event: EventParent;
   EventConnection: Omit<EventConnection, 'items'> & { items: Array<ResolversParentTypes['Event']> };
   EventFilter: Omit<EventFilter, 'location'> & { location?: Maybe<ResolversParentTypes['LocationFilter']> };
   EventFilterInput: EventFilterInput;
+  EventGroup: EventGroupParent;
+  EventGroupConnection: Omit<EventGroupConnection, 'edges'> & { edges: Array<ResolversParentTypes['EventGroupEdge']> };
+  EventGroupEdge: Omit<EventGroupEdge, 'node'> & { node: ResolversParentTypes['EventGroup'] };
   EventLink: EventLink;
   EventLinkDescriptor: EventLinkDescriptorParent;
   EventLinkInput: EventLinkInput;
   EventQueryConditionInput: EventQueryConditionInput;
   EventSourcePost: Omit<EventSourcePost, 'account' | 'coauthors'> & { account?: Maybe<ResolversParentTypes['SocialMediaAccountProfile']>, coauthors: Array<ResolversParentTypes['SocialMediaAccountProfile']> };
+  EventTier: EventTier;
   ExtractEventDataFromUrlResult: ExtractEventDataFromUrlResult;
   ExtractionJobStatus: ExtractionJobStatus;
   ExtractionQuota: ExtractionQuota;
+  FeatureInterestResult: FeatureInterestResult;
   FilterNode: FilterNode;
   FilterNodeInput: FilterNodeInput;
   Float: Scalars['Float']['output'];
@@ -2600,6 +3003,12 @@ export type ResolversParentTypes = ResolversObject<{
   ResolvedAIEventFilterResult: Omit<ResolvedAiEventFilterResult, 'resolvedFilter'> & { resolvedFilter: ResolversParentTypes['EventFilter'] };
   RetryJobResult: RetryJobResult;
   Schedule: ScheduleParent;
+  ScoutFilter: Omit<ScoutFilter, 'location'> & { location?: Maybe<ResolversParentTypes['ScoutFilterLocation']> };
+  ScoutFilterChange: Omit<ScoutFilterChange, 'filter'> & { filter: ResolversParentTypes['ScoutFilter'] };
+  ScoutFilterInput: ScoutFilterInput;
+  ScoutFilterList: Omit<ScoutFilterList, 'items'> & { items: Array<ResolversParentTypes['ScoutFilter']> };
+  ScoutFilterLocation: Omit<ScoutFilterLocation, 'coordinates'> & { coordinates?: Maybe<ResolversParentTypes['Coordinates']> };
+  ScoutFilterLocationInput: ScoutFilterLocationInput;
   ScraperActorRun: ScraperActorRun;
   SetAccountDefaultLocationInput: SetAccountDefaultLocationInput;
   SocialMediaAccountProfile: SocialMediaAccountProfileParent;
@@ -2625,7 +3034,7 @@ export type ResolversParentTypes = ResolversObject<{
   UpdateUserSettingsInput: UpdateUserSettingsInput;
   UpdateWidgetInput: UpdateWidgetInput;
   UserLocation: Omit<UserLocation, 'locationDetails'> & { locationDetails: ResolversParentTypes['LocationDetails'] };
-  UserSettings: UserSettings;
+  UserSettings: UserSettingsParent;
   ValidationError: ValidationError;
   ValidationErrorDetail: ValidationErrorDetail;
   Widget: WidgetParent;
@@ -2726,6 +3135,13 @@ export type ApplyReextractionSummaryResolvers<ContextType = GraphQLContext, Pare
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type ConsentStatusResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['ConsentStatus'] = ResolversParentTypes['ConsentStatus']> = ResolversObject<{
+  legalVersion?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  personalizationConsented?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  termsAccepted?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type CoordinatesResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['Coordinates'] = ResolversParentTypes['Coordinates']> = ResolversObject<{
   lat?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
   lng?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
@@ -2775,6 +3191,19 @@ export type DefaultLocationChangeRequestResolvers<ContextType = GraphQLContext, 
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type DiscoveryInfoResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['DiscoveryInfo'] = ResolversParentTypes['DiscoveryInfo']> = ResolversObject<{
+  generatedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  ids?: Resolver<Array<ResolversTypes['ID']>, ParentType, ContextType>;
+  source?: Resolver<ResolversTypes['DiscoverySource'], ParentType, ContextType>;
+  stale?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type DiscoveryRefreshResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['DiscoveryRefresh'] = ResolversParentTypes['DiscoveryRefresh']> = ResolversObject<{
+  bucket?: Resolver<ResolversTypes['DiscoveryInfo'], ParentType, ContextType, RequireFields<DiscoveryRefreshBucketArgs, 'list'>>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type EmbedDomainResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['EmbedDomain'] = ResolversParentTypes['EmbedDomain']> = ResolversObject<{
   createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   deletedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
@@ -2794,7 +3223,9 @@ export type EventResolvers<ContextType = GraphQLContext, ParentType extends Reso
   durableImageUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   durableThumbnailUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   eventName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  eventTiers?: Resolver<Array<ResolversTypes['EventTier']>, ParentType, ContextType>;
   favoriteCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  fromPrice?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   hasPrivateContact?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   hashtags?: Resolver<Maybe<Array<ResolversTypes['String']>>, ParentType, ContextType>;
   highlight?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
@@ -2807,6 +3238,7 @@ export type EventResolvers<ContextType = GraphQLContext, ParentType extends Reso
   isExpiredForCurrentUser?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   isFavorited?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   isHiddenForCurrentUser?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  lastViewedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   links?: Resolver<Maybe<Array<ResolversTypes['EventLinkDescriptor']>>, ParentType, ContextType>;
   location?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   locationKeywords?: Resolver<Maybe<Array<ResolversTypes['String']>>, ParentType, ContextType>;
@@ -2827,6 +3259,8 @@ export type EventResolvers<ContextType = GraphQLContext, ParentType extends Reso
 }>;
 
 export type EventConnectionResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['EventConnection'] = ResolversParentTypes['EventConnection']> = ResolversObject<{
+  catalogueVersion?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  discovery?: Resolver<Maybe<ResolversTypes['DiscoveryInfo']>, ParentType, ContextType>;
   hasMore?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   items?: Resolver<Array<ResolversTypes['Event']>, ParentType, ContextType>;
   totalCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
@@ -2844,6 +3278,36 @@ export type EventFilterResolvers<ContextType = GraphQLContext, ParentType extend
   temporalFilter?: Resolver<Maybe<ResolversTypes['TemporalFilter']>, ParentType, ContextType>;
   types?: Resolver<Maybe<Array<ResolversTypes['EventType']>>, ParentType, ContextType>;
   venueType?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type EventGroupResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['EventGroup'] = ResolversParentTypes['EventGroup']> = ResolversObject<{
+  anchorEvent?: Resolver<Maybe<ResolversTypes['Event']>, ParentType, ContextType>;
+  confidence?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
+  createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  kind?: Resolver<ResolversTypes['EventGroupKind'], ParentType, ContextType>;
+  memberCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  members?: Resolver<Array<ResolversTypes['Event']>, ParentType, ContextType>;
+  name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  needsReview?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  reviewedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  source?: Resolver<ResolversTypes['EventGroupSource'], ParentType, ContextType>;
+  status?: Resolver<ResolversTypes['EventGroupStatus'], ParentType, ContextType>;
+  windowEndDate?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  windowStartDate?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type EventGroupConnectionResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['EventGroupConnection'] = ResolversParentTypes['EventGroupConnection']> = ResolversObject<{
+  edges?: Resolver<Array<ResolversTypes['EventGroupEdge']>, ParentType, ContextType>;
+  pageInfo?: Resolver<ResolversTypes['PageInfo'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type EventGroupEdgeResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['EventGroupEdge'] = ResolversParentTypes['EventGroupEdge']> = ResolversObject<{
+  cursor?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  node?: Resolver<ResolversTypes['EventGroup'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -2877,6 +3341,18 @@ export type EventSourcePostResolvers<ContextType = GraphQLContext, ParentType ex
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type EventTierResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['EventTier'] = ResolversParentTypes['EventTier']> = ResolversObject<{
+  audience?: Resolver<ResolversTypes['EventTierAudience'], ParentType, ContextType>;
+  conditions?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  endDate?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  kind?: Resolver<ResolversTypes['EventTierKind'], ParentType, ContextType>;
+  label?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  lowConfidence?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  price?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  startDate?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type ExtractEventDataFromUrlResultResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['ExtractEventDataFromUrlResult'] = ResolversParentTypes['ExtractEventDataFromUrlResult']> = ResolversObject<{
   data?: Resolver<Maybe<ResolversTypes['ProposedEventCorrectionData']>, ParentType, ContextType>;
   errorCode?: Resolver<Maybe<ResolversTypes['ExtractionErrorCode']>, ParentType, ContextType>;
@@ -2897,6 +3373,13 @@ export type ExtractionQuotaResolvers<ContextType = GraphQLContext, ParentType ex
   limit?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   remaining?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   used?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type FeatureInterestResultResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['FeatureInterestResult'] = ResolversParentTypes['FeatureInterestResult']> = ResolversObject<{
+  change?: Resolver<ResolversTypes['FeatureInterestChange'], ParentType, ContextType>;
+  featureId?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  interested?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -3092,34 +3575,47 @@ export type MeResolvers<ContextType = GraphQLContext, ParentType extends Resolve
 }>;
 
 export type MutationResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['Mutation'] = ResolversParentTypes['Mutation']> = ResolversObject<{
+  acceptConsent?: Resolver<ResolversTypes['ConsentStatus'], ParentType, ContextType, RequireFields<MutationAcceptConsentArgs, 'input'>>;
   acknowledgeJobEnded?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationAcknowledgeJobEndedArgs, 'jobId'>>;
   addOutboundLinkBlock?: Resolver<ResolversTypes['OutboundLinkBlock'], ParentType, ContextType, RequireFields<MutationAddOutboundLinkBlockArgs, 'input'>>;
   applyPostReextraction?: Resolver<ResolversTypes['ApplyPostReextractionResult'], ParentType, ContextType, RequireFields<MutationApplyPostReextractionArgs, 'jobId'>>;
   castVote?: Resolver<ResolversTypes['AccountVote'], ParentType, ContextType, RequireFields<MutationCastVoteArgs, 'input'>>;
+  changeEventGroupKind?: Resolver<ResolversTypes['EventGroup'], ParentType, ContextType, RequireFields<MutationChangeEventGroupKindArgs, 'id' | 'kind'>>;
   clearAccountDefaultLocation?: Resolver<ResolversTypes['SocialMediaAccountProfile'], ParentType, ContextType, RequireFields<MutationClearAccountDefaultLocationArgs, 'accountId'>>;
+  clearViewHistory?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   createApiKey?: Resolver<ResolversTypes['ApiKey'], ParentType, ContextType, RequireFields<MutationCreateApiKeyArgs, 'input'>>;
+  createScoutFilter?: Resolver<ResolversTypes['ScoutFilter'], ParentType, ContextType, RequireFields<MutationCreateScoutFilterArgs, 'input'>>;
   createUserLocation?: Resolver<ResolversTypes['UserLocation'], ParentType, ContextType, RequireFields<MutationCreateUserLocationArgs, 'input'>>;
   createWidget?: Resolver<ResolversTypes['Widget'], ParentType, ContextType, RequireFields<MutationCreateWidgetArgs, 'input'>>;
   deleteAIEventFilter?: Resolver<ResolversTypes['AIEventFilter'], ParentType, ContextType, RequireFields<MutationDeleteAiEventFilterArgs, 'action' | 'id'>>;
   deleteApiKey?: Resolver<ResolversTypes['ApiKey'], ParentType, ContextType, RequireFields<MutationDeleteApiKeyArgs, 'action' | 'id'>>;
   deleteEventPermanently?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationDeleteEventPermanentlyArgs, 'id'>>;
   deleteOutboundLinkBlock?: Resolver<ResolversTypes['OutboundLinkBlock'], ParentType, ContextType, RequireFields<MutationDeleteOutboundLinkBlockArgs, 'action' | 'id'>>;
+  deleteScoutFilter?: Resolver<ResolversTypes['ScoutFilterChange'], ParentType, ContextType, RequireFields<MutationDeleteScoutFilterArgs, 'action' | 'id'>>;
   deleteUnprocessedPayload?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationDeleteUnprocessedPayloadArgs, 'payloadId'>>;
   deleteUserLocation?: Resolver<ResolversTypes['UserLocation'], ParentType, ContextType, RequireFields<MutationDeleteUserLocationArgs, 'action' | 'id'>>;
   deleteWidget?: Resolver<ResolversTypes['Widget'], ParentType, ContextType, RequireFields<MutationDeleteWidgetArgs, 'action' | 'id'>>;
   deregisterEmbedDomain?: Resolver<ResolversTypes['EmbedDomain'], ParentType, ContextType, RequireFields<MutationDeregisterEmbedDomainArgs, 'action' | 'id'>>;
+  detachEventFromGroup?: Resolver<ResolversTypes['EventGroup'], ParentType, ContextType, RequireFields<MutationDetachEventFromGroupArgs, 'eventId'>>;
+  dissolveEventGroup?: Resolver<ResolversTypes['EventGroup'], ParentType, ContextType, RequireFields<MutationDissolveEventGroupArgs, 'id'>>;
   editAccountDefaultLocation?: Resolver<ResolversTypes['SocialMediaAccountProfile'], ParentType, ContextType, RequireFields<MutationEditAccountDefaultLocationArgs, 'accountId' | 'input'>>;
   extractEventDataFromUrl?: Resolver<ResolversTypes['ExtractEventDataFromUrlResult'], ParentType, ContextType, RequireFields<MutationExtractEventDataFromUrlArgs, 'url'>>;
   ignoreSubsequentReports?: Resolver<ResolversTypes['Report'], ParentType, ContextType, RequireFields<MutationIgnoreSubsequentReportsArgs, 'reportId'>>;
+  markEventGroupReviewed?: Resolver<ResolversTypes['EventGroup'], ParentType, ContextType, RequireFields<MutationMarkEventGroupReviewedArgs, 'id'>>;
   markJobsOpened?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   markSubscriptionViewed?: Resolver<ResolversTypes['Subscription'], ParentType, ContextType, RequireFields<MutationMarkSubscriptionViewedArgs, 'subscriptionId'>>;
+  nextDiscoveryBatch?: Resolver<Array<ResolversTypes['ID']>, ParentType, ContextType, RequireFields<MutationNextDiscoveryBatchArgs, 'list'>>;
   previewPostReextraction?: Resolver<ResolversTypes['StartPostReextractionPreviewResult'], ParentType, ContextType, Partial<MutationPreviewPostReextractionArgs>>;
+  recordEventView?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationRecordEventViewArgs, 'eventId' | 'level'>>;
+  refreshDiscoveryBucket?: Resolver<ResolversTypes['DiscoveryRefresh'], ParentType, ContextType, Partial<MutationRefreshDiscoveryBucketArgs>>;
   registerEmbedDomain?: Resolver<ResolversTypes['EmbedDomain'], ParentType, ContextType, RequireFields<MutationRegisterEmbedDomainArgs, 'pattern' | 'widgetId'>>;
   registerFcmToken?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationRegisterFcmTokenArgs, 'token'>>;
   removeSubscription?: Resolver<ResolversTypes['Subscription'], ParentType, ContextType, RequireFields<MutationRemoveSubscriptionArgs, 'action' | 'id'>>;
+  renameEventGroup?: Resolver<ResolversTypes['EventGroup'], ParentType, ContextType, RequireFields<MutationRenameEventGroupArgs, 'id' | 'name'>>;
   replayActorRun?: Resolver<ResolversTypes['ReplayActorRunResult'], ParentType, ContextType, RequireFields<MutationReplayActorRunArgs, 'actorRunId'>>;
   reportSystemError?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationReportSystemErrorArgs, 'input'>>;
   reprocessPayload?: Resolver<ResolversTypes['ReprocessResult'], ParentType, ContextType, RequireFields<MutationReprocessPayloadArgs, 'parserVersion' | 'payloadId'>>;
+  resetPersonalization?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   resolveAccountTypeClassificationReview?: Resolver<ResolversTypes['AccountTypeClassificationReview'], ParentType, ContextType, RequireFields<MutationResolveAccountTypeClassificationReviewArgs, 'accountType' | 'id'>>;
   resolveDefaultLocationChange?: Resolver<ResolversTypes['DefaultLocationChangeRequest'], ParentType, ContextType, RequireFields<MutationResolveDefaultLocationChangeArgs, 'action' | 'id'>>;
   resolvePromptToEventFilter?: Resolver<ResolversTypes['ResolvedAIEventFilterResult'], ParentType, ContextType, RequireFields<MutationResolvePromptToEventFilterArgs, 'prompt'>>;
@@ -3134,7 +3630,10 @@ export type MutationResolvers<ContextType = GraphQLContext, ParentType extends R
   selectPostsForExtraction?: Resolver<Array<ResolversTypes['Post']>, ParentType, ContextType, RequireFields<MutationSelectPostsForExtractionArgs, 'postIds'>>;
   setAccountDefaultLocation?: Resolver<ResolversTypes['SocialMediaAccountProfile'], ParentType, ContextType, RequireFields<MutationSetAccountDefaultLocationArgs, 'accountId' | 'input'>>;
   setCalendarAdditions?: Resolver<Array<ResolversTypes['ToggleCalendarAdditionResult']>, ParentType, ContextType, RequireFields<MutationSetCalendarAdditionsArgs, 'changes' | 'eventId'>>;
+  setFeatureInterest?: Resolver<ResolversTypes['FeatureInterestResult'], ParentType, ContextType, RequireFields<MutationSetFeatureInterestArgs, 'featureId' | 'interested'>>;
   setImageStorageOptIn?: Resolver<ResolversTypes['SocialMediaAccountProfile'], ParentType, ContextType, RequireFields<MutationSetImageStorageOptInArgs, 'accountId' | 'optedIn'>>;
+  setNotInterested?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationSetNotInterestedArgs, 'eventId' | 'value'>>;
+  setScoutFilterNotification?: Resolver<ResolversTypes['ScoutFilterChange'], ParentType, ContextType, RequireFields<MutationSetScoutFilterNotificationArgs, 'id' | 'requested'>>;
   submitCorrection?: Resolver<ResolversTypes['Correction'], ParentType, ContextType, RequireFields<MutationSubmitCorrectionArgs, 'eventId' | 'proposedData' | 'source'>>;
   submitReport?: Resolver<ResolversTypes['Report'], ParentType, ContextType, RequireFields<MutationSubmitReportArgs, 'eventId' | 'reason'>>;
   subscribeToAccount?: Resolver<ResolversTypes['SubscribeToAccountResult'], ParentType, ContextType, RequireFields<MutationSubscribeToAccountArgs, 'input'>>;
@@ -3143,6 +3642,7 @@ export type MutationResolvers<ContextType = GraphQLContext, ParentType extends R
   triggerAccountScrape?: Resolver<ResolversTypes['TriggerAccountScrapeResult'], ParentType, ContextType, RequireFields<MutationTriggerAccountScrapeArgs, 'accountId'>>;
   undoEventMerge?: Resolver<ResolversTypes['Event'], ParentType, ContextType, RequireFields<MutationUndoEventMergeArgs, 'mergeId'>>;
   unregisterFcmToken?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationUnregisterFcmTokenArgs, 'token'>>;
+  updateScoutFilter?: Resolver<ResolversTypes['ScoutFilter'], ParentType, ContextType, RequireFields<MutationUpdateScoutFilterArgs, 'id' | 'input'>>;
   updateUserLocation?: Resolver<ResolversTypes['UserLocation'], ParentType, ContextType, RequireFields<MutationUpdateUserLocationArgs, 'id' | 'input'>>;
   updateUserSettings?: Resolver<ResolversTypes['UserSettings'], ParentType, ContextType, RequireFields<MutationUpdateUserSettingsArgs, 'input'>>;
   updateUserTimezone?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationUpdateUserTimezoneArgs, 'timezone'>>;
@@ -3279,6 +3779,7 @@ export type PublicWidgetResolvers<ContextType = GraphQLContext, ParentType exten
 export type QueryResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['Query'] = ResolversParentTypes['Query']> = ResolversObject<{
   activeJobs?: Resolver<Array<ResolversTypes['Job']>, ParentType, ContextType, RequireFields<QueryActiveJobsArgs, 'endedWithinMinutes'>>;
   addressAutocomplete?: Resolver<Array<ResolversTypes['AddressSuggestion']>, ParentType, ContextType, RequireFields<QueryAddressAutocompleteArgs, 'input'>>;
+  discovery?: Resolver<ResolversTypes['EventConnection'], ParentType, ContextType, RequireFields<QueryDiscoveryArgs, 'input'>>;
   embedDomainsForWidget?: Resolver<Array<ResolversTypes['EmbedDomain']>, ParentType, ContextType, RequireFields<QueryEmbedDomainsForWidgetArgs, 'widgetId'>>;
   event?: Resolver<Maybe<ResolversTypes['Event']>, ParentType, ContextType, RequireFields<QueryEventArgs, 'id'>>;
   eventBySlug?: Resolver<Maybe<ResolversTypes['Event']>, ParentType, ContextType, RequireFields<QueryEventBySlugArgs, 'slug'>>;
@@ -3291,13 +3792,18 @@ export type QueryResolvers<ContextType = GraphQLContext, ParentType extends Reso
   job?: Resolver<Maybe<ResolversTypes['Job']>, ParentType, ContextType, RequireFields<QueryJobArgs, 'id'>>;
   jobsFinishedSinceLastOpened?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   me?: Resolver<ResolversTypes['Me'], ParentType, ContextType>;
+  moderatorEventGroup?: Resolver<Maybe<ResolversTypes['EventGroup']>, ParentType, ContextType, RequireFields<QueryModeratorEventGroupArgs, 'id'>>;
+  moderatorEventGroups?: Resolver<ResolversTypes['EventGroupConnection'], ParentType, ContextType, Partial<QueryModeratorEventGroupsArgs>>;
   moderatorPendingItemCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   myAIEventFilters?: Resolver<Array<ResolversTypes['AIEventFilter']>, ParentType, ContextType>;
   myApiKeys?: Resolver<Array<ResolversTypes['ApiKey']>, ParentType, ContextType>;
+  myConsentStatus?: Resolver<ResolversTypes['ConsentStatus'], ParentType, ContextType>;
   myExtractionQuota?: Resolver<ResolversTypes['ExtractionQuota'], ParentType, ContextType>;
+  myFeatureInterests?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
   myJobs?: Resolver<ResolversTypes['JobConnection'], ParentType, ContextType, RequireFields<QueryMyJobsArgs, 'first' | 'onlyEnded'>>;
   myLocations?: Resolver<Array<ResolversTypes['UserLocation']>, ParentType, ContextType>;
   myReports?: Resolver<Array<ResolversTypes['Report']>, ParentType, ContextType>;
+  myScoutFilters?: Resolver<ResolversTypes['ScoutFilterList'], ParentType, ContextType>;
   mySettings?: Resolver<ResolversTypes['UserSettings'], ParentType, ContextType>;
   mySubscriptions?: Resolver<Array<ResolversTypes['Subscription']>, ParentType, ContextType>;
   myWidgets?: Resolver<Array<ResolversTypes['Widget']>, ParentType, ContextType>;
@@ -3468,6 +3974,7 @@ export type RetryJobResultResolvers<ContextType = GraphQLContext, ParentType ext
 export type ScheduleResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['Schedule'] = ResolversParentTypes['Schedule']> = ResolversObject<{
   applicableDaysOfWeek?: Resolver<Maybe<Array<ResolversTypes['DayOfWeek']>>, ParentType, ContextType>;
   createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  datePrecision?: Resolver<ResolversTypes['DatePrecision'], ParentType, ContextType>;
   displayEndDate?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   displayIsDummy?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   displayStartDate?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
@@ -3492,6 +3999,42 @@ export type ScheduleResolvers<ContextType = GraphQLContext, ParentType extends R
   timezoneStatus?: Resolver<Maybe<ResolversTypes['ScheduleTimezoneStatus']>, ParentType, ContextType>;
   title?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   updatedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ScoutFilterResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['ScoutFilter'] = ResolversParentTypes['ScoutFilter']> = ResolversObject<{
+  categories?: Resolver<Array<ResolversTypes['EventCategory']>, ParentType, ContextType>;
+  createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  deletedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  keyword?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  location?: Resolver<Maybe<ResolversTypes['ScoutFilterLocation']>, ParentType, ContextType>;
+  notificationRequested?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  position?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  time?: Resolver<Maybe<ResolversTypes['ScoutTimeWindow']>, ParentType, ContextType>;
+  types?: Resolver<Array<ResolversTypes['EventType']>, ParentType, ContextType>;
+  updatedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ScoutFilterChangeResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['ScoutFilterChange'] = ResolversParentTypes['ScoutFilterChange']> = ResolversObject<{
+  filter?: Resolver<ResolversTypes['ScoutFilter'], ParentType, ContextType>;
+  interestChange?: Resolver<ResolversTypes['FeatureInterestChange'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ScoutFilterListResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['ScoutFilterList'] = ResolversParentTypes['ScoutFilterList']> = ResolversObject<{
+  items?: Resolver<Array<ResolversTypes['ScoutFilter']>, ParentType, ContextType>;
+  limit?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ScoutFilterLocationResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['ScoutFilterLocation'] = ResolversParentTypes['ScoutFilterLocation']> = ResolversObject<{
+  coordinates?: Resolver<Maybe<ResolversTypes['Coordinates']>, ParentType, ContextType>;
+  kind?: Resolver<ResolversTypes['ScoutLocationKind'], ParentType, ContextType>;
+  label?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  locationPreferenceId?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
+  radiusMeters?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -3657,6 +4200,9 @@ export type UserSettingsResolvers<ContextType = GraphQLContext, ParentType exten
   createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   hidePastEventsAfterDays?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  keepViewHistory?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  personalizationAvailable?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  personalizationEnabled?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   pushNotificationsEnabled?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   updatedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
@@ -3701,21 +4247,29 @@ export type Resolvers<ContextType = GraphQLContext> = ResolversObject<{
   ApplyReextractionEventRef?: ApplyReextractionEventRefResolvers<ContextType>;
   ApplyReextractionPlacedEvent?: ApplyReextractionPlacedEventResolvers<ContextType>;
   ApplyReextractionSummary?: ApplyReextractionSummaryResolvers<ContextType>;
+  ConsentStatus?: ConsentStatusResolvers<ContextType>;
   Coordinates?: CoordinatesResolvers<ContextType>;
   Correction?: CorrectionResolvers<ContextType>;
   DateRangeFilter?: DateRangeFilterResolvers<ContextType>;
   DateTime?: GraphQLScalarType;
   DefaultLocationChangeRequest?: DefaultLocationChangeRequestResolvers<ContextType>;
+  DiscoveryInfo?: DiscoveryInfoResolvers<ContextType>;
+  DiscoveryRefresh?: DiscoveryRefreshResolvers<ContextType>;
   EmbedDomain?: EmbedDomainResolvers<ContextType>;
   Event?: EventResolvers<ContextType>;
   EventConnection?: EventConnectionResolvers<ContextType>;
   EventFilter?: EventFilterResolvers<ContextType>;
+  EventGroup?: EventGroupResolvers<ContextType>;
+  EventGroupConnection?: EventGroupConnectionResolvers<ContextType>;
+  EventGroupEdge?: EventGroupEdgeResolvers<ContextType>;
   EventLink?: EventLinkResolvers<ContextType>;
   EventLinkDescriptor?: EventLinkDescriptorResolvers<ContextType>;
   EventSourcePost?: EventSourcePostResolvers<ContextType>;
+  EventTier?: EventTierResolvers<ContextType>;
   ExtractEventDataFromUrlResult?: ExtractEventDataFromUrlResultResolvers<ContextType>;
   ExtractionJobStatus?: ExtractionJobStatusResolvers<ContextType>;
   ExtractionQuota?: ExtractionQuotaResolvers<ContextType>;
+  FeatureInterestResult?: FeatureInterestResultResolvers<ContextType>;
   FilterNode?: FilterNodeResolvers<ContextType>;
   HighlightEntry?: HighlightEntryResolvers<ContextType>;
   InstagramEmbed?: InstagramEmbedResolvers<ContextType>;
@@ -3768,6 +4322,10 @@ export type Resolvers<ContextType = GraphQLContext> = ResolversObject<{
   ResolvedAIEventFilterResult?: ResolvedAiEventFilterResultResolvers<ContextType>;
   RetryJobResult?: RetryJobResultResolvers<ContextType>;
   Schedule?: ScheduleResolvers<ContextType>;
+  ScoutFilter?: ScoutFilterResolvers<ContextType>;
+  ScoutFilterChange?: ScoutFilterChangeResolvers<ContextType>;
+  ScoutFilterList?: ScoutFilterListResolvers<ContextType>;
+  ScoutFilterLocation?: ScoutFilterLocationResolvers<ContextType>;
   ScraperActorRun?: ScraperActorRunResolvers<ContextType>;
   SocialMediaAccountProfile?: SocialMediaAccountProfileResolvers<ContextType>;
   SocialMediaAccountProfileConnection?: SocialMediaAccountProfileConnectionResolvers<ContextType>;

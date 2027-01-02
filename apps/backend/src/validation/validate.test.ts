@@ -263,6 +263,39 @@ describe('Runtime Schema Validation (AJV)', () => {
   });
 });
 
+// Story 11.34 (AC 1, AD-44 Rule 2): the optional schedule field `datePrecision` is declared by the validator, as the model-facing schema declares it.
+describe('geminiScheduleSchema datePrecision (Story 11.34)', () => {
+  const payloadWith = (schedule: Record<string, unknown>) => ({
+    isEvent: true,
+    events: [{ eventName: 'Fictional Fair', types: [], categories: [], confidenceScore: 0.9, schedules: [{ isMainSchedule: true, eventStartDate: '2027-05-01', ...schedule }] }],
+  });
+
+  it('accepts an absent, null, day and month value', () => {
+    const validate = compileValidator<GeminiExtractionPayload>(extractedEventSchema);
+    assert.strictEqual(validate(payloadWith({}) as any), true, JSON.stringify(validate.errors));
+    assert.strictEqual(validate(payloadWith({ datePrecision: null }) as any), true, JSON.stringify(validate.errors));
+    assert.strictEqual(validate(payloadWith({ datePrecision: 'day' }) as any), true, JSON.stringify(validate.errors));
+    assert.strictEqual(validate(payloadWith({ datePrecision: 'month' }) as any), true, JSON.stringify(validate.errors));
+  });
+
+  it('rejects a value outside the closed list and a wrong type', () => {
+    const validate = compileValidator<GeminiExtractionPayload>(extractedEventSchema);
+    assert.strictEqual(validate(payloadWith({ datePrecision: 'week' }) as any), false);
+    assert.strictEqual(validate(payloadWith({ datePrecision: 5 }) as any), false);
+  });
+});
+
+// Story 11.39 (AD-44 Rule 11): the validators derive from `Object.values(EventType)`, so the code-derived `PUBLIC_SERVICE` is a valid member of a
+// message's `types` without an edit (as `ACTIVITY` is).
+describe('extractedEventSchema accepts the code-derived types (Story 11.39)', () => {
+  it('accepts PUBLIC_SERVICE and ACTIVITY in types', () => {
+    const validate = compileValidator<GeminiExtractionPayload>(extractedEventSchema);
+    const payload = { isEvent: true, events: [{ eventName: 'Fictional Notice', types: ['PROMOTION', 'PUBLIC_SERVICE', 'ACTIVITY'], categories: [], confidenceScore: 0.9, schedules: [{ isMainSchedule: true, eventStartDate: '2027-05-01' }] }] };
+    assert.strictEqual(validate(payload as any), true, JSON.stringify(validate.errors));
+    assert.strictEqual(validate({ ...payload, events: [{ ...payload.events[0], types: ['PUBLIC_SERVICES'] }] } as any), false);
+  });
+});
+
 describe('scrapedPostSchema (AJV) for ScrapedPost', () => {
   it('passes a Sidecar ScrapedPost carrying additionalImageUrls, and omits the field for a single-image post', () => {
     const validate = compileValidator<ScrapedPost>(scrapedPostSchema);

@@ -4,7 +4,8 @@ import { useMemo, useEffect } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { useInfiniteQuery, InfiniteData, useQueryClient } from "@tanstack/react-query";
 import { EventListView, useInfiniteScroll, EventDiscoveryPanel, PageContainer, AccountAvatar, formatLocalizedNearbyBadgeDistance } from "@festgrid/ui";
-import { EventCategory, EventType } from "@festgrid/shared-types";
+import { EventCategory, EventType, withoutHeldInputValues } from "@festgrid/shared-types";
+import { confirmFavorite } from "@/features/discovery/favorite-cache";
 import { GetEventsDocument, GetEventsQuery, useToggleFavoriteMutation } from "@/generated/graphql";
 import { graphqlClient } from "@/lib/graphql-client";
 import { useQueryState, parseAsString, parseAsArrayOf } from "nuqs";
@@ -20,6 +21,7 @@ import AccountCalendarView from "./AccountCalendarView";
 import { mapDaysOfWeekToDomain } from "@/lib/day-of-week-mapping";
 import { DayOfWeek as DomainDayOfWeek } from "@festgrid/domain/events";
 import { buildDummyDateCardLabel } from '@/features/events/dummy-date-card-label'
+import { buildMonthDateCardLabels } from '@/features/events/month-date-card-label'
 
 interface AccountContentProps {
   platformSlug: string;
@@ -118,7 +120,7 @@ export default function AccountContent({ platformSlug, profile }: AccountContent
 
   const typesOptions = useMemo(
     () =>
-      Object.values(EventType).map((value) => ({
+      withoutHeldInputValues(Object.values(EventType)).map((value) => ({
         value,
         label: typeLabels[value] || value,
       })),
@@ -127,7 +129,7 @@ export default function AccountContent({ platformSlug, profile }: AccountContent
 
   const categoriesOptions = useMemo(
     () =>
-      Object.values(EventCategory).map((value) => ({
+      withoutHeldInputValues(Object.values(EventCategory)).map((value) => ({
         value,
         label: categoryLabels[value] || value,
       })),
@@ -167,12 +169,6 @@ export default function AccountContent({ platformSlug, profile }: AccountContent
       return lastPage.events.hasMore ? allPages.length * 10 : undefined;
     },
     enabled: timezoneSettled,
-  });
-
-  const { sentinelRef } = useInfiniteScroll({
-    hasNextPage: !!hasNextPage,
-    isFetchingNextPage,
-    fetchNextPage,
   });
 
   const { mutate: toggleFavorite } = useToggleFavoriteMutation(graphqlClient, {
@@ -217,6 +213,8 @@ export default function AccountContent({ platformSlug, profile }: AccountContent
       }
     },
     onSuccess: (data, variables) => {
+      // The Discovery cards (frozen for the visit) and every other card cache say what the server says (`favorite-cache.ts`).
+      confirmFavorite(queryClient, String(variables.eventId), data.toggleFavorite.isFavorited)
       posthog.capture(data.toggleFavorite.isFavorited ? "event_favorited" : "event_unfavorited", {
         eventId: variables.eventId,
       });
@@ -236,6 +234,13 @@ export default function AccountContent({ platformSlug, profile }: AccountContent
     })
   );
 
+  const { sentinelRef } = useInfiniteScroll({
+    hasNextPage: !!hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+    progressKey: events.length,
+  });
+
   const handleSearchSubmit = useMemo(
     () => (searchQuery: string) => {
       setQ(searchQuery || "");
@@ -245,23 +250,24 @@ export default function AccountContent({ platformSlug, profile }: AccountContent
 
   return (
     <PageContainer>
-      {/* Account Profile Header */}
-      <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-6 bg-slate-50 dark:bg-slate-900/50 p-6 rounded-2xl border border-slate-200/60 dark:border-slate-800">
-        <AccountAvatar
-          profileImageUrl={profile.profileImageUrl}
-          displayName={profile.displayName}
-          username={profile.username}
-          size="lg"
-        />
-        <div className="text-center sm:text-left space-y-2">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">{profile.displayName}</h1>
-          {profile.description && (
-            <p className="text-muted-foreground text-sm sm:text-base max-w-2xl">{profile.description}</p>
-          )}
-        </div>
-      </div>
-
       <EventDiscoveryPanel
+        // The profile card sits under the header card, like every page title.
+        pageHeading={
+          <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-6 bg-slate-50 dark:bg-slate-900/50 p-6 rounded-2xl border border-slate-200/60 dark:border-slate-800">
+            <AccountAvatar
+              profileImageUrl={profile.profileImageUrl}
+              displayName={profile.displayName}
+              username={profile.username}
+              size="lg"
+            />
+            <div className="text-center sm:text-left space-y-2">
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">{profile.displayName}</h1>
+              {profile.description && (
+                <p className="text-muted-foreground text-sm sm:text-base max-w-2xl">{profile.description}</p>
+              )}
+            </div>
+          </div>
+        }
         {...temporalFilterPanelProps}
         query={q}
         onSearchSubmit={handleSearchSubmit}
@@ -297,6 +303,7 @@ export default function AccountContent({ platformSlug, profile }: AccountContent
             content: (
               <EventListView
                 status={listStatus === "pending" ? "loading" : listStatus}
+                viewerTimezone={timezone}
                 events={events}
                 errorMessage={t("errorState")}
                 errorDetail={error?.message || "Unknown error"}
@@ -324,6 +331,7 @@ export default function AccountContent({ platformSlug, profile }: AccountContent
                   statusInDays: tEventCard.raw("statusInDays"),
                   statusUpcoming: tEventCard("statusUpcoming"),
                   dummyDateLabel: buildDummyDateCardLabel(tEventCard),
+                  ...buildMonthDateCardLabels(tEventCard),
                   tomorrow: tEventCard("tomorrow"),
                   nearbyBadge: (distanceKm: number) => formatLocalizedNearbyBadgeDistance(locale, distanceKm),
                 }}
@@ -347,6 +355,7 @@ export default function AccountContent({ platformSlug, profile }: AccountContent
                 isFetchingNextPage={isFetchingNextPage}
                 hasNextPage={hasNextPage}
                 loadingMoreLabel={t("loadingMore")}
+                endOfListLabel={t("endOfList")}
               />
             ),
           },

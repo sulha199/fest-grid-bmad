@@ -47,6 +47,7 @@ export async function refreshEventDerivedFields(executor: DbExecutor, eventId: s
     .select({
       id: schedules.id,
       stage: schedules.stage,
+      datePrecision: schedules.datePrecision,
       title: schedules.title,
       eventStartDate: schedules.eventStartDate,
       eventEndDate: schedules.eventEndDate,

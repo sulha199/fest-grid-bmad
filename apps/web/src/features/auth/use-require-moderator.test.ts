@@ -6,10 +6,17 @@ import { useMeQuery } from '@/generated/graphql';
 
 // Mock useRouter
 const mockPush = vi.fn();
+const mockReplace = vi.fn();
 vi.mock('@/i18n/navigation', () => ({
   useRouter: () => ({
     push: mockPush,
+    replace: mockReplace,
   }),
+}));
+
+const mockRequestLogin = vi.fn((): Promise<boolean> => new Promise<boolean>(() => undefined));
+vi.mock('@/components/providers/login-prompt-provider', () => ({
+  useLoginPrompt: () => ({ requestLogin: mockRequestLogin }),
 }));
 
 // Mock useAuthSession
@@ -43,6 +50,7 @@ describe('useRequireModerator', () => {
 
     expect(result.current.status).toBe('loading');
     expect(mockPush).not.toHaveBeenCalled();
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 
   it('handles session present, but me query pending', () => {
@@ -61,6 +69,7 @@ describe('useRequireModerator', () => {
 
     expect(result.current.status).toBe('loading');
     expect(mockPush).not.toHaveBeenCalled();
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 
   it('handles no session, auth settled', () => {
@@ -78,7 +87,9 @@ describe('useRequireModerator', () => {
     const { result } = renderHook(() => useRequireModerator());
 
     expect(result.current.status).toBe('unauthenticated');
-    expect(mockPush).toHaveBeenCalledWith('/login');
+    expect(mockRequestLogin).toHaveBeenCalled();
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 
   it('handles session present, me role is user (unauthorized)', () => {
@@ -96,7 +107,7 @@ describe('useRequireModerator', () => {
     const { result } = renderHook(() => useRequireModerator());
 
     expect(result.current.status).toBe('unauthorized');
-    expect(mockPush).toHaveBeenCalledWith('/');
+    expect(mockReplace).toHaveBeenCalledWith('/');
   });
 
   it('handles session present, me query error (fail-closed)', () => {
@@ -114,7 +125,25 @@ describe('useRequireModerator', () => {
     const { result } = renderHook(() => useRequireModerator());
 
     expect(result.current.status).toBe('unauthorized');
-    expect(mockPush).toHaveBeenCalledWith('/');
+    expect(mockReplace).toHaveBeenCalledWith('/');
+  });
+
+  it('keeps a moderator on the page when a later refetch of me fails', () => {
+    vi.mocked(useAuthSession).mockReturnValue({
+      session: { user: { id: 'user-1' } } as any,
+      user: { id: 'user-1' } as any,
+      isLoading: false,
+      signOut: vi.fn(),
+    });
+    vi.mocked(useMeQuery).mockReturnValue({
+      data: { me: { id: 'user-1', email: 'test@moderator.com', role: 'moderator' } },
+      status: 'error',
+    } as any);
+
+    const { result } = renderHook(() => useRequireModerator());
+
+    expect(result.current.status).toBe('authorized');
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 
   it('handles session present, me role is moderator (authorized)', () => {
@@ -133,5 +162,6 @@ describe('useRequireModerator', () => {
 
     expect(result.current.status).toBe('authorized');
     expect(mockPush).not.toHaveBeenCalled();
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 });

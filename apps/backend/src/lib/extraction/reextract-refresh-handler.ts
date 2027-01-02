@@ -27,7 +27,7 @@ import {
   type ReextractRefreshReason,
   type ReextractRefreshReport,
 } from '@festgrid/domain/posts';
-import { detectPlatformFromUrl, type ScrapedPost } from '@festgrid/domain/scraper';
+import { detectPlatformFromUrl, parsePlatformPostIdentity, type ScrapedPost } from '@festgrid/domain/scraper';
 import { db } from '../../db/client.js';
 import { loadBackendEnv } from '../../env.js';
 import { BrightDataSnapshotPendingError } from '../scraper/brightdata-client.js';
@@ -43,7 +43,8 @@ import { claimPostUrlScrape } from '../scraper/post-url-scrape-lease.js';
 import { isProfileLookupTimeout } from '../scraper/profile-lookup-attempts-store.js';
 import { findRecentRefreshVendorCall, jobHasVendorAttempt, refreshRetryAfter } from './reextract-cooldown.js';
 import { holdPostOnJob } from './held-post.js';
-import { saveRefreshedPostImages } from './save-refreshed-post-images.js';
+import { saveRefreshedPostImages, saveStoredDatasetImages } from './save-refreshed-post-images.js';
+import { EMPTY_STORED_VENDOR_POST, findStoredVendorPost, hasLiveImages, type StoredVendorPost } from './stored-vendor-post.js';
 
 // Story 10.6 (AC2, AC3, AC5, AC6, AC7; PRD 3.9.3 FR125; AD-53 Rule 17) -- phase 1 of the moderator re-extract job, run in the SCRAPER
 // Lambda (the only one with both vendor tokens). It decides whether the stored images need a refresh, refuses or skips it with a
@@ -52,12 +53,18 @@ import { saveRefreshedPostImages } from './save-refreshed-post-images.js';
 // `refresh` report and hands the job to the AI-processor Lambda for phase 2 (the preview). It never fails the job for a refresh that
 // did not happen: the preview continues on the stored images. It never WAITS for a Bright Data snapshot (the moderator is waiting);
 // a snapshot that outlives the budget is linked to the job and its late result heals `posts` (`reextract-late-result-handler.ts`).
-// No caption is read, kept or logged here: a vendor's `content` is never looked at.
+//
+// STORED DATA FIRST (owner decision 2026-12-27, `stored-vendor-post.ts`): before any scrape, the phase reads what Apify or Bright
+// Data already delivered for the post. A caption found there is used instead of fetching one, and images found there that are still
+// live are saved through the same rule as a fresh scrape. A scrape is made only for what the stored data cannot give. A caption is
+// written only to the job's held post, never to `posts` or a log.
 
 /** Time kept back from the run for the database writes and the hand-off after the chain returns. */
 export const REFRESH_HEADROOM_MS = 15_000;
 /** Added to the refresh budget for the per-URL lease, so it outlives the fetch and the attempt rows that start the cooldown. */
 export const REFRESH_LEASE_MARGIN_MS = 30_000;
+/** The most of the run spent on reading vendor datasets before the scrape decision. */
+export const STORED_DATA_BUDGET_MS = 20_000;
 
 const PREVIEW_START_FAILED_MESSAGE = 'The preview could not be started. Please try again.';
 
@@ -125,31 +132,89 @@ function failedForCaption(outcome: StopOutcome, retryAfter: string | null): JobH
   }
 }
 
+/** The stored datasets of the post, or nothing when they cannot be read: a lookup that fails must not fail a re-extract. */
+async function readStoredData(post: PostRow | undefined, url: string, ctx: JobHandlerContext): Promise<StoredVendorPost> {
+  const shortcode = post?.platformPostId ?? parsePlatformPostIdentity({ postUrl: url }).platformPostId;
+  if (!shortcode) return EMPTY_STORED_VENDOR_POST;
+  try {
+    return await findStoredVendorPost({
+      shortcode,
+      accountId: post?.accountId,
+      linkedRunId: post?.scraperActorRunId,
+      vendorBudgetMs: Math.max(0, Math.min(STORED_DATA_BUDGET_MS, ctx.getRemainingTimeInMillis() - REFRESH_HEADROOM_MS)),
+    });
+  } catch (error) {
+    console.warn(`[reextract-refresh] job ${ctx.jobId}: the stored datasets could not be read (${error instanceof Error ? error.name : 'error'})`);
+    return EMPTY_STORED_VENDOR_POST;
+  }
+}
+
 /**
  * The refresh decision and the fetch, for a stored post (images, and its caption when it has none stored) or a URL that is not in
- * the database (always the caption; there is no post to save links to). Throws only for a database fault (the engine ends the job
- * HANDLER_ERROR).
+ * the database (always the caption; there is no post to save links to). The stored vendor datasets are read first, and a scrape is
+ * made only for what they cannot give. Throws only for a database fault (the engine ends the job HANDLER_ERROR).
  */
 async function refreshImages(target: { post: PostRow | undefined; url: string; inputKey: string }, ctx: JobHandlerContext, now: Date): Promise<RefreshResult> {
-  const { post, url, inputKey } = target;
+  const { url, inputKey } = target;
+  let post = target.post;
   // '' is a stored caption (a flyer-only post); only null means none stored or cleared.
   const captionNeeded = !post || post.content == null;
-  // A URL that is not stored has no images of ours to judge: the caption is the only reason.
-  const reasons: ReextractRefreshReason[] = post ? reextractRefreshReasons(post, now, { captionMissing: captionNeeded }) : ['CAPTION_MISSING'];
+
+  // AD-34 Rule 7: a stored post is gated on its owning account before any scrape, and its datasets are not read when the account
+  // is off limits. A URL that is not stored is gated on the owner the data names, below.
+  const scrapable = post ? await isStoredPostAccountScrapable(post.accountId) : true;
+  const stored = scrapable ? await readStoredData(post, url, ctx) : EMPTY_STORED_VENDOR_POST;
+  let storedSaved = false;
+  if (post && stored.items.length > 0) {
+    ({ post, saved: storedSaved } = await saveStoredDatasetImages(post, stored.items, now));
+  }
+
+  // The caption to extract from without a scrape: the post's own, else a stored dataset's.
+  const caption = post?.content ?? stored.caption;
+  const captionMissing = caption == null;
+  // A URL that is not stored is judged on the newest stored images that are still live, when there are any.
+  const storedItem = stored.items.find((item) => hasLiveImages(item, now)) ?? stored.items[0];
+  const reasons: ReextractRefreshReason[] = post
+    ? reextractRefreshReasons(post, now, { captionMissing })
+    : storedItem
+      ? reextractRefreshReasons({ platformPostType: 'p', imageUrl: storedItem.imageUrl, additionalImageUrls: storedItem.additionalImageUrls }, now, { captionMissing })
+      : ['CAPTION_MISSING'];
+
+  // What phase 2 is given when the post has no caption of its own and none has to be fetched.
+  const heldFromStored = (): ReextractHeldPost | undefined => {
+    if (!captionNeeded || caption == null) return undefined;
+    return {
+      content: caption,
+      imageUrl: (post ? post.imageUrl : storedItem?.imageUrl) ?? undefined,
+      additionalImageUrls: (post ? post.additionalImageUrls : storedItem?.additionalImageUrls) ?? undefined,
+      postUrl: post?.postUrl ?? url,
+      publishedAt: post?.publishedAt.toISOString() ?? storedItem?.publishedAt ?? now.toISOString(),
+      ownerDisplayName: post?.ownerDisplayName ?? storedItem?.ownerDisplayName,
+      ownerUsername: post?.ownerUsername ?? storedItem?.ownerUsername,
+    };
+  };
+
   if (reasons.length === 0) {
-    return { kind: 'report', report: reextractReport('NOT_NEEDED', [], { expiredLinks: post ? countExpiredImageLinks(post, now) : 0 }) };
+    if (!post && !(await isOwnerAccountScrapable(detectPlatformFromUrl(url) ?? 'instagram', { username: storedItem?.ownerUsername, ownerId: storedItem?.ownerId }))) {
+      return { kind: 'refused', result: failedForCaption('NOT_SCRAPED', null) };
+    }
+    const report = reextractReport('NOT_NEEDED', [], { saved: storedSaved, expiredLinks: post ? countExpiredImageLinks(post, now) : 0 });
+    return { kind: 'report', report, held: heldFromStored() };
   }
   const stillExpired = () => (post ? countExpiredImageLinks(post, now) : 0);
-  // With the caption stored, a refresh that cannot happen is a report (the preview continues on the stored images); with no caption
-  // stored there is nothing to preview from, so the same refusal ends the job FAILED with its reason (the moderator may retry).
-  const stop = (outcome: StopOutcome, extra: { lateResultPending?: boolean; retryAfter?: string | null } = {}): RefreshResult =>
-    captionNeeded
-      ? { kind: 'refused', result: failedForCaption(outcome, extra.retryAfter ?? null) }
-      : { kind: 'report', report: reextractReport(outcome, reasons, { ...extra, expiredLinks: stillExpired() }) };
+  // With a caption to hand, a refresh that cannot happen is a report (the preview continues on the stored images); with no caption
+  // stored anywhere there is nothing to preview from, so the same refusal ends the job FAILED with its reason (the moderator may
+  // retry). A URL that is not stored also needs images from somewhere.
+  const stop = (outcome: StopOutcome, extra: { lateResultPending?: boolean; retryAfter?: string | null } = {}): RefreshResult => {
+    if (captionMissing || !post) return { kind: 'refused', result: failedForCaption(outcome, extra.retryAfter ?? null) };
+    return {
+      kind: 'report',
+      report: reextractReport(outcome, reasons, { ...extra, saved: storedSaved, expiredLinks: stillExpired() }),
+      held: heldFromStored(),
+    };
+  };
 
-  // AD-34 Rule 7: a stored post is gated on its owning account before any scrape. A URL that is not stored is gated on the owner
-  // the scrape returns, below.
-  if (post && !(await isStoredPostAccountScrapable(post.accountId))) {
+  if (!scrapable) {
     return stop('NOT_SCRAPED');
   }
 
@@ -206,12 +271,14 @@ async function refreshImages(target: { post: PostRow | undefined; url: string; i
     let expiredLinks = 0;
     if (post) {
       ({ saved } = await saveRefreshedPostImages({ postId: post.id, scraped, now: new Date() }));
+      saved = saved || storedSaved;
       const refreshed = await loadPost(post.id);
       expiredLinks = refreshed ? countExpiredImageLinks(refreshed, new Date()) : stillExpired();
     }
     const held: ReextractHeldPost | undefined = captionNeeded
       ? {
-          content: scraped.content,
+          // A stored caption wins: that scrape was made for the images.
+          content: caption ?? scraped.content,
           imageUrl: scraped.imageUrl,
           additionalImageUrls: scraped.additionalImageUrls,
           postUrl: post?.postUrl ?? scraped.postUrl,

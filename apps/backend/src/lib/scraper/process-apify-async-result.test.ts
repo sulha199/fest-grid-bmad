@@ -284,11 +284,12 @@ test('process-apify-async-result tests', async (t) => {
     const ownerId = 'discovered-owner-paar-' + Date.now();
     const coauthorId = 'discovered-coauthor-paar-' + Date.now();
     extraDiscoveredAccountIds.push(ownerId, coauthorId);
-    extraPostUrls.push('https://www.instagram.com/p/attribution123/');
+    const attributionUrl = `https://www.instagram.com/p/attribution-${Date.now()}/`;
+    extraPostUrls.push(attributionUrl);
 
     const items = [
       {
-        url: 'https://www.instagram.com/p/attribution123/',
+        url: attributionUrl,
         caption: 'Post with attribution',
         timestamp: '2026-08-08T00:00:00Z',
         displayUrl: 'https://example.com/img1.jpg',
@@ -463,6 +464,11 @@ test('process-apify-async-result tests', async (t) => {
     const seededAt = async () => (await db.select().from(socialMediaAccountProfiles).where(eq(socialMediaAccountProfiles.id, testProfileId)))[0].historySeededAt;
 
     await processApifyAsyncResult(await makeJob('run-seed-empty-' + Date.now()), []);
+    assert.strictEqual(await seededAt(), null);
+
+    await processApifyAsyncResult(await makeJob('run-seed-error-' + Date.now()), [
+      { url: 'https://www.instagram.com/example_profile', error: 'no_items' },
+    ]);
     assert.strictEqual(await seededAt(), null);
 
     await processApifyAsyncResult(await makeJob('run-seed-full-' + Date.now()), [

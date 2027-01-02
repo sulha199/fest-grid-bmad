@@ -30,7 +30,8 @@ import { EVENT_TITLE_BLOCK_ENTRY_NAME } from './manifests/event-title-block-prot
 import { EVENT_DETAIL_BODY_ENTRY_NAME } from './manifests/event-detail-body-prototype-parity.js';
 import { mountManifestEntry } from './src/render.js';
 import { DUMMY_DATE_CARD_WIDTHS, DUMMY_DATE_CASES, dummyDateEntryName } from './manifests/event-card-grid-dummy-date-label.js';
-import { EVENT_CARD_GRID_ENTRY_NAME, EVENT_CARD_GRID_DUMMY_ENTRY_NAME } from './manifests/event-card-grid-prototype-parity.js';
+import { MONTH_DATE_CARD_WIDTHS, MONTH_DATE_CASES, monthDateEntryName } from './manifests/event-card-grid-month-date-label.js';
+import { EVENT_CARD_GRID_ENTRY_NAME, EVENT_CARD_GRID_DUMMY_ENTRY_NAME, EVENT_CARD_GRID_MONTH_ENTRY_NAME } from './manifests/event-card-grid-prototype-parity.js';
 import { EVENT_DISCOVERY_HEADER_ENTRY_NAME } from './manifests/event-discovery-header-prototype-parity.js';
 import { filterDrawerEntries } from './manifests/event-filter-drawer-prototype-parity.js';
 import { EVENT_EMPTY_STATE_ENTRY_NAME } from './manifests/event-empty-state-prototype-parity.js';
@@ -582,6 +583,19 @@ test.describe('prototype parity: EventActionPanel bar vs bar-states.html (the fi
     for (const a of liveOnly) expect(a.reason).toContain('2026-12-23');
   });
 
+  // Story 11.33 part B: the month-date state of the grid card (no frame shows it): the same frame with a `month` row; only the differences that ARE the state are accepted.
+  test(`${EVENT_CARD_GRID_MONTH_ENTRY_NAME}: the month state differs from the frame only where it is the state (live-only, accepted)`, async ({ page }) => {
+    const result = await runManifestEntry(page, EVENT_CARD_GRID_MONTH_ENTRY_NAME, { repoRoot: REPO_ROOT });
+    const parity = parityOf(result);
+    expect(result.pass, result.ruleResults.map((r) => r.message).join(' | ')).toBe(true);
+    expect(parity.findings, 'no unrecorded difference').toEqual([]);
+    expect(parity.staleDeviations, 'no stale or reason-less ledger entry').toEqual([]);
+    expect(parity.open.length, 'undecided differences only shrink').toBe(0);
+    const liveOnly = parity.accepted.filter((a) => a.reason.includes('Live-only state'));
+    expect(liveOnly.map((a) => `${a.anchor}.${a.property}`).sort()).toEqual(['meta.box.width', 'status.background-color', 'status.box.width']);
+    for (const a of liveOnly) expect(a.reason).toContain('2026-12-24');
+  });
+
   // Discovery header (neobrutalism frame `grid-mobile-2col`, 2026-12-21): `EventDiscoveryPanel`, drawer closed, 390 px. Owner decisions 2026-12-21: coral logo tile, 40 px column button and 34 px filter bar with 44 px hit areas, solid icons.
   test(`${EVENT_DISCOVERY_HEADER_ENTRY_NAME}: the discovery header matches the prototype frame, every remaining difference is in the ledger`, async ({ page }) => {
     const result = await runManifestEntry(page, EVENT_DISCOVERY_HEADER_ENTRY_NAME, { repoRoot: REPO_ROOT });
@@ -760,6 +774,63 @@ test.describe('grid card dummy-date label (Story 11.14, owner verification 2)', 
         expect(m.labelRight, `${where}: the label is cut by the ellipsis`).toBeLessThanOrEqual(m.metaRight + 0.5);
         // When the line is cut, the part that is cut is the distance: it runs past the box, the label does not.
         if (m.metaClipped) expect(m.distanceRight as number, `${where}: the line is cut but not in the distance`).toBeGreaterThan(m.metaRight - 0.5);
+      }
+    });
+  }
+});
+
+// Story 11.33 part B (AC B5): the month-date line on the grid card's mono line at 175, 160 and 140 px. The line is `truncate` (one line, ellipsis), so on a narrow
+// card the end of the line is cut: the month and year must stay whole, the marker ("date TBC" / "tgl menyusul") is what goes first. The widths measured are recorded in
+// the Dev Agent Record of the story.
+test.describe('grid card month-date line (Story 11.33 part B, AC B5)', () => {
+  for (const width of MONTH_DATE_CARD_WIDTHS) {
+    test(`${monthDateEntryName(width)}: no overflow, the month and year stay whole, only the end of the line is cut`, async ({ page }) => {
+      await mountManifestEntry(page, defaultRegistry.get(monthDateEntryName(width)));
+      const measured = await page.evaluate(() => {
+        const out: Array<{
+          index: number; text: string; cardOverflows: boolean; pageOverflows: boolean; cardRight: number; wrapperRight: number;
+          metaLeft: number; metaRight: number; metaClipped: boolean; monthRight: number; lineRight: number; hiddenIsVisualText: boolean;
+        }> = [];
+        for (const wrapper of Array.from(document.querySelectorAll<HTMLElement>('[data-case]'))) {
+          const card = wrapper.querySelector('article') as HTMLElement;
+          const meta = wrapper.querySelector('[data-event-card-meta]') as HTMLElement;
+          const visual = meta.querySelector('[aria-hidden="true"]') as HTMLElement;
+          const text = visual.textContent ?? '';
+          // Text before the first " · " is the stage word and the month and year ("Pengumuman Agu 2027"): it must be whole.
+          const markerStart = text.indexOf(' · ');
+          const walker = document.createTreeWalker(visual, NodeFilter.SHOW_TEXT);
+          const textNode = walker.nextNode() as Text;
+          const range = document.createRange();
+          range.setStart(textNode, 0);
+          range.setEnd(textNode, markerStart);
+          const monthBox = range.getBoundingClientRect();
+          const full = document.createRange();
+          full.setStart(textNode, 0);
+          full.setEnd(textNode, textNode.data.length);
+          const metaBox = meta.getBoundingClientRect();
+          out.push({
+            index: Number(wrapper.dataset.case), text,
+            cardOverflows: card.scrollWidth > card.clientWidth,
+            pageOverflows: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+            cardRight: card.getBoundingClientRect().right, wrapperRight: wrapper.getBoundingClientRect().right,
+            metaLeft: metaBox.left, metaRight: metaBox.right, metaClipped: meta.scrollWidth > meta.clientWidth,
+            monthRight: monthBox.right, lineRight: full.getBoundingClientRect().right,
+            hiddenIsVisualText: markerStart > 0,
+          });
+        }
+        return out;
+      });
+      expect(measured).toHaveLength(MONTH_DATE_CASES.length);
+      for (const m of measured) {
+        const c = MONTH_DATE_CASES[m.index];
+        const where = `${width}px case ${m.index} (${c.lang} ${c.stage} ${c.month}): "${m.text}" (month ends ${m.monthRight.toFixed(1)}, box ends ${m.metaRight.toFixed(1)}, line ends ${m.lineRight.toFixed(1)})`;
+        expect(m.hiddenIsVisualText, `${where}: no month text before the marker`).toBe(true);
+        expect(m.cardOverflows, `${where}: card scrolls horizontally`).toBe(false);
+        expect(m.pageOverflows, `${where}: page scrolls horizontally`).toBe(false);
+        expect(m.cardRight, `${where}: card is wider than its box`).toBeLessThanOrEqual(m.wrapperRight + 0.5);
+        expect(m.monthRight, `${where}: the month and year are cut by the ellipsis`).toBeLessThanOrEqual(m.metaRight + 0.5);
+        // When the line is cut, what is cut is the end of the line, never its start.
+        if (m.metaClipped) expect(m.lineRight, `${where}: the line is cut but runs inside its box`).toBeGreaterThan(m.metaRight - 0.5);
       }
     });
   }

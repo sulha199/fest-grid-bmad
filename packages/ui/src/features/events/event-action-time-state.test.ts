@@ -163,3 +163,34 @@ describe('getEventActionLiveEnd agrees with getEventActionTimeState (layout fix 
     });
   }
 });
+
+// Story 11.33 part B review (owner, 2026-12-24): a month row never makes the action panel LIVE or STARTS_SOON.
+describe('month rows in the action time state', () => {
+  const month = (extra: Partial<EventActionTimeStateSchedule> = {}): EventActionTimeStateSchedule => ({
+    title: 'Main Show',
+    eventStartDate: '2027-05-01',
+    eventEndDate: '2027-05-31',
+    datePrecision: 'month',
+    ...extra,
+  });
+  it('a month-only event reads UPCOMING during its month (never LIVE), also on the 1st', () => {
+    expect(getEventActionTimeState([month()], new Date('2027-05-01T12:00:00Z'), 'UTC')).toBe('UPCOMING');
+    expect(getEventActionTimeState([month()], new Date('2027-05-15T12:00:00Z'), 'UTC')).toBe('UPCOMING');
+  });
+  it('the day before the month is UPCOMING, not STARTS_SOON', () => {
+    expect(getEventActionTimeState([month()], new Date('2027-04-30T12:00:00Z'), 'UTC')).toBe('UPCOMING');
+  });
+  it('after its last day it is ENDED', () => {
+    expect(getEventActionTimeState([month()], new Date('2027-06-01T12:00:00Z'), 'UTC')).toBe('ENDED');
+  });
+  it('a running day row still makes the event LIVE beside a month row', () => {
+    const live = { title: 'Main Show', eventStartDate: '2027-05-10', eventEndDate: '2027-05-12', datePrecision: 'day' };
+    expect(getEventActionTimeState([month(), live], new Date('2027-05-11T12:00:00Z'), 'UTC')).toBe('LIVE');
+  });
+  it('the same dates with day precision read LIVE (the pre-11.33 behaviour is unchanged)', () => {
+    expect(getEventActionTimeState([month({ datePrecision: 'day' })], new Date('2027-05-15T12:00:00Z'), 'UTC')).toBe('LIVE');
+  });
+  it('the LIVE end line ignores a month row', () => {
+    expect(getEventActionLiveEnd([month()], new Date('2027-05-15T12:00:00Z'), 'UTC')).toBeNull();
+  });
+});

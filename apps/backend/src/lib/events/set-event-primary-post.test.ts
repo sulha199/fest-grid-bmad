@@ -924,6 +924,39 @@ test('enrichAndPromoteEvent integration tests', async (t) => {
     assert.strictEqual(allTrue.filter((row) => row[1] === true).length, 1, 'exactly one main row, decided by the refresh');
   });
 
+  await t.test('Story 11.33 (owner 2026-12-24): a month-only post never deletes a stored day row; a day post replaces a stored month row it does not mention; a month and a day row on one start date stay two rows', async () => {
+    const enrichWith = async (candidateId: string, key: string, rows: ScheduleInsertValues[]) => {
+      const [fresh] = await db.select().from(events).where(eq(events.id, candidateId));
+      const post = await makePost(curatorAccount.id, key);
+      await enrichAndPromoteEvent(db, fresh, newEventValues({ location: 'Original Location' }), rows, post.id, 0);
+      return (await db.select().from(schedules).where(eq(schedules.eventId, candidateId))).map((r) => `${r.eventStartDate}:${r.datePrecision}`).sort();
+    };
+    const monthRow = (start = '2093-05-01', end = '2093-05-31'): ScheduleInsertValues => ({ isMainSchedule: false, eventStartDate: start, eventEndDate: end, datePrecision: 'month', location: 'Original Location' });
+    const dayRow = (start: string): ScheduleInsertValues => ({ isMainSchedule: false, eventStartDate: start, location: 'Original Location' });
+
+    // (a) stored day row 2093-05-20, a post that names only the month of June: the day row survives and the month row is added.
+    const a = await makeCandidate({ accountId: organizerAccount.id, postIdSuffix: 'prec-a', scheduleDate: '2093-05-20' });
+    assert.deepStrictEqual(await enrichWith(a.event.id, 'prec-a-new', [monthRow('2093-06-01', '2093-06-30')]), ['2093-05-20:day', '2093-06-01:month']);
+
+    // (b) stored day row on the 1st (the case where a month row and a day row share a start date): a month post of that month keeps BOTH.
+    const b = await makeCandidate({ accountId: organizerAccount.id, postIdSuffix: 'prec-b', scheduleDate: '2093-05-01' });
+    assert.deepStrictEqual(await enrichWith(b.event.id, 'prec-b-new', [monthRow()]), ['2093-05-01:day', '2093-05-01:month'], 'the same start date does not match across precisions, and the confirmed day row is not deleted');
+
+    // (c) stored month row, a day post that does not mention it: the month row is replaced (day rows are replaced the same way).
+    const c = await makeCandidate({ accountId: organizerAccount.id, postIdSuffix: 'prec-c', scheduleDate: '2093-05-20' });
+    await db.update(schedules).set({ eventStartDate: '2093-05-01', eventEndDate: '2093-05-31', datePrecision: 'month' }).where(eq(schedules.id, c.schedule.id));
+    assert.deepStrictEqual(await enrichWith(c.event.id, 'prec-c-new', [dayRow('2093-05-20')]), ['2093-05-20:day']);
+
+    // (d) a month post with the same month as the stored month row: matched and kept, not duplicated.
+    const d = await makeCandidate({ accountId: organizerAccount.id, postIdSuffix: 'prec-d', scheduleDate: '2093-05-20' });
+    await db.update(schedules).set({ eventStartDate: '2093-05-01', eventEndDate: '2093-05-31', datePrecision: 'month' }).where(eq(schedules.id, d.schedule.id));
+    assert.deepStrictEqual(await enrichWith(d.event.id, 'prec-d-new', [monthRow()]), ['2093-05-01:month']);
+
+    // (e) a mixed post (a day row and a month row) is a post that names a day: it still replaces what it does not mention.
+    const e = await makeCandidate({ accountId: organizerAccount.id, postIdSuffix: 'prec-e', scheduleDate: '2093-05-20' });
+    assert.deepStrictEqual(await enrichWith(e.event.id, 'prec-e-new', [dayRow('2093-07-04'), monthRow('2093-08-01', '2093-08-31')]), ['2093-07-04:day', '2093-08-01:month']);
+  });
+
   await t.test('facts and names on enrich: a new value replaces, a correction-named field is protected, additive only fills', async () => {
     const { event: candidate } = await makeCandidate({ accountId: organizerAccount.id, postIdSuffix: 'facts' });
     await db.update(events).set({ coreEventName: 'Old Core', registrationAudience: 'PUBLIC', prizes: [{ kind: 'OTHER', value: 'Old prize' }] }).where(eq(events.id, candidate.id));

@@ -27,12 +27,23 @@ content = content.replace(/export type SuggestedEventMatchAction =[\s\S]*?;\r?\n
 content = content.replace(/export type SuggestedEventMatchStatus =[\s\S]*?;\r?\n/g, '');
 content = content.replace(/export type PostExtractionStatus =[\s\S]*?;\r?\n/g, '');
 content = content.replace(/export type ScheduleStage =[\s\S]*?;\r?\n/g, '');
+// Story 13.1 part B: the event-group operations select the three enums, so the plugin re-declares them as unions.
+content = content.replace(/export type EventGroupKind =[\s\S]*?;\r?\n/g, '');
+content = content.replace(/export type EventGroupSource =[\s\S]*?;\r?\n/g, '');
+content = content.replace(/export type EventGroupStatus =[\s\S]*?;\r?\n/g, '');
+// Replace duplicate DatePrecision (the calendar export document selects it, so the operations plugin re-declares the enum as a union type)
+content = content.replace(/export type DatePrecision =[\s\S]*?;\r?\n/g, '');
 content = content.replace(/export type HighlightKind =[\s\S]*?;\r?\n/g, '');
+// Story 12.6 Part B: the event query selects the tier enums, so the operations plugin re-declares them as union types
+content = content.replace(/export type EventTierAudience =[\s\S]*?;\r?\n/g, '');
+content = content.replace(/export type EventTierKind =[\s\S]*?;\r?\n/g, '');
 content = content.replace(/export type PostEventsCompleteness =[\s\S]*?;\r?\n/g, '');
 content = content.replace(/export type ReextractionDedupTier =[\s\S]*?;\r?\n/g, '');
 content = content.replace(/export type RegistrationMessageLocale =[\s\S]*?;\r?\n/g, '');
 content = content.replace(/export type RegistrationContactRevealOutcome =[\s\S]*?;\r?\n/g, '');
 content = content.replace(/export type SubscriptionActivityState =[\s\S]*?;\r?\n/g, '');
+// Story 16.5: setFeatureInterest selects the change enum, so the operations plugin re-declares it as a union type
+content = content.replace(/export type FeatureInterestChange =[\s\S]*?;\r?\n/g, '');
 content = content.replace(/export type EventQueryConditionInput = \{[\s\S]*?\};\r?\n/g, '');
 content = "export type EventQueryConditionInput = { conditions?: InputMaybe<Array<EventQueryConditionInput>>; field?: InputMaybe<Scalars['String']['input']>; operator?: InputMaybe<Scalars['String']['input']>; value?: InputMaybe<Scalars['JSON']['input']>; };\n" + content;
 
@@ -41,7 +52,11 @@ content = content.replace(/export type CreateUserLocationInput = \{\r?\n\s+addre
 content = content.replace(/export type UpdateUserLocationInput = \{\r?\n\s+address\?\: string[\s\S]*?\};\r?\n/g, '');
 
 // Replace duplicate UpdateUserSettingsInput
-content = content.replace(/export type UpdateUserSettingsInput = \{\r?\n\s+hidePastEventsAfterDays\?\: number[\s\S]*?\};\r?\n/g, '');
+// Story 17.1: the duplicate lists its fields alphabetically, so `adultConfirmed` (optional) comes first.
+content = content.replace(/export type UpdateUserSettingsInput = \{\r?\n(?:\s+adultConfirmed\?\: boolean[^\n]*\r?\n)?\s+hidePastEventsAfterDays\?\: number[\s\S]*?\};\r?\n/g, '');
+
+// Story 17.1a: the acceptConsent document takes the input, so the operations plugin re-declares it (optional fields come first, alphabetical).
+content = content.replace(/export type AcceptConsentInput = \{\r?\n\s+adultConfirmed\?\: boolean \| null \| undefined;[\s\S]*?\};\r?\n/g, '');
 
 // Replace duplicate CreateApiKeyInput and SubscribeToAccountInput
 content = content.replace(/export type CreateApiKeyInput = \{\r?\n\s+key\:\s+string[\s\S]*?\};\r?\n/g, '');
@@ -63,6 +78,13 @@ content = content.replace(/export type SetAccountDefaultLocationInput = \{\r?\n\
 
 // Replace duplicate ReportSystemErrorInput
 content = content.replace(/export type ReportSystemErrorInput = \{\r?\n\s+context\?\: string[\s\S]*?\};\r?\n/g, '');
+
+// Story 16.8: the Scout filter documents take the input and select the two enums, so the operations plugin re-declares them
+// (the duplicate lists optional fields as `| null | undefined`, alphabetical).
+content = content.replace(/export type ScoutFilterInput = \{\r?\n\s+categories\?\: Array<EventCategory> \| null \| undefined;[\s\S]*?\};\r?\n/g, '');
+content = content.replace(/export type ScoutFilterLocationInput = \{\r?\n\s+coordinates\?\: CoordinatesInput \| null \| undefined;[\s\S]*?\};\r?\n/g, '');
+content = content.replace(/export type ScoutLocationKind =[\s\S]*?;\r?\n/g, '');
+content = content.replace(/export type ScoutTimeWindow =[\s\S]*?;\r?\n/g, '');
 
 // Replace duplicate EventLinkInput (Story 4.10: operations-plugin re-declaration of the schema input above)
 content = content.replace(/export type EventLinkInput = \{\r?\n\s+label\?\: string \| null \| undefined[\s\S]*?\};\r?\n/g, '');
@@ -95,7 +117,7 @@ content = content.replace(/export type JobWaitingFor =[\s\S]*?;\r?\n/g, '');
 content = content.replace(/export type JobsScope =[\s\S]*?;\r?\n/g, '');
 content = content.replace(/export type RetryJobOutcome =[\s\S]*?;\r?\n/g, '');
 // Same for the two Job input object types: keep the schema's first declaration, drop the operations plugin's copy.
-for (const name of ['JobSubjectInput', 'JobsFilter', 'AddOutboundLinkBlockInput']) {
+for (const name of ['JobSubjectInput', 'JobsFilter', 'AddOutboundLinkBlockInput', 'DiscoveryInput']) {
   const re = new RegExp(`export type ${name} = \\{[\\s\\S]*?\\r?\\n\\};\\r?\\n`, 'g');
   const found = content.match(re) ?? [];
   if (found.length > 1) {
@@ -107,6 +129,10 @@ for (const name of ['JobSubjectInput', 'JobsFilter', 'AddOutboundLinkBlockInput'
 // Replace duplicate ImageStorageOptInSource and ModeratorAccountProfileFilters
 content = content.replace(/export type ImageStorageOptInSource =[\s\S]*?;\r?\n/g, '');
 content = content.replace(/export type ModeratorAccountProfileFilters = \{\r?\n\s+search\?\:\s+string[\s\S]*?\};\r?\n/g, '');
+
+// Story 15.7: the Discovery documents select/take these, so the operations plugin re-declares the enums as union types (DiscoveryInput is in the loop above)
+content = content.replace(/export type DiscoveryList =[\s\S]*?;\r?\n/g, '');
+content = content.replace(/export type DiscoverySource =[\s\S]*?;\r?\n/g, '');
 
 // Replace duplicate AccountType (Story 4.7c: union-type re-declaration of the enum above)
 content = content.replace(/export type AccountType =[\s\S]*?;\r?\n/g, '');

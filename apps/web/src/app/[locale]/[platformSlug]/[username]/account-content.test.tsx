@@ -1,11 +1,12 @@
 import '@testing-library/jest-dom/vitest';
 import React from 'react';
-import { render, screen, waitFor, cleanup } from '@testing-library/react';
+import { render, screen, waitFor, cleanup, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { NextIntlClientProvider } from 'next-intl';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import enMessages from '../../../../../locales/en.json';
 import AccountContent from './account-content';
+import { openFilterDrawer } from '@/test-utils/filter-drawer';
 
 const mockRouterPush = vi.fn();
 const mockPosthogCapture = vi.fn();
@@ -108,6 +109,10 @@ let mockEventsItems: any[] = [
 ];
 
 let mockRequestSpy = vi.fn().mockImplementation(async (document: any, variables: any) => {
+  if (JSON.stringify(document).includes('toggleFavorite')) {
+    // The client is called with one object ({ document, variables }).
+    return { toggleFavorite: { eventId: document.variables?.eventId, isFavorited: true, favoriteCount: 1 } };
+  }
   return {
     events: {
       items: mockEventsItems,
@@ -208,6 +213,20 @@ const renderWithProviders = (ui: React.ReactElement) => {
     });
   });
 
+  it('a favorite written on an account page reaches the frozen Discovery card (slice review C17 round 2, item 2)', async () => {
+    renderWithProviders(<AccountContent platformSlug="ig" profile={defaultProfile} />);
+    await waitFor(() => expect(screen.getByText('Account Event 1')).toBeInTheDocument());
+    lastQueryClient!.setQueryData(['discovery', { viewer: 'u1', list: 'ANYTIME' }], {
+      pages: [{ events: { items: [{ id: 'evt-1', isFavorited: false, favoriteCount: 3 }] } }],
+      pageParams: [],
+    });
+    fireEvent.click(screen.getAllByRole('button', { name: /favorite/i })[0]);
+    await waitFor(() => {
+      const card = (lastQueryClient!.getQueryData(['discovery', { viewer: 'u1', list: 'ANYTIME' }]) as any).pages[0].events.items[0];
+      expect(card).toMatchObject({ isFavorited: true, favoriteCount: 4 });
+    });
+  });
+
   it('puts the viewer timezone in the list query key (Story 11.22, AC 15)', async () => {
     renderWithProviders(
       <AccountContent platformSlug="ig" profile={defaultProfile} />
@@ -231,6 +250,21 @@ const renderWithProviders = (ui: React.ReactElement) => {
 
     const call = mockRequestSpy.mock.calls.find((args: any) => args[1]?.limit === 10);
     expect(call?.[1].timezone).toEqual(expect.any(String));
+  });
+
+  // Story 11.40: the Story 11.39 web hold on PUBLIC_SERVICE is lifted; the account page offers the type and a pick reaches the query.
+  it('offers Public Service in the type list and a pick reaches the list query as PUBLIC_SERVICE', async () => {
+    renderWithProviders(
+      <AccountContent platformSlug="ig" profile={defaultProfile} />
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Account Event 1')).toBeInTheDocument();
+    });
+    openFilterDrawer();
+    fireEvent.click(screen.getByRole('button', { name: /^Type/ }));
+    mockRequestSpy.mockClear();
+    fireEvent.click(await screen.findByRole('button', { name: 'Public Service' }));
+    await waitFor(() => expect(JSON.stringify(mockRequestSpy.mock.calls.at(-1)?.[1])).toContain('PUBLIC_SERVICE'));
   });
 
   it('never renders the account profile avatar URL inside an event card image slot (Story 3.7c AC2)', async () => {

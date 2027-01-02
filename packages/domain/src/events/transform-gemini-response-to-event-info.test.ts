@@ -699,6 +699,20 @@ describe('transformGeminiResponseToEventInfo', () => {
       assert.deepStrictEqual(result.schedules[0].applicableDaysOfWeek, ['FRI', 'SAT']);
     });
 
+    it('Story 11.34: copies datePrecision onto the schedule only for a month row (a day, null or absent value leaves the key out)', () => {
+      const schedule = { isMainSchedule: true, eventStartDate: '2027-05-01', eventEndDate: '2027-05-31' };
+      const payload: GeminiEventPayload = {
+        eventName: 'Fictional Fair',
+        types: ['OTHER'],
+        categories: ['OTHER'],
+        schedules: [{ ...schedule, datePrecision: 'month' }, { ...schedule, datePrecision: 'day' }, { ...schedule, datePrecision: null }, { ...schedule }],
+        confidenceScore: 0.9
+      };
+      const result = transformGeminiResponseToEventInfo(payload, dummyContext);
+      assert.strictEqual(result.schedules[0].datePrecision, 'month');
+      for (const index of [1, 2, 3]) assert.ok(!('datePrecision' in result.schedules[index]), `schedule ${index}`);
+    });
+
     it('calling the function twice in sequence with different events never leaks state between calls', () => {
       // Directly answers the wave plan's own pre-flagged concern ("confirm [per-event guards]
       // are not shared mutable state across events") -- process-ai-job.ts's new per-event loop
@@ -788,5 +802,44 @@ describe('transformGeminiResponseToEventInfo: registration phones and the contac
   it('hasPrivateContact still discards contactInfo entirely', () => {
     const result = transformGeminiResponseToEventInfo({ ...payload, hasPrivateContact: true }, { ...context, detectedPhones: detected, postEventCount: 1 });
     assert.equal(result.contactInfo, undefined);
+  });
+});
+
+describe('transformGeminiResponseToEventInfo: decoded QR links (Story 12.2)', () => {
+  const context = {
+    postId: 'post-123',
+    sourceSocialMediaAccountId: 'account-abc',
+    resolvedScheduleLocations: new Map<number, LocationDetails>()
+  };
+  const payload: GeminiEventPayload = {
+    eventName: 'Fun Run',
+    types: ['SPORT'],
+    categories: ['SPORTS'],
+    schedules: [{ isMainSchedule: true, eventStartDate: '2026-11-14' }],
+    links: [{ url: 'https://tickets.example.org/run/', label: 'Daftar di sini' }],
+    confidenceScore: 0.9
+  };
+  const qr = ['https://tickets.example.org/run?utm=1', 'https://forms.example.net/join'];
+
+  it('appends the QR drafts after the caption links, skipping a URL the rule already picked', () => {
+    const result = transformGeminiResponseToEventInfo(payload, { ...context, sourcePostText: 'see tickets.example.org/run', decodedQrPayloads: qr, postEventCount: 1 });
+    assert.deepEqual(result.registrationOptions, [
+      { type: 'LINK', url: 'https://tickets.example.org/run/', label: 'Daftar di sini', source: 'CAPTION', lowConfidence: false },
+      { type: 'LINK', url: 'https://forms.example.net/join', label: null, source: 'QR', lowConfidence: true }
+    ]);
+  });
+
+  it('attaches none for two events or an absent count, and with no payloads the message is unchanged', () => {
+    const two = transformGeminiResponseToEventInfo(payload, { ...context, decodedQrPayloads: qr, postEventCount: 2 });
+    const absent = transformGeminiResponseToEventInfo(payload, { ...context, decodedQrPayloads: qr });
+    const none = transformGeminiResponseToEventInfo(payload, { ...context, postEventCount: 1 });
+    assert.deepEqual(two.registrationOptions?.map((o) => o.source), ['IMAGE']);
+    assert.deepEqual(absent, two);
+    assert.deepEqual(none, two);
+  });
+
+  it('an explicit registrationOptions list wins over the decoded payloads, including []', () => {
+    const result = transformGeminiResponseToEventInfo(payload, { ...context, decodedQrPayloads: qr, postEventCount: 1, registrationOptions: [] });
+    assert.equal(result.registrationOptions, undefined);
   });
 });

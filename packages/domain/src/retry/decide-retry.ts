@@ -49,6 +49,11 @@ export interface RetryHint {
   msUntilQuotaReset?: number;
   /** For `truncated`: the window is already the smallest unit and cannot be split further. */
   windowIsSmallestUnit?: boolean;
+  /**
+   * For `truncated` on a request that is not split into windows (the first request of a post): `available` while a rerun of the whole request
+   * is still worth it (the model may have been repeating one value), `spent` once the larger output cap was cut off too.
+   */
+  wholeRequestRerun?: "available" | "spent";
   /** In-call attempts allowed, including the first (default 3). */
   maxInCallAttempts?: number;
   /** Jitter source, `Math.random` by default. */
@@ -123,6 +128,12 @@ export function decideRetry(situation: RetrySituation, attemptNumber: number, ra
     case "timeout":
       return retryNowOrLater(backoffMs(attempt, random), attempt, hint, situation);
     case "truncated":
+      if (hint.wholeRequestRerun === "available") {
+        return { action: "retry_later", delayMs: backoffMs(attempt, random), reason: "cut off at the token limit; run the request again" };
+      }
+      if (hint.wholeRequestRerun === "spent") {
+        return { action: "give_up", reason: "cut off even with the larger output cap" };
+      }
       return hint.windowIsSmallestUnit
         ? { action: "give_up", reason: "truncated at the smallest window; keep the result" }
         : { action: "split_window", reason: "cut off at the token limit; never repeat the same request" };

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { REPO_ROOT } from './lib/test-support/source-scan.js';
 import * as assert from 'node:assert';
-import { loadBackendEnv, parseBooleanDefaultOn } from './env.js';
+import { getEventGroupDetectorInstants, isDiscoveryPersonalizationOn, loadBackendEnv, parseBooleanDefaultOn } from './env.js';
 
 // Story 3.20 (Task 1.1) -- BLUR_FACES_BEFORE_AI is the first default-ON boolean env var in this
 // file (every other boolean here, e.g. DATA_INGESTION_INLINE_FALLBACK_ENABLED, defaults off via
@@ -232,6 +232,7 @@ test('loadBackendEnv reads the admission and subscription-cap settings (Story 10
     ['JOB_NOTIFY_GRACE_SECONDS', 'jobNotifyGraceSeconds', 45, '30'],
     ['JOB_NOTIFY_MAX_AGE_MINUTES', 'jobNotifyMaxAgeMinutes', 60, '90'],
     ['MAX_SUBSCRIBED_ACCOUNTS_FREE_USER', 'maxSubscribedAccountsFreeUser', 5, '8'],
+    ['MAX_SCOUT_FILTERS_FREE_USER', 'maxScoutFiltersFreeUser', 3, '5'],
   ] as const;
   for (const [name, key, fallback, custom] of settings) {
     assert.strictEqual(withRateLimitEnv(name, undefined, () => loadBackendEnv()[key]), fallback, `${name} default`);
@@ -299,4 +300,77 @@ test('loadBackendEnv reads CLIENT_IP_HMAC_SECRET with no default and no fallback
     withRateLimitEnv('CLIENT_IP_HMAC_SECRET', 'test-only-fictitious-ip-hmac-secret-0123456789', () => loadBackendEnv().clientIpHmacSecret),
     'test-only-fictitious-ip-hmac-secret-0123456789'
   );
+});
+
+// Story 15.2 (AC 2): the Personalized Discovery switch is on only for the exact string "true", and loadBackendEnv() is not needed to read it.
+test('isDiscoveryPersonalizationOn is true for "true" only (unset, empty and other spellings are off)', () => {
+  const original = process.env.DISCOVERY_PERSONALIZATION_ENABLED;
+  try {
+    delete process.env.DISCOVERY_PERSONALIZATION_ENABLED;
+    assert.strictEqual(isDiscoveryPersonalizationOn(), false);
+    for (const value of ['', 'false', 'TRUE', '1', 'yes', ' true']) {
+      process.env.DISCOVERY_PERSONALIZATION_ENABLED = value;
+      assert.strictEqual(isDiscoveryPersonalizationOn(), false, `"${value}" is off`);
+    }
+    process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'true';
+    assert.strictEqual(isDiscoveryPersonalizationOn(), true);
+  } finally {
+    if (original === undefined) delete process.env.DISCOVERY_PERSONALIZATION_ENABLED;
+    else process.env.DISCOVERY_PERSONALIZATION_ENABLED = original;
+  }
+});
+
+// Story 13.1 (AD-63 Rule 5): the four event-group detector switches. Every one ships off; the value is the instant it was switched on.
+const EVENT_GROUP_SWITCH_VARIABLES = [
+  'EVENT_GROUP_DETECTOR_ACTIVITY',
+  'EVENT_GROUP_DETECTOR_PROGRAMME_TITLE',
+  'EVENT_GROUP_DETECTOR_SERIES_SAME_ACCOUNT',
+  'EVENT_GROUP_DETECTOR_SERIES_CROSS_ACCOUNT',
+] as const;
+
+function withEventGroupSwitches(values: Partial<Record<(typeof EVENT_GROUP_SWITCH_VARIABLES)[number], string>>, run: () => void): void {
+  const saved = EVENT_GROUP_SWITCH_VARIABLES.map((name) => [name, process.env[name]] as const);
+  try {
+    for (const name of EVENT_GROUP_SWITCH_VARIABLES) delete process.env[name];
+    for (const [name, value] of Object.entries(values)) process.env[name] = value;
+    run();
+  } finally {
+    for (const [name, value] of saved) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
+}
+
+test('event group detectors: all four are off when no variable is set', () => {
+  withEventGroupSwitches({}, () => {
+    assert.deepStrictEqual(getEventGroupDetectorInstants(), { activity: null, programmeTitle: null, seriesSameAccount: null, seriesCrossAccount: null });
+  });
+});
+
+test('event group detectors: an empty or invalid value is off, a valid instant is on from that instant', () => {
+  withEventGroupSwitches(
+    {
+      EVENT_GROUP_DETECTOR_ACTIVITY: '',
+      EVENT_GROUP_DETECTOR_PROGRAMME_TITLE: 'true',
+      EVENT_GROUP_DETECTOR_SERIES_SAME_ACCOUNT: '2026-12-30',
+      EVENT_GROUP_DETECTOR_SERIES_CROSS_ACCOUNT: '2026-12-30T08:00:00Z',
+    },
+    () => {
+      const instants = getEventGroupDetectorInstants();
+      assert.strictEqual(instants.activity, null);
+      assert.strictEqual(instants.programmeTitle, null);
+      assert.strictEqual(instants.seriesSameAccount, null);
+      assert.strictEqual(instants.seriesCrossAccount?.toISOString(), '2026-12-30T08:00:00.000Z');
+    },
+  );
+});
+
+test('event group detectors: each switch is read from its own variable', () => {
+  for (const name of EVENT_GROUP_SWITCH_VARIABLES) {
+    withEventGroupSwitches({ [name]: '2026-12-30T08:00:00Z' }, () => {
+      const on = Object.values(getEventGroupDetectorInstants()).filter((instant) => instant !== null);
+      assert.strictEqual(on.length, 1, name);
+    });
+  }
 });

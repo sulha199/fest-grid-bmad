@@ -1,30 +1,26 @@
 import type { GeminiEventPayload } from '@festgrid/domain';
 import {
   TIER_CALL_GENERAL_EVENT,
+  applyParticipationModeToTypes,
+  applyPublicServiceToTypes,
   decideEventTiers,
   normalizeCountryCode,
   normalizeLocationKeywords,
   normalizeLocationText,
+  normalizePublicService,
   readEventNaming,
   type TierCallOption,
 } from '@festgrid/domain';
 import type { GeminiCallRequest, GeminiCallResult } from '../ai-gateway/gemini-client.js';
-import {
-  POST_CALL_S_SYSTEM,
-  POST_CALL_TIER_SYSTEM,
-  POST_CALL_X_SYSTEM,
-  buildPostCallSchemaS,
-  buildPostCallSchemaTier,
-  buildPostCallSchemaX,
-  postCallMaxOutputTokens,
-} from './post-extraction-prompts.js';
+import { extractionPort } from '../ports/extraction.js';
 
 /*
  * Story 11.4 (AD-60, AD-32, AD-52) -- the post-extraction call: the best-effort text-only requests that run after the main extraction.
- * Arm S (a post with one event) returns locations, options, coreEventName, activityType, registrationAudience, participationMode; arm X (two
- * or more events) returns locations plus the per-event naming, audience and mode; the per-event tier call (multi-event posts only, never on
+ * Arm S (a post with one event) returns locations, options, coreEventName, activityType, registrationAudience, participationMode and (Story
+ * 11.39) publicService; arm X (two or more events) returns locations plus the per-event naming, audience, mode and publicService; the per-event tier call (multi-event posts only, never on
  * the stepped path) returns the options of every event. It replaces `generate-location-keywords.ts`. The prompts are FROZEN
- * (post-extraction-prompts.ts, fingerprint ratchet); this file holds only the request shape, the validation of each part and the
+ * (post-extraction-prompts.ts, fingerprint ratchet, reached through the extraction port) except through the replay gate: Story 11.39 added the publicService part
+ * and its fingerprints are recorded only after the owner's gate passes; this file holds only the request shape, the validation of each part and the
  * application of the validated parts.
  *
  * Contract: it never throws; each part (locations, naming/audience/mode, tiers) is validated alone, so a failed, timed-out or unusable part
@@ -168,13 +164,6 @@ function failureReason(error: unknown): string {
   return error instanceof Error ? error.name.slice(0, 40) : typeof error;
 }
 
-const NL = '\n';
-
-/** The location block of the user content, as the gated run sent it. */
-function locationBlock(lines: string[]): string {
-  return `Location items (one JSON per line):${NL}${lines.join(NL) || '(none)'}`;
-}
-
 function distinctPrices(event: GeminiEventPayload): string[] {
   const prices: string[] = [];
   for (const schedule of event.schedules ?? []) {
@@ -232,7 +221,15 @@ function setNaming(event: GeminiEventPayload, raw: unknown): boolean {
   if (naming.coreEventName !== null) event.coreEventName = naming.coreEventName;
   if (naming.activityType !== null) event.activityType = naming.activityType;
   if (naming.registrationAudience !== null) event.registrationAudience = naming.registrationAudience;
-  if (naming.participationMode !== null) event.participationMode = naming.participationMode;
+  if (naming.participationMode !== null) {
+    event.participationMode = naming.participationMode;
+    // Story 11.27: ACTIVITY comes from the mode, not from the main prompt.
+    event.types = applyParticipationModeToTypes(event.types ?? [], naming.participationMode);
+  }
+  // Story 11.39: `publicService` adds PUBLIC_SERVICE to the types and removes none. It is independent of the four naming fields (a
+  // missing or malformed value leaves the types and does not change the outcome below) and, being a matching input (AD-60 Rule 5),
+  // is applied here and goes no further: no payload field, no column.
+  if (normalizePublicService(asRecord(raw)?.publicService) === true) event.types = applyPublicServiceToTypes(event.types ?? [], true);
   return Object.values(naming).some((value) => value !== null);
 }
 
@@ -263,9 +260,7 @@ export async function runPostExtractionCall(events: GeminiEventPayload[], contex
     const entries = collectEntries(events);
     const sent = [...entries].slice(0, MAX_LOCATION_STRINGS_PER_CALL);
     const hashtags = hashtagsOf(context.sourceText);
-    const lines = sent.map(([, entry], index) =>
-      JSON.stringify({ id: `s${index}`, location: entry.text, event: entry.eventName, eventArea: entry.eventArea, hashtags })
-    );
+    const items = sent.map(([, entry], index) => ({ id: `s${index}`, location: entry.text, event: entry.eventName, eventArea: entry.eventArea, hashtags }));
     const names = events.map((event) => event.eventName);
     const hasLocations = entries.size > 0;
     result.locations = hasLocations ? 'failed' : 'none';
@@ -278,25 +273,12 @@ export async function runPostExtractionCall(events: GeminiEventPayload[], contex
     let answer: Record<string, unknown> | null = null;
     result.requests++;
     try {
-      const raw =
+      const request = await extractionPort.postCallRequest(
         arm === 'S'
-          ? await ask(context, {
-              contents:
-                `Post caption:${NL}"${caption}"${NL}${NL}Event name:${NL}${names[0]}${NL}${NL}` +
-                (armSPrices.length > 0 ? `Price text stored for this event: ${armSPrices.join('; ')}${NL}${NL}` : '') +
-                locationBlock(lines),
-              systemInstruction: POST_CALL_S_SYSTEM,
-              responseSchema: buildPostCallSchemaS(),
-              maxOutputTokens: postCallMaxOutputTokens('S', sent.length),
-            })
-          : await ask(context, {
-              contents:
-                `Post caption:${NL}"${caption}"${NL}${NL}Events of this post:${NL}${names.map((name, i) => `${i + 1}. ${name}`).join(NL)}${NL}${NL}` +
-                locationBlock(lines),
-              systemInstruction: POST_CALL_X_SYSTEM,
-              responseSchema: buildPostCallSchemaX(names),
-              maxOutputTokens: postCallMaxOutputTokens('X', sent.length),
-            });
+          ? { call: 'S', caption, eventName: names[0], priceTexts: armSPrices, items }
+          : { call: 'X', caption, eventNames: names, items }
+      );
+      const raw = await ask(context, request);
       answer = asRecord(raw);
     } catch (error) {
       console.warn(`[postExtractionCall] ${label} arm=${arm} outcome=failed reason=${failureReason(error)}`);
@@ -338,12 +320,7 @@ export async function runPostExtractionCall(events: GeminiEventPayload[], contex
     if (arm === 'X' && !context.stepped) {
       result.requests++;
       try {
-        const raw = await ask(context, {
-          contents: `Events of this post:${NL}${names.map((name, i) => `${i + 1}. ${name}`).join(NL)}${NL}${NL}Post caption:${NL}"${caption}"`,
-          systemInstruction: POST_CALL_TIER_SYSTEM,
-          responseSchema: buildPostCallSchemaTier(names),
-          maxOutputTokens: postCallMaxOutputTokens('tier', 0),
-        });
+        const raw = await ask(context, await extractionPort.postCallRequest({ call: 'tier', caption, eventNames: names }));
         const options = tierOptions(raw);
         if (options === null) result.tiers = 'failed';
         else {

@@ -9,8 +9,8 @@
  *
  * With --slice <id> (root-consultant-spec.md, section 2) the stories come from the slice manifest of
  * epic-11-12-execution-slices.md, and a step that touches a story outside the slice stops with HOLD:
- * (--accept-held <ids> on the resume lets it commit those rows). A slice run also merges each story's early status PR itself
- * once its checks are green (STATUS PR MERGED / NOT MERGED lines); a run with --stories leaves that PR to the owner.
+ * (--accept-held <ids> on the resume lets it commit those rows). Every run with --push merges each story's early status PR itself
+ * once its checks are green (STATUS PR MERGED / NOT MERGED lines; owner's rule of 2026-12-28).
  *
  * Its own log carries only: QUESTION lines, one STEP line per finished step, STOP: <reason>, DONE.
  * Child output stays in the child logs under <mailbox>/logs/.
@@ -39,6 +39,9 @@ import { answeredWhileDown, findReusableAnswer, retireGateQuestions, retireStale
 import { recordKilledRun } from "./killed-run-usage.js";
 import { countOpenReviewItems } from "./story-followup.js";
 import { runPipeline, SKILL, Stop, type ChildHooks, type ChildResult, type ChildSpec, type Deps, type GateAnswer, type PipelineState, type SliceGuard, type StoryInfo } from "./pipeline-core.js";
+import { setUsageSection, usagePath } from "./slice-ledger.js";
+import { usageSection } from "./usage-report.js";
+import { PIPELINE_ENV } from "./child-defaults.js";
 
 const exec = promisify(execFile);
 const SRC_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -195,14 +198,6 @@ export async function contentHash(cwd: string, dirty: string[]): Promise<string>
   const untracked = (await git(cwd, "ls-files", "-o", "--exclude-standard", "-z")).split("\0").filter(Boolean).sort();
   for (const f of untracked) h.update(`${f}\0${await readFile(path.join(cwd, f)).then((b) => createHash("sha1").update(b).digest("hex"), () => "gone")}\0`);
   return h.update(String(dirty.length)).digest("hex");
-}
-
-/**
- * A slice run (`ritual-run-slice`) always merges the early status PR of each story itself once its required checks are green, the owner's
- * rule of 2026-12-20: that PR holds the story file and one sprint-status row, no code. A run with `--stories` leaves the merge to the owner.
- */
-export function statusPrMergeWhenGreen(a: Pick<Args, "slice">): boolean {
-  return !!a.slice;
 }
 
 /** How often a status PR is read while its checks run, and how long the script waits before it leaves the PR to the owner. */
@@ -496,16 +491,15 @@ export function makeDeps(a: Args, overrides: { launch?: (label: string, childArg
       mark: async (_story, info) => {
         await exec("python3", ["scripts/sprint-status-tool.py", "--path", path.join(a.artifacts, "sprint-status.yaml"), "set", info.key!, "in-progress", "--expect", "ready-for-dev", "--no-timestamp"], { cwd: a.cwd });
       },
-      mergeWhenGreen: statusPrMergeWhenGreen(a)
-        ? async (_story, info, pr) => {
-            const repo = repoFromRemote(await git(a.cwd, "remote", "get-url", "origin"));
-            if (!repo || !info.storyFile) return { merged: false, reason: "origin is not a github.com remote, or the story has no file" };
-            return mergeStatusPrWhenGreen(
-              { repo, pr, files: [path.relative(a.cwd, path.join(a.artifacts, info.storyFile)).split(path.sep).join("/")], pollMs: STATUS_PR_POLL_MS, timeoutMs: STATUS_PR_TIMEOUT_MS },
-              { gh: realGh, sleep: (ms) => new Promise((r) => setTimeout(r, ms)), now: () => Date.now() },
-            );
-          }
-        : undefined,
+      // Every run merges its status PRs (owner's rule of 2026-12-28): the PR holds the story file and one row, never code.
+      mergeWhenGreen: async (_story, info, pr) => {
+        const repo = repoFromRemote(await git(a.cwd, "remote", "get-url", "origin"));
+        if (!repo || !info.storyFile) return { merged: false, reason: "origin is not a github.com remote, or the story has no file" };
+        return mergeStatusPrWhenGreen(
+          { repo, pr, files: [path.relative(a.cwd, path.join(a.artifacts, info.storyFile)).split(path.sep).join("/")], pollMs: STATUS_PR_POLL_MS, timeoutMs: STATUS_PR_TIMEOUT_MS },
+          { gh: realGh, sleep: (ms) => new Promise((r) => setTimeout(r, ms)), now: () => Date.now() },
+        );
+      },
       openPr: async (story, info) => {
         const repo = repoFromRemote(await git(a.cwd, "remote", "get-url", "origin"));
         if (!repo) throw new Error("origin is not a github.com remote");
@@ -523,7 +517,7 @@ export function makeDeps(a: Args, overrides: { launch?: (label: string, childArg
             repo, batch: a.batch, story, title: info.title, key: info.key, status: "in-progress",
             files: [path.relative(a.cwd, path.join(a.artifacts, info.storyFile)).split(path.sep).join("/")],
             headRef: (await git(a.cwd, "rev-parse", "HEAD")).trim(),
-            mergedByPipeline: statusPrMergeWhenGreen(a),
+            mergedByPipeline: true,
           },
           io,
         );
@@ -578,6 +572,16 @@ export function makeDeps(a: Args, overrides: { launch?: (label: string, childArg
         return out;
       },
     },
+    writeUsage: async (slice) => {
+      const section = await usageSection({ mailbox: a.mailbox, batch: a.batch, cwd: a.cwd, date: new Date().toISOString().slice(0, 10) });
+      if (!section) return undefined;
+      const rel = usagePath(slice);
+      const file = path.join(a.cwd, rel);
+      const before = await readFile(file, "utf-8").then((t) => t, () => "");
+      await mkdir(path.dirname(file), { recursive: true });
+      await writeFile(file, setUsageSection(before, slice, section.id, section.text), "utf-8");
+      return rel;
+    },
     sprintRows: async () => {
       const { devStatus } = await loadSprintStatus(a.artifacts);
       return Object.fromEntries(Object.entries(devStatus).filter(([k]) => /^\d+-i?\d+[a-z]*\d*-/.test(k)).map(([k, v]) => [dashKeyToDotted(k), v]));
@@ -592,6 +596,7 @@ export function makeDeps(a: Args, overrides: { launch?: (label: string, childArg
 
 async function main() {
   const a = parseArgs(process.argv.slice(2));
+  process.env[PIPELINE_ENV] = "1"; // every child of this run inherits it (child-defaults.ts)
   const branch = (await git(a.cwd, "rev-parse", "--abbrev-ref", "HEAD")).trim();
   if (/^(master|main)$/.test(branch)) throw new Error(`refusing to run on ${branch}: the pipeline commits after every step; use a claude/<batch> branch`);
   await ensureMailboxDirs(a.mailbox);

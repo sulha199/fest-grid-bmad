@@ -5,8 +5,13 @@ import { resolve } from 'node:path';
 import { CONTACT_EVENT_PATH, CONTACT_NUMBER, mockContactApi } from './registration-contact-mock';
 import { SHEET_EVENT_PATH, mockRegistrationSheetApi } from './registration-sheet-mock';
 
+import { settleLayout } from '@festgrid/visual-audit/page-overflow';
 import { openFilterDrawer } from './helpers/filters';
 import { removeLeftoverBlock } from './helpers/link-blocks';
+import { madeUpFilter, mockScoutApi, SCOUT_EDITOR_ROUTE } from './helpers/scout-editor';
+import { mockScoutPageApi } from './helpers/scout-page';
+import { profileMenuTrigger } from './helpers/profile-menu';
+
 /**
  * Accessibility ratchet in a real browser (project-context.md "Accessibility", rule 8): axe-core with the WCAG 2.0,
  * 2.1 and 2.2 A and AA rules, run on the pages the commitment covers (the event list, the event detail, the navbar and
@@ -34,6 +39,21 @@ const VIEWPORTS = {
 const THEMES = ['light', 'dark'] as const;
 
 /**
+ * Opens the event popup of the seeded fictional event the way `responsive-popups.spec.ts` opens its modal scenarios: wait for hydration, ONE click on
+ * the card title, wait for the intercepted route. (A click repeated inside `toPass` can toggle or navigate twice; Story 12.6 review round 2.)
+ */
+async function openSeededEventModal(page: Page) {
+  await page.goto('/en');
+  await page.locator('main').waitFor();
+  await settleLayout(page);
+  await page.locator('article h3', { hasText: 'Ongoing Culture Fest 2026-2027' }).first().click();
+  await page.waitForURL(/\/en\/events\//);
+  const popup = page.getByRole('dialog').first();
+  await expect(popup).toBeVisible({ timeout: 15000 });
+  return popup;
+}
+
+/**
  * next-themes reads the `theme` key from localStorage before the first paint and rewrites the <html> class on hydration,
  * so a class added after load is lost. Set the key before any navigation instead.
  */
@@ -42,6 +62,7 @@ async function useTheme(page: Page, theme: (typeof THEMES)[number]) {
 }
 
 async function audit(page: Page, scenario: string, include?: string) {
+  await settleTransitions(page);
   let builder = new AxeBuilder({ page }).withTags(TAGS);
   if (include) builder = builder.include(include);
   const { violations } = await builder.analyze();
@@ -56,6 +77,25 @@ async function audit(page: Page, scenario: string, include?: string) {
     }
   }
   expect(problems, `\n${scenario}\n${problems.join('\n')}`).toEqual([]);
+}
+
+/**
+ * Bring the page to its resting colours before axe reads it (every `audit`, FIND-261224-tm2). A control that appears under the pointer (an
+ * accordion's chips, the sheet's "Show number", the preview's Cancel) gets `:hover` a moment after it appears, and its colours then move for
+ * 150 ms (`transition-[...background-color,color]`): axe reading the page mid-way sees light card text on a half-yellow fill (1.6:1), a state
+ * nobody rests in. Both resting states pass. So: park the pointer on an empty page corner (the hover goes away at once, in the event), force the
+ * style recalculation (a computed-style read), and wait for the transitions and finite animations themselves to finish (`Animation.finished`),
+ * not for a time. Infinite animations (spinner, pulse) never end and are not waited for.
+ */
+async function settleTransitions(page: Page) {
+  await page.mouse.move(0, 0);
+  await page.evaluate(async () => {
+    const running = () => {
+      void getComputedStyle(document.body).color; // forces the style update that starts the transitions the pointer move caused
+      return document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity);
+    };
+    for (let list = running(); list.length > 0; list = running()) await Promise.all(list.map((a) => a.finished.catch(() => undefined)));
+  });
 }
 
 for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
@@ -173,11 +213,15 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
         const section = page.getByRole('region', { name: 'Contact the organizer' });
         await expect(section).toBeVisible({ timeout: 15000 });
         await audit(page, `contact section idle page ${vpName} ${theme}`);
-        await section.getByRole('button', { name: 'Show number' }).last().click();
-        await expect(section.getByText(CONTACT_NUMBER)).toBeVisible();
+        await section.getByRole('button', { name: /^Contacts \(\d+\)$/ }).click();
+        const sheet = page.getByRole('dialog', { name: 'Contact the organizer' });
+        await expect(sheet).toBeVisible();
+        await audit(page, `contact sheet idle page ${vpName} ${theme}`);
+        await sheet.getByRole('button', { name: 'Show number' }).last().click();
+        await expect(sheet.getByText(CONTACT_NUMBER)).toBeVisible();
         await audit(page, `contact section revealed page ${vpName} ${theme}`);
-        await section.getByRole('button', { name: 'Message on WhatsApp' }).click();
-        await expect(page.getByRole('dialog')).toBeVisible();
+        await sheet.getByRole('button', { name: 'Message on WhatsApp' }).click();
+        await expect(page.getByRole('dialog', { name: 'Preview your message' })).toBeVisible();
         await audit(page, `contact preview dialog page ${vpName} ${theme}`);
       });
 
@@ -194,10 +238,14 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
         const section = page.getByRole('dialog').getByRole('region', { name: 'Contact the organizer' });
         await expect(section).toBeVisible({ timeout: 15000 });
         await audit(page, `contact section idle modal ${vpName} ${theme}`);
-        await section.getByRole('button', { name: 'Show number' }).last().click();
-        await expect(section.getByText(CONTACT_NUMBER)).toBeVisible();
+        await section.getByRole('button', { name: /^Contacts \(\d+\)$/ }).click();
+        const sheet = page.getByRole('dialog', { name: 'Contact the organizer' });
+        await expect(sheet).toBeVisible();
+        await audit(page, `contact sheet idle modal ${vpName} ${theme}`);
+        await sheet.getByRole('button', { name: 'Show number' }).last().click();
+        await expect(sheet.getByText(CONTACT_NUMBER)).toBeVisible();
         await audit(page, `contact section revealed modal ${vpName} ${theme}`);
-        await section.getByRole('button', { name: 'Message on WhatsApp' }).click();
+        await sheet.getByRole('button', { name: 'Message on WhatsApp' }).click();
         await expect(page.getByRole('dialog', { name: 'Preview your message' })).toBeVisible();
         await audit(page, `contact preview dialog modal ${vpName} ${theme}`);
       });
@@ -217,17 +265,38 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
         await audit(page, `registration sheet open page ${vpName} ${theme}`);
       });
 
+      // Story 12.6 Part B: the "Price" section of the seeded fictional event (five tiers: collapsed to two rows by default). The collapsed page is
+      // audited by the plain event-detail scenarios; here the toggle is pressed so the vendor and ended rows are audited too. Written for CI.
+      test('event detail page (price section expanded)', async ({ page }) => {
+        await useTheme(page, theme);
+        await page.goto(SHEET_EVENT_PATH);
+        const toggle = page.getByRole('button', { name: 'Show all prices (5)' });
+        await expect(toggle).toBeVisible({ timeout: 15000 });
+        await toggle.scrollIntoViewIfNeeded();
+        await toggle.click();
+        await expect(page.getByRole('button', { name: 'Show less' })).toBeVisible();
+        await expect(page.getByText('Pre-sale')).toBeVisible();
+        await audit(page, `price section expanded page ${vpName} ${theme}`);
+      });
+
+      // Story 12.6 Part B (review): the same section inside the popup (the seeded, unmocked event), collapsed and then expanded. Written for CI.
+      test('event detail modal (price section: collapsed, expanded)', async ({ page }) => {
+        await useTheme(page, theme);
+        const popup = await openSeededEventModal(page);
+        const toggle = popup.getByRole('button', { name: 'Show all prices (5)' });
+        await expect(toggle).toBeVisible({ timeout: 15000 });
+        await toggle.scrollIntoViewIfNeeded();
+        await audit(page, `price section collapsed modal ${vpName} ${theme}`);
+        await toggle.click();
+        await expect(popup.getByRole('button', { name: 'Show less' })).toBeVisible();
+        await expect(popup.getByText('Pre-sale')).toBeVisible();
+        await audit(page, `price section expanded modal ${vpName} ${theme}`);
+      });
+
       test('event detail modal (registration sheet: button, open sheet)', async ({ page }) => {
         await useTheme(page, theme);
         await mockRegistrationSheetApi(page, { lowConfidence: true });
-        await page.goto('/en');
-        const card = page.locator('article').filter({ hasText: 'Ongoing Culture Fest 2026-2027' }).first();
-        await expect(card).toBeVisible({ timeout: 15000 });
-        await expect(async () => {
-          if (!(await page.getByRole('dialog').isVisible())) await card.click();
-          await expect(page.getByRole('dialog')).toBeVisible({ timeout: 5000 });
-        }).toPass({ timeout: 40000 });
-        const popup = page.getByRole('dialog').first();
+        const popup = await openSeededEventModal(page);
         const button = popup.getByRole('button', { name: /^Choose registration \(3\)/ }).filter({ visible: true }).first();
         await expect(button).toBeVisible({ timeout: 15000 });
         await audit(page, `registration sheet button modal ${vpName} ${theme}`);
@@ -317,6 +386,8 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
         await page.getByRole('button', { name: 'More actions' }).click();
         await expect(page.getByRole('menu')).toBeVisible();
+        // The menu fades in: a scan in the middle of it measures blended colours.
+        await expect(page.getByRole('menu')).toHaveCSS('opacity', '1');
         await audit(page, `more actions menu open ${vpName} ${theme}`);
       });
     });
@@ -342,6 +413,8 @@ test.describe('popups (desktop, light)', () => {
     test.skip((await more.count()) === 0, 'no actions are offered to this viewer');
     await more.click();
     await expect(page.getByRole('menu')).toBeVisible();
+    // The menu fades in: a scan in the middle of it measures blended colours.
+    await expect(page.getByRole('menu')).toHaveCSS('opacity', '1');
     await audit(page, 'more actions menu open desktop light');
   });
 });
@@ -356,11 +429,35 @@ for (const theme of THEMES) {
       await useTheme(page, theme);
       await page.goto('/en');
       await expect(page.locator('article').first()).toBeVisible({ timeout: 15000 });
-      // The profile trigger is the one button with a popup in the Main navigation (the mobile bar is hidden at this width).
-      await page.locator('nav[aria-label="Main"] button[aria-haspopup="true"]:visible').first().click();
+      // The signed-in profile trigger (the mobile bar is hidden at this width); it appears once the session has loaded.
+      await profileMenuTrigger(page).first().click();
       await expect(page.getByTestId('user-menu').filter({ visible: true })).toBeVisible();
       await expect(page.locator('html')).toHaveClass(theme === 'dark' ? /dark/ : /^((?!dark).)*$/);
+      // Story 15.3: the History entry is spoken by name and links to the page.
+      await expect(page.getByTestId('user-menu').filter({ visible: true }).getByRole('link', { name: /^(Viewed history|Riwayat dilihat)/ })).toHaveAttribute('href', /\/history$/);
       await audit(page, `profile menu open desktop ${theme}`);
+    });
+
+    // Story 11.28: the AI entry is closed. The settings page shows the coming-soon note, and the drawer's AI button opens a small popover.
+    test('settings: AI filters page with the coming-soon note', async ({ page }) => {
+      await useTheme(page, theme);
+      await page.goto('/en/settings/ai-filters');
+      await expect(page.getByTestId('ai-filters-coming-soon')).toBeVisible({ timeout: 15000 });
+      await expect(page.locator('html')).toHaveClass(theme === 'dark' ? /dark/ : /^((?!dark).)*$/);
+      await audit(page, `ai filters settings desktop ${theme}`);
+    });
+
+    test('filter drawer with the AI coming-soon popover open', async ({ page }) => {
+      await useTheme(page, theme);
+      await page.goto('/en');
+      await expect(page.locator('article').first()).toBeVisible({ timeout: 15000 });
+      await openFilterDrawer(page);
+      await page.getByRole('button', { name: 'Filter with AI' }).click();
+      await expect(page.getByText('AI filters are coming soon.')).toBeVisible();
+      // The popover fades in (~150 ms): a scan in the middle of it measures blended colours. `audit` then settles the hover transitions.
+      await expect(page.getByTestId('ai-coming-soon-popover')).toHaveCSS('opacity', '1');
+      await expect(page.locator('html')).toHaveClass(theme === 'dark' ? /dark/ : /^((?!dark).)*$/);
+      await audit(page, `filter drawer ai coming soon desktop ${theme}`);
     });
 
     test('favorites page', async ({ page }) => {
@@ -416,6 +513,104 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
         } finally {
           if (!removed) await removeLeftoverBlock(page, host);
         }
+      });
+    });
+  }
+}
+
+// Story 16.8 (AC 22): the Scout filter editor on its fixture page (served only with E2E_FAKE_AUTH=1; GraphQL answers made up): the sheet, the discard
+// dialog, the location dialog over the sheet and the cap popup, at phone and desktop width in both themes. Run once with E2E_FAKE_AUTH=1 in the round-2 fix session.
+for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
+  for (const theme of THEMES) {
+    test.describe(`scout filter editor (${vpName}, ${theme})`, () => {
+      const storageState = process.env.E2E_AUTH_USER_STORAGE_STATE;
+      test.skip(!storageState, 'Set E2E_FAKE_AUTH=1 to run the signed-in scenarios.');
+      test.use({ viewport, storageState: storageState as string });
+
+      test('sheet, discard dialog and location dialog over the sheet', async ({ page }) => {
+        await mockScoutApi(page);
+        await useTheme(page, theme);
+        await page.goto(SCOUT_EDITOR_ROUTE);
+        await expect(page.getByTestId('open-filter-1')).toBeEnabled({ timeout: 15000 });
+        await expect(page.locator('html')).toHaveClass(theme === 'dark' ? /dark/ : /^((?!dark).)*$/);
+        await page.getByTestId('open-filter-1').click();
+        const sheet = page.getByRole('dialog', { name: 'Filter 1' });
+        await expect(sheet.getByRole('button', { name: 'Save filter' })).toBeVisible();
+        await audit(page, `scout editor sheet ${vpName} ${theme}`);
+
+        await sheet.getByRole('button', { name: /^Location/ }).click();
+        await expect(page.getByRole('dialog', { name: 'Choose event location' })).toBeVisible();
+        await audit(page, `scout editor location dialog over the sheet ${vpName} ${theme}`);
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('dialog', { name: 'Choose event location' })).toBeHidden();
+
+        await sheet.getByLabel('Keyword').fill('Fictional Jazz Night');
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('alertdialog', { name: 'Discard your changes?' })).toBeVisible();
+        await audit(page, `scout editor discard dialog ${vpName} ${theme}`);
+      });
+
+      test('cap popup', async ({ page }) => {
+        await mockScoutApi(page, { capOnCreate: true });
+        await useTheme(page, theme);
+        await page.goto(SCOUT_EDITOR_ROUTE);
+        await page.getByTestId('open-new-filter').click();
+        const sheet = page.getByRole('dialog', { name: /^Filter \d/ });
+        await sheet.getByLabel('Keyword').fill('Fictional Fair');
+        await sheet.getByRole('button', { name: 'Save filter' }).click();
+        await expect(page.getByRole('dialog', { name: 'More saved filters are coming soon' })).toBeVisible();
+        await expect(page.locator('html')).toHaveClass(theme === 'dark' ? /dark/ : /^((?!dark).)*$/);
+        await audit(page, `scout editor cap popup ${vpName} ${theme}`);
+      });
+    });
+  }
+}
+
+// Story 16.10 (review round 2, frontend-ui.md Accessibility rule 8): the Scout page itself, signed in with made-up GraphQL answers (E2E_FAKE_AUTH=1):
+// the empty state, then the filter rows with their event list under a day heading, at phone and desktop width in both themes. Not run in the
+// session that wrote it (no browser stack there): the owner or CI runs it.
+for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
+  for (const theme of THEMES) {
+    test.describe(`scout page (${vpName}, ${theme})`, () => {
+      const storageState = process.env.E2E_AUTH_USER_STORAGE_STATE;
+      test.skip(!storageState, 'Set E2E_FAKE_AUTH=1 to run the signed-in scenarios.');
+      test.use({ viewport, storageState: storageState as string });
+
+      test('empty state, then the rows and the event list', async ({ page }) => {
+        await mockScoutPageApi(page);
+        await useTheme(page, theme);
+        await page.goto('/en/scout');
+        await expect(page.getByRole('button', { name: 'Add your first filter' })).toBeVisible({ timeout: 15000 });
+        await expect(page.locator('html')).toHaveClass(theme === 'dark' ? /dark/ : /^((?!dark).)*$/);
+        await audit(page, `scout page empty ${vpName} ${theme}`);
+
+        await mockScoutPageApi(page, [madeUpFilter('made-up-filter-1', 1, 'Fictional Parade')]);
+        await page.goto('/en/scout');
+        await expect(page.getByRole('heading', { level: 2 }).nth(1)).toBeVisible({ timeout: 15000 });
+        await audit(page, `scout page with a filter and events ${vpName} ${theme}`);
+      });
+
+      // Story 16.11 (B7): rows with an off and an on bell (the PRO mark, the waiting line), the editor header with a bell, and forced colours for the on state.
+      test('rows with an off and an on bell, the editor header, and forced colours', async ({ page }) => {
+        await mockScoutPageApi(page, [madeUpFilter('made-up-filter-1', 1, 'Fictional Parade'), madeUpFilter('made-up-filter-2', 2, 'Fictional Market', true)]);
+        await useTheme(page, theme);
+        await page.goto('/en/scout');
+        await expect(page.getByRole('button', { name: 'Notifications for filter 2, PRO' })).toHaveAttribute('aria-pressed', 'true', { timeout: 15000 });
+        await audit(page, `scout page with an off and an on bell ${vpName} ${theme}`);
+
+        await page.getByRole('button', { name: /^Edit filter 2/ }).click();
+        await expect(page.getByRole('dialog', { name: 'Filter 2' }).getByRole('button', { name: 'Notifications for filter 2, PRO' })).toBeVisible();
+        await audit(page, `scout editor header with a bell ${vpName} ${theme}`);
+        await page.keyboard.press('Escape');
+        // Wait for the sheet to be gone (its exit animation) before the media changes under it: no race with the closing dialog.
+        await expect(page.getByRole('dialog', { name: 'Filter 2' })).toBeHidden();
+
+        // The system palette follows the theme: a light forced palette under the dark theme is not a state a user can have.
+        await page.emulateMedia({ forcedColors: 'active', colorScheme: theme });
+        await expect(page.getByRole('button', { name: 'Notifications for filter 2, PRO' })).toBeVisible();
+        // Only the filter rows (the bells, the PRO mark, the waiting line): under forced-colour emulation axe also flags the app shell's menu
+        // labels, the location banner and the Add button, which this story does not touch (not verified on a real forced-colour system).
+        await audit(page, `scout page bell on, forced colours ${vpName} ${theme}`, '[data-scout-filter-row="filter"]');
       });
     });
   }

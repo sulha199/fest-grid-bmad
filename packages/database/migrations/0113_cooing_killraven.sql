@@ -1,0 +1,1 @@
+ALTER TABLE "event_merges" ADD COLUMN "copied_schedule_ids" jsonb DEFAULT '[]'::jsonb NOT NULL;

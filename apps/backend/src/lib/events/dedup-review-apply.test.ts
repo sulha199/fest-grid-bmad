@@ -23,6 +23,9 @@ import { countAiActionsLast24h, countAiRejectsLast24h, isRunFatalDatabaseError, 
 
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
 
+/** Every fixture below is dated after this day, so the real clock never turns one into a finished pair. */
+const TODAY = '2027-01-01';
+
 test('dedup review apply (AI dedup review, piece B2b-1)', async (t) => {
   const suffix = Date.now() + '-ddap';
   const eventIds: string[] = [];
@@ -94,7 +97,7 @@ test('dedup review apply (AI dedup review, piece B2b-1)', async (t) => {
   }
 
   const hashOf = async (suggestionId: string) => {
-    const fresh = await lookupFreshPair(db, suggestionId);
+    const fresh = await lookupFreshPair(db, suggestionId, TODAY);
     assert.strictEqual(fresh.kind, 'pair', 'the fixture pair must be evaluable');
     return (fresh as Extract<typeof fresh, { kind: 'pair' }>).pair.evidenceHash;
   };
@@ -105,6 +108,7 @@ test('dedup review apply (AI dedup review, piece B2b-1)', async (t) => {
     runTag: 'test-run',
     mode: 'apply',
     live: false,
+    today: TODAY,
     ...overrides,
   });
 
@@ -160,18 +164,18 @@ test('dedup review apply (AI dedup review, piece B2b-1)', async (t) => {
   });
 
   await t.test('lookupFreshPair names why there is no pair, and returns the pair, both event ids and the venue conflict otherwise', async () => {
-    assert.deepStrictEqual(await lookupFreshPair(db, '00000000-0000-4000-8000-000000000000'), { kind: 'unknown-suggestion' });
+    assert.deepStrictEqual(await lookupFreshPair(db, '00000000-0000-4000-8000-000000000000', TODAY), { kind: 'unknown-suggestion' });
 
     const resolved = await makePair('Lookup Resolved', '2027-02-01');
     await db.update(eventMatchCandidates).set({ status: 'rejected', resolvedAt: new Date() }).where(eq(eventMatchCandidates.id, resolved.suggestion.id));
-    assert.deepStrictEqual(await lookupFreshPair(db, resolved.suggestion.id), { kind: 'not-pending' });
+    assert.deepStrictEqual(await lookupFreshPair(db, resolved.suggestion.id, TODAY), { kind: 'not-pending' });
 
     const stale = await makePair('Lookup Stale', '2027-02-02');
     await db.update(events).set({ deletedAt: new Date() }).where(eq(events.id, stale.newSide.event.id));
-    assert.deepStrictEqual(await lookupFreshPair(db, stale.suggestion.id), { kind: 'stale-pair' });
+    assert.deepStrictEqual(await lookupFreshPair(db, stale.suggestion.id, TODAY), { kind: 'stale-pair' });
 
     const ok = await makePair('Lookup Ok', '2027-02-03');
-    const fresh = await lookupFreshPair(db, ok.suggestion.id);
+    const fresh = await lookupFreshPair(db, ok.suggestion.id, TODAY);
     assert.strictEqual(fresh.kind, 'pair');
     const pair = fresh as Extract<typeof fresh, { kind: 'pair' }>;
     assert.strictEqual(pair.candidateEventId, ok.candidate.event.id);
@@ -378,7 +382,7 @@ test('dedup review apply (AI dedup review, piece B2b-1)', async (t) => {
 
   await t.test('a reject: validate and a dry run are eligible and change nothing; live records rejected under the invoker, with no journal row, on a pair the floor refuses', async () => {
     const stranger = await makePair('Reject Stranger', '2027-05-01', { newAccountId: otherAccount.id }); // scores low: the floor would refuse an accept
-    assert.strictEqual(((await lookupFreshPair(db, stranger.suggestion.id)) as { pair: { signals: { tier: string } } }).pair.signals.tier, 'low', 'the fixture is a floor-refused pair');
+    assert.strictEqual(((await lookupFreshPair(db, stranger.suggestion.id, TODAY)) as { pair: { signals: { tier: string } } }).pair.signals.tier, 'low', 'the fixture is a floor-refused pair');
     const decisions = [await rejectOf(stranger.suggestion.id)];
 
     const validated = await runDedupReviewApply(db, rejectInput(decisions, { mode: 'validate', rejectsEnabled: false }));
@@ -438,7 +442,7 @@ test('dedup review apply (AI dedup review, piece B2b-1)', async (t) => {
     await db.update(eventMatchCandidates).set({ status: 'accepted', resolvedAt: new Date() }).where(eq(eventMatchCandidates.id, decided.suggestion.id));
     // The same name, account and day: scores high, which the drain merges on its own.
     const high = await makePair('Reject High', '2027-05-06', { candidateName: 'Festival Kuliner Nusantara', newName: 'Festival Kuliner Nusantara' });
-    assert.strictEqual(((await lookupFreshPair(db, high.suggestion.id)) as { pair: { signals: { tier: string } } }).pair.signals.tier, 'high', 'the fixture is a high pair');
+    assert.strictEqual(((await lookupFreshPair(db, high.suggestion.id, TODAY)) as { pair: { signals: { tier: string } } }).pair.signals.tier, 'high', 'the fixture is a high pair');
     const goneHash = 'c'.repeat(64);
 
     const report = await runDedupReviewApply(
@@ -852,5 +856,39 @@ test('dedup review apply (AI dedup review, piece B2b-1)', async (t) => {
     assert.strictEqual(isRunFatalDatabaseError(new Error('no code')), false);
     assert.strictEqual(isRunFatalDatabaseError(null), false);
     assert.strictEqual(isRunFatalDatabaseError('25006'), false);
+  });
+
+  await t.test('a pair whose two events are over is refused for every action and nothing changes; an active side is judged as before', async () => {
+    const before = '2026-12-01';
+    const hashBefore = async (suggestionId: string) => {
+      const fresh = await lookupFreshPair(db, suggestionId, before);
+      return (fresh as Extract<typeof fresh, { kind: 'pair' }>).pair.evidenceHash;
+    };
+    const finished = await makePair('Finished Pair', '2026-12-30');
+    const decision = { suggestionId: finished.suggestion.id, evidenceHash: await hashBefore(finished.suggestion.id) };
+    assert.deepStrictEqual(await lookupFreshPair(db, finished.suggestion.id, TODAY), { kind: 'both-over' });
+
+    const eventRows = () => db.select().from(events).where(inArray(events.id, [finished.candidate.event.id, finished.newSide.event.id])).orderBy(events.id);
+    const untouched = await eventRows();
+    const runs: DedupReviewApplyInput[] = [
+      baseInput([{ ...decision, action: 'accept' }], { mode: 'validate' }),
+      baseInput([{ ...decision, action: 'accept' }], { live: true }),
+      baseInput([{ ...decision, action: 'reject' }], { live: true, allowRejects: true, rejectsEnabled: true }),
+      baseInput([{ ...decision, action: 'accept-override' }], { live: true, allowFloorOverride: true, floorOverrideEnabled: true }),
+    ];
+    for (const input of runs) {
+      const report = await runDedupReviewApply(db, input);
+      assert.deepStrictEqual(report.results, [{ suggestionId: finished.suggestion.id, action: input.decisions[0].action, outcome: 'skipped', reason: 'both-over' }]);
+    }
+    assert.strictEqual((await suggestionRow(finished.suggestion.id)).status, 'pending');
+    assert.deepStrictEqual(await eventRows(), untouched);
+
+    // The same pair on its last day is not over.
+    assert.strictEqual((await lookupFreshPair(db, finished.suggestion.id, '2026-12-30')).kind, 'pair');
+
+    // One side over, one not: the floor answers, not the date.
+    const oneSide = await makePair('Finished One Side', '2027-01-02', { newDate: '2026-12-30' });
+    const fresh = await lookupFreshPair(db, oneSide.suggestion.id, TODAY);
+    assert.strictEqual(fresh.kind, 'pair');
   });
 });

@@ -129,7 +129,7 @@ export interface PipelineState {
 /**
  * The early status checkpoint (pipeline-design.md, "Status PRs and master sync"): before a story's first dev step its row
  * goes to `in-progress` in a commit of its own and a small PR carries story file and row to master, so no other session
- * starts it. Needs `--push`. The PR is merged by hand, unless `mergeWhenGreen` is wired (a slice run does: ritual-run-slice).
+ * starts it. Needs `--push`. The PR is merged by hand, unless `mergeWhenGreen` is wired (the pipeline wires it in every run).
  */
 export interface ClaimDeps {
   /** The story's row on origin/master after a fetch; undefined when the row is not there. */
@@ -139,7 +139,7 @@ export interface ClaimDeps {
   /** Opens, or finds, the PR from origin/master that holds the story file and the row. */
   openPr(story: string, info: StoryInfo): Promise<StatusPrResult>;
   /**
-   * Slice runs: waits until the PR's required checks are green and merges it; resolves with the outcome and never rejects. The engine starts it
+   * Waits until the PR's required checks are green and merges it; resolves with the outcome and never rejects. The engine starts it
    * without waiting (dev goes on meanwhile), starts it again on a resume for a PR not yet merged, and waits for it before `DONE`.
    */
   mergeWhenGreen?(story: string, info: StoryInfo, pr: number): Promise<StatusPrMergeOutcome>;
@@ -171,6 +171,11 @@ export interface Deps {
   sprintRows?(): Promise<Record<string, string>>;
   /** Files of a slice run: the ledger and the reviews. Needed with `slice`. */
   sliceFiles?: SliceFiles;
+  /**
+   * Writes the token usage of this run to the slice's usage file and returns its repo-relative path; undefined when
+   * nothing was recorded. The engine commits it, after each story and when the run ends. Absent = not recorded.
+   */
+  writeUsage?(slice: string): Promise<string | undefined>;
   loadState(): Promise<PipelineState | undefined>;
   saveState(state: PipelineState): Promise<void>;
 }
@@ -279,7 +284,38 @@ export function outsideTouched(slice: string[], baseline: Record<string, string>
   return [...out].map(([id, why]) => ({ id, why }));
 }
 
+/**
+ * Commits the slice's usage file. It never fails a run. A step that stopped is resumed with the HEAD it first started
+ * from, so that commit must not read as the step's own change: the saved `headBefore` moves along with it.
+ */
+async function recordUsage(opts: Options, deps: Deps): Promise<void> {
+  const slice = opts.slice?.id;
+  if (!slice || !deps.writeUsage) return;
+  try {
+    const file = await deps.writeUsage(slice);
+    if (!file) return;
+    const before = (await deps.snapshot()).head;
+    if (!(await deps.commit([file], `pipeline(${opts.batch}): slice ${slice}, usage`))) return;
+    const state = await deps.loadState();
+    if (state?.current && state.current.headBefore === before) {
+      state.current.headBefore = (await deps.snapshot()).head;
+      await deps.saveState(state);
+    }
+    if (opts.push) await deps.push();
+    deps.log(`USAGE slice ${slice}: written to ${file}`);
+  } catch (err) {
+    deps.log(`USAGE slice ${slice}: not recorded (${err instanceof Error ? err.message.split("\n")[0] : String(err)})`);
+  }
+}
+
 export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
+  const outcome = await runSteps(opts, deps);
+  // A run that finished recorded it before its DONE line.
+  if (!outcome.ok) await recordUsage(opts, deps);
+  return outcome;
+}
+
+async function runSteps(opts: Options, deps: Deps): Promise<Outcome> {
   const finished: string[] = [];
   /** Status PR merges in flight (`claim.mergeWhenGreen`); each promise resolves once its outcome is logged. */
   const merges: Promise<void>[] = [];
@@ -566,6 +602,7 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
     const made = await deps.commit([file], `pipeline(${opts.batch}): ${titled(story, info)}, ledger`);
     if (made && opts.push) await deps.push();
     deps.log(`LEDGER ${titled(story, info)}: entry ${made ? "added" : "already there"} in ${file}`);
+    await recordUsage(opts, deps);
   };
 
   /**
@@ -912,6 +949,7 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
   }
 
   await reportAnswers(state, deps);
+  await recordUsage(opts, deps);
   const unrecorded = state.delegated!.filter((id) => !state.relayed.includes(id));
   deps.log(`DONE: ${finished.length} stories finished (${finished.join(", ")})${unrecorded.length ? `; ${unrecorded.length} delegated answers not recorded` : ""}`);
   return { ok: true, finished, unrecorded, delegations: state.delegated!.length + (state.gateDelegations ?? 0) };

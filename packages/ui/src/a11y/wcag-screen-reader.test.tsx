@@ -7,8 +7,14 @@
  * project-context.md "Accessibility" is still required before any conformance statement.
  */
 import React from 'react';
+import { DiscoveryTitleRow } from '../features/events/DiscoveryTitleRow';
+import { PullToRefreshIndicator } from '../features/events/PullToRefreshIndicator';
+import { EventActionsMenu as ListOptionsMenu, PLAIN_OVERFLOW_TRIGGER_CLASS } from '../features/events/EventActionsMenu';
+import { comingSoonProps } from './coming-soon-support';
+import { ComingSoonDialog } from '../core/coming-soon-dialog';
 import { ContactSectionHarness, contactLabelsEn, contactLabelsId, phoneOption, whatsAppOption, FIXTURE_NUMBER } from './registration-contact-support';
 import { render, screen, cleanup, fireEvent, within, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { virtual } from '@guidepup/virtual-screen-reader';
 import { AppShell } from '../core/app-shell/AppShell';
@@ -20,18 +26,36 @@ import { EventTitleBlock } from '../features/events/EventTitleBlock';
 import { EventHeaderActions } from '../features/events/EventHeaderActions';
 import { EventActionsMenu } from '../features/events/EventActionsMenu';
 import { DestinationCaution } from '../features/events/DestinationCaution';
-import { EventWithCalendarControl, panelLabels, actionsFor, registerActions, registrations, multiRegistration, RegistrationSheetHarness } from './event-action-support';
+import { EventWithCalendarControl, panelLabels, actionsFor, registerActions, registrations, multiRegistration, RegistrationSheetHarness, tiersSectionProps } from './event-action-support';
+import { EventTiersSection } from '../features/events/EventTiersSection';
 import { EventDetailSkeleton } from '../features/events/EventDetailSkeleton';
 import { TemporalFilterToggle } from '../features/events/TemporalFilterToggle';
 import { CalendarRangeFilterToggle } from '../features/events/CalendarRangeFilterToggle';
 import { SearchBar } from '../features/events/SearchBar';
 import { ReextractOptionList } from '../features/moderation/ReextractOptionList';
 import { CorrectionForm } from '../features/events/CorrectionForm';
+import { FilterHub } from '../features/events/FilterHub';
+import { ScoutLocationDialog } from '../features/scout/ScoutLocationDialog';
+import { scoutLocationLabels, exampleSaved } from '../features/scout/test-labels';
+import { ScoutFilterEditor } from '../features/scout/ScoutFilterEditor';
+import { ScoutFilterRow } from '../features/scout/ScoutFilterRow';
+import { editorProps, emptyParts, rowProps } from './scout-editor-support';
+import { scoutBellProps } from '../features/scout/test-labels';
 import { bodyTestLabels } from '../features/events/test-body-labels';
+import { AppHeader } from '../core/app-header';
 
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+});
+
+vi.mock('nuqs', async () => {
+  const ReactMock = await vi.importActual<typeof import('react')>('react');
+  return {
+    useQueryState: (_key: string, options?: { defaultValue?: unknown }) => ReactMock.useState(options?.defaultValue ?? ''),
+    parseAsString: { withDefault: (val: unknown) => ({ defaultValue: val }) },
+    parseAsArrayOf: () => ({ withDefault: (val: unknown) => ({ defaultValue: val }) }),
+  };
 });
 
 /** Everything the virtual cursor speaks while it walks `container` from start to end. */
@@ -51,7 +75,7 @@ const has = (log: string[], text: string) => log.some((p) => p === text || p.inc
 function TestLink({ href, children, className, ...rest }: { href: string; className?: string; children: React.ReactNode }) {
   return <a href={href} className={className} {...rest}>{children}</a>;
 }
-const navLabels = { discover: 'Discover', feed: 'Feed', favorites: 'Favorites', calendar: 'Calendar', login: 'Login' };
+const navLabels = { discover: 'Discover', scout: 'Scout', favorites: 'Favorites', calendar: 'Calendar', login: 'Login', menu: 'Menu' };
 const detailLabels = {
   ...bodyTestLabels,
   loadingText: 'Loading event details...', errorText: 'Failed to load event.', locationLabel: 'Location', performersLabel: 'Performers',
@@ -72,11 +96,12 @@ const detailProps = {
 
 describe('screen reader: navbar', () => {
   it('announces the navigation landmark, each destination once by name, and the current page', async () => {
-    const { container } = render(<AppShell isAuthenticated={false} currentPath="/feed" renderLink={TestLink} labels={navLabels}><h1>Page</h1></AppShell>);
+    const { container } = render(<AppShell isAuthenticated={false} currentPath="/scout" renderLink={TestLink} labels={navLabels}><h1>Page</h1></AppShell>);
     const log = await spoken(container);
     expect(has(log, 'navigation, Main')).toBe(true);
-    expect(has(log, 'link, Feed, current page')).toBe(true);
-    for (const name of ['Discover', 'Favorites', 'Calendar', 'Login']) expect(has(log, `link, ${name}`)).toBe(true);
+    expect(has(log, 'link, Scout, current page')).toBe(true);
+    for (const name of ['Discover', 'Favorites', 'Calendar']) expect(has(log, `link, ${name}`)).toBe(true);
+    expect(log.some((p) => p.startsWith('button, Menu') && p.includes('not expanded'))).toBe(true);
     // A decorative icon must not be spoken as an unnamed graphic (NavRailItem hides it).
     expect(log.filter((p) => p.includes('graphics-document'))).toEqual([]);
   });
@@ -85,6 +110,68 @@ describe('screen reader: navbar', () => {
     const { container } = render(<AppShell isAuthenticated displayName="Shulha" currentPath="/" renderLink={TestLink} labels={navLabels}><h1>Page</h1></AppShell>);
     const log = await spoken(container);
     expect(log.some((p) => p.startsWith('button, Shulha') && p.includes('not expanded'))).toBe(true);
+  });
+});
+
+describe('screen reader: signed-in menu, History entry (Story 15.3)', () => {
+  it('speaks the History entry as a link named History, not the raw key', async () => {
+    render(
+      <AppShell isAuthenticated displayName="Shulha" currentPath="/" renderLink={TestLink} labels={navLabels}
+        userMenuLabels={{ archive: 'Archive', history: 'History', widgets: 'Widgets', close: 'Close' }}>
+        <h1>Page</h1>
+      </AppShell>,
+    );
+    fireEvent.click(screen.getAllByRole('button', { name: 'Shulha' })[0]);
+    const log = await spoken(screen.getByTestId('user-menu'), 60);
+    expect(has(log, 'link, History')).toBe(true);
+    expect(has(log, 'link, history')).toBe(false);
+  });
+});
+
+describe('screen reader: signed-in menu, Feed entry (Story 16.12)', () => {
+  const openMenu = async (role: string) => {
+    render(
+      <AppShell isAuthenticated role={role} displayName="Shulha" currentPath="/" renderLink={TestLink} labels={navLabels}
+        userMenuLabels={{ archive: 'Archive', feed: 'Feed', moderatorMark: 'Moderator', moderatorItems: 'Moderator Items', close: 'Close' }}>
+        <h1>Page</h1>
+      </AppShell>,
+    );
+    fireEvent.click(screen.getAllByRole('button', { name: 'Shulha' })[0]);
+    return spoken(screen.getByTestId('user-menu'), 150);
+  };
+
+  it('speaks the Feed to a moderator as one link whose name carries the mark', async () => {
+    const log = await openMenu('moderator');
+    expect(has(log, 'link, Feed Moderator')).toBe(true);
+    expect(has(log, 'link, feed')).toBe(false);
+  });
+
+  it('speaks no Feed link to a user', async () => {
+    const log = await openMenu('user');
+    expect(log.some((p) => p.startsWith('link, Feed'))).toBe(false);
+  });
+});
+
+describe('screen reader: signed-out menu', () => {
+  it('speaks Log in, the language group with the current language pressed, and the legal pages', async () => {
+    render(
+      <AppShell
+        isAuthenticated={false} currentPath="/" renderLink={TestLink} labels={navLabels}
+        userMenuLabels={{ language: 'Language', terms: 'Terms of Service', privacy: 'Privacy Policy', close: 'Close' }}
+        languageOptions={[{ code: 'en', label: 'English' }, { code: 'id', label: 'Bahasa Indonesia' }]} currentLanguage="en"
+      >
+        <h1>Page</h1>
+      </AppShell>,
+    );
+    fireEvent.click(screen.getAllByRole('button', { name: 'Menu' })[0]);
+    const log = await spoken(screen.getByTestId('user-menu'), 60);
+    expect(has(log, 'link, Login')).toBe(true);
+    expect(has(log, 'group, Language')).toBe(true);
+    expect(has(log, 'button, English, pressed')).toBe(true);
+    expect(has(log, 'button, Bahasa Indonesia, not pressed')).toBe(true);
+    expect(has(log, 'link, Terms of Service')).toBe(true);
+    expect(has(log, 'link, Privacy Policy')).toBe(true);
+    expect(log.filter((p) => p.includes('graphics-document'))).toEqual([]);
   });
 });
 
@@ -112,7 +199,8 @@ describe('screen reader: bottom-bar slot (Story 12.5b)', () => {
     const log = await spoken(container);
     expect(container.querySelectorAll('nav[aria-label="Main"]')).toHaveLength(1);
     expect(has(log, 'navigation, Main')).toBe(true);
-    for (const name of ['Discover', 'Feed', 'Favorites', 'Calendar', 'Login']) expect(has(log, `link, ${name}`)).toBe(true);
+    for (const name of ['Discover', 'Scout', 'Favorites', 'Calendar']) expect(has(log, `link, ${name}`)).toBe(true);
+    expect(has(log, 'button, Menu')).toBe(true);
   });
 });
 
@@ -165,6 +253,48 @@ describe('screen reader: event list', () => {
     expect(log.some((p) => p.includes('Upcoming'))).toBe(true);
     expect(log.some((p) => p.includes('Tuesday'))).toBe(false);
     expect(log.some((p) => p.includes('Dec 15'))).toBe(false);
+  });
+
+  it('card: a month row is read as the full sentence and the distance, with "This month", and the short marker is hidden from the reader (Story 11.33 part B)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2999-05-10T05:00:00Z'));
+    const { container } = render(<EventCard eventName="Summer Music Festival" startDate="2999-05-01" endDate="2999-05-31" locale="en-US" timezone="UTC" monthDate={{ stage: 'event', month: '2999-05-01', lastDay: '2999-05-31' }} labels={{ monthDateLabel: (_stage, m) => `${m} · date TBC`, monthDateSentence: (m) => `The exact date has not been announced; planned for ${m}.`, statusThisMonth: 'This month' }} distanceKm={2.4} href="/en/events/summer" />);
+    expect(container.querySelector('[data-event-card-meta] [aria-hidden="true"]')).toHaveTextContent('May 2999 · date TBC');
+    const log = await spoken(container);
+    expect(log.some((p) => p.includes('The exact date has not been announced; planned for May 2999.') && p.includes('km'))).toBe(true);
+    expect(log.some((p) => p.includes('This month'))).toBe(true);
+    expect(log.some((p) => p.includes('date TBC'))).toBe(false);
+  });
+
+  it('card: a registration-stage month row is spoken as the stage-less sentence, the visible stage word is hidden (Story 11.33 part B, round 2)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2999-05-10T05:00:00Z'));
+    const { container } = render(<EventCard eventName="Summer Music Festival" startDate="2999-05-01" endDate="2999-05-31" locale="en-US" timezone="UTC" monthDate={{ stage: 'registration', month: '2999-05-01', lastDay: '2999-05-31' }} labels={{ monthDateLabel: (_stage, m) => `Reg. ${m} · date TBC`, monthDateSentence: (m) => `The exact date has not been announced; planned for ${m}.`, statusThisMonth: 'This month' }} href="/en/events/summer" />);
+    expect(container.querySelector('[data-event-card-meta] [aria-hidden="true"]')).toHaveTextContent('Reg. May 2999 · date TBC');
+    const log = await spoken(container);
+    expect(log.some((p) => p.includes('The exact date has not been announced; planned for May 2999.'))).toBe(true);
+    expect(log.some((p) => p.includes('Reg.') || p.includes('date TBC'))).toBe(false);
+  });
+
+  it('schedule rail: a month row is spoken as the sentence and the "This month" badge, with no day and no calendar toggle for it (Story 11.33 part B review)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2999-05-12T05:00:00Z'));
+    const props = {
+      ...detailProps,
+      onAddToCalendar: vi.fn(),
+      labels: { ...detailLabels, scheduleRemindLabel: 'Remind me', scheduleStatusUpcoming: 'Upcoming', scheduleStatusMonthUpcoming: 'Upcoming', scheduleStatusThisMonth: 'This month', scheduleStatusMonthEnded: 'Ended', monthDateSentence: (m: string) => `The exact date has not been announced; planned for ${m}.` },
+      schedules: [
+        { id: 's1', eventStartDate: '2999-05-10T10:00:00Z', title: 'Morning Session', isAddedToCalendar: false },
+        { id: 'm1', title: 'Month plan', eventStartDate: '2999-05-01', eventEndDate: '2999-05-31', datePrecision: 'month', stage: 'event' },
+      ],
+    } as unknown as DetailProps;
+    const { container } = render(<EventDetailView {...props} />);
+    const log = await spoken(container, 160);
+    expect(log.some((p) => p.includes('The exact date has not been announced; planned for May 2999.'))).toBe(true);
+    expect(log.some((p) => p.includes('This month'))).toBe(true);
+    expect(log.some((p) => p.includes('Remind me: Add to Calendar'))).toBe(true);
+    expect(screen.getAllByRole('button', { name: 'Remind me: Add to Calendar' })).toHaveLength(1);
+    expect(log.some((p) => p.includes('Month plan') && p.includes('May 1'))).toBe(false);
   });
 
   it('filters: the time toggle is a named radio group with the chosen segment checked and the others not', async () => {
@@ -380,6 +510,22 @@ describe('screen reader: event detail', () => {
       expect(log.some((p) => p.includes('Registration closed'))).toBe(true);
       expect(log.some((p) => p.includes('Opens another page via bit.ly'))).toBe(true);
     });
+    it('the "from" line is spoken once in the side card (after the button, inside the status block) and under the sheet title, and the bar never speaks it', async () => {
+      const { container, unmount } = render(<RegistrationSheetHarness />);
+      const sideLog = await spoken(container, 40);
+      // The virtual cursor repeats a text phrase while it enters and leaves it, so "once" is the one distinct phrase on exactly one element.
+      expect([...new Set(sideLog.filter((p) => p.includes('From Rp50.000')))]).toEqual(['From Rp50.000']);
+      expect(container.querySelectorAll('[data-from-price]')).toHaveLength(1);
+      expect(sideLog.findIndex((p) => p.includes('From Rp50.000'))).toBeGreaterThan(sideLog.findIndex((p) => p.startsWith('button, Choose registration (2)')));
+      fireEvent.click(screen.getByRole('button', { name: 'Choose registration (2)' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Choose registration' });
+      const sheetLog = await spoken(dialog, 40);
+      expect(sheetLog.some((p) => p.includes('From Rp50.000'))).toBe(true);
+      unmount();
+      const bar = render(<RegistrationSheetHarness variant="bar" />);
+      const barLog = await spoken(bar.container, 40);
+      expect(barLog.some((p) => p.includes('From Rp50.000'))).toBe(false);
+    });
     it('the loading state is one status with a localized label and no links', async () => {
       render(<RegistrationSheetHarness loading />);
       fireEvent.click(screen.getByRole('button', { name: 'Choose registration (2)' }));
@@ -577,6 +723,63 @@ const correctionLabels = {
   });
 });
 
+describe('screen reader: coming-soon AI button of the filter hub (Story 11.28)', () => {
+  const hubLocationLabels = { filterLabel: 'Nearby', offOptionLabel: 'All locations', currentLocationOptionLabel: 'Current location', radiusLabel: 'Radius', radiusUnit: (n: number) => `${n} km`, detectingLocationLabel: 'Detecting...', permissionDeniedLabel: 'Denied', unavailableLabel: 'Unavailable', locationsErrorLabel: 'Error', noSavedLocationsHint: 'Hint' };
+
+  it('speaks the trigger as a collapsed popup button and, once open, the dialog with the message as its description', async () => {
+    const { container } = render(
+      <FilterHub labels={{ typeLabel: 'Types', categoryLabel: 'Categories', clearLabel: 'Clear all', locationFilterLabels: hubLocationLabels }} types={[{ value: 'festival', label: 'Festival' }]} categories={[{ value: 'music', label: 'Music' }]}
+        isAuthenticated={false} isLoadingLocations={false} locationsError={false} savedLocations={[]} selectedValue="off" radiusKm={5} isCapturingCurrentLocation={false} currentLocationError={null}
+        onSelectLocation={vi.fn()} onRadiusChange={vi.fn()} showAITrigger onAITriggerClick={vi.fn()} aiComingSoon={{ message: 'AI filters are coming soon.', closeLabel: 'Close' }} />,
+    );
+    let log = await spoken(container);
+    expect(log.some((p) => p.startsWith('button, Filter with AI') && p.includes('not expanded'))).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Filter with AI' }));
+    // The content is portalled to the body: read the whole document.
+    log = await spoken(document.body, 120);
+    expect(has(log, 'AI filters are coming soon.')).toBe(true);
+    expect(has(log, 'button, Close')).toBe(true);
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription('AI filters are coming soon.');
+  });
+});
+
+describe('screen reader: coming-soon popup (Story 16.5)', () => {
+  it('speaks the dialog with its description, the switch with its name, state and hint, and Close', async () => {
+    render(<ComingSoonDialog {...comingSoonProps({ interested: true })} />);
+    const dialog = screen.getByRole('dialog', { name: 'More filters are coming soon' });
+    expect(dialog).toHaveAccessibleDescription('You will be able to save more filters.');
+    const toggle = screen.getByRole('switch', { name: 'Tell me when it is ready' });
+    expect(toggle).toBeChecked();
+    expect(toggle).toHaveAccessibleDescription('We will tell you when it is ready.');
+    const log = await spoken(dialog, 40);
+    expect(has(log, 'switch, Tell me when it is ready')).toBe(true);
+    expect(has(log, 'button, Close')).toBe(true);
+    // the On/Off word is hidden from the reader, so the state is spoken once
+    expect(log.some((p) => p === 'On')).toBe(false);
+  });
+  it('speaks a failed save from the live region and keeps the switch on the server value', async () => {
+    render(<ComingSoonDialog {...comingSoonProps({ interestStatus: 'error', interested: false })} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Could not save. Try again.');
+    expect(screen.getByRole('switch')).not.toBeChecked();
+  });
+  it.each(['loading', 'saving'] as const)('speaks the %s state as a busy, disabled switch with no On or Off word', async (status) => {
+    render(<ComingSoonDialog {...comingSoonProps({ interestStatus: status })} />);
+    const dialog = screen.getByRole('dialog');
+    const toggle = screen.getByRole('switch', { name: 'Tell me when it is ready' });
+    expect(toggle).toBeDisabled();
+    expect(toggle).toHaveAttribute('aria-busy', 'true');
+    const log = await spoken(dialog, 40);
+    expect(has(log, 'switch, Tell me when it is ready')).toBe(true);
+    expect(log.some((p) => p === 'On' || p === 'Off')).toBe(false);
+  });
+  it('speaks a failed read from the live region and the switch is disabled', () => {
+    render(<ComingSoonDialog {...comingSoonProps({ interestStatus: 'loadError' })} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Could not load your choice. Close this and try again.');
+    expect(screen.getByRole('switch')).toBeDisabled();
+  });
+});
+
 describe('screen reader: destination caution mark (Story 12.3a part B)', () => {
   afterEach(cleanup);
   it('speaks only the text and does not announce the icon as a graphic', async () => {
@@ -590,9 +793,14 @@ describe('screen reader: destination caution mark (Story 12.3a part B)', () => {
 
 describe('screen reader: contact the organizer (Story 12.10 part B)', () => {
   it('reads the section heading, the tile name and the hidden number in EN without the mask characters', async () => {
-    const { container } = render(<ContactSectionHarness options={[phoneOption]} />);
-    const log = await spoken(container);
+    render(<ContactSectionHarness options={[phoneOption]} />);
+    const sheet = await screen.findByRole('dialog', { name: 'Contact the organizer' });
+    const log = await spoken(sheet);
     expect(has(log, 'Contact the organizer')).toBe(true);
+    expect(has(log, 'Registration by phone')).toBe(true);
+    expect(has(log, 'Main')).toBe(true);
+    // The virtual reader stops at the two identical "status" phrases before the trust line, so that line is checked in the DOM text.
+    expect(sheet).toHaveTextContent(contactLabelsEn.trustLine);
     expect(has(log, 'Show number')).toBe(true);
     expect(has(log, 'Number hidden')).toBe(true);
     expect(log.some((p) => p.includes('**'))).toBe(false);
@@ -630,5 +838,331 @@ describe('screen reader: contact the organizer (Story 12.10 part B)', () => {
     render(<ContactSectionHarness options={[whatsAppOption]} labels={contactLabelsId} messageLang="id" />);
     fireEvent.click(screen.getByRole('button', { name: 'Kirim pesan WhatsApp' }));
     expect(await screen.findByRole('dialog', { name: 'Pratinjau pesanmu' })).toBeInTheDocument();
+  });
+  it('the closed trigger "Contacts (N)" is announced as a button with a dialog popup, collapsed, then expanded once the sheet is open', async () => {
+    render(<ContactSectionHarness open={false} options={[phoneOption, whatsAppOption]} />);
+    const trigger = screen.getByRole('button', { name: 'Contacts (2)' });
+    expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    const closedLog = await spoken(trigger.parentElement as HTMLElement);
+    expect(has(closedLog, 'Contacts (2)')).toBe(true);
+    fireEvent.click(trigger);
+    await screen.findByRole('dialog', { name: 'Contact the organizer' });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  });
+  it('the preview dialog is announced by its name and its Close button by its label', async () => {
+    render(<ContactSectionHarness options={[whatsAppOption]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Message on WhatsApp' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Preview your message' });
+    expect(within(dialog).getByRole('button', { name: 'Close' })).toBeInTheDocument();
+    const log = await spoken(dialog);
+    expect(has(log, 'Preview your message')).toBe(true);
+    expect(has(log, 'Close')).toBe(true);
+  });
+});
+
+describe('screen reader: the price section (Story 12.6 Part B)', () => {
+  it('speaks the heading, the "from" line, two rows and the collapsed toggle; the hidden rows are never spoken', async () => {
+    const { container } = render(<EventTiersSection {...tiersSectionProps} />);
+    const log = await spoken(container, 60);
+    expect(log.some((p) => p.startsWith('heading, Price, level 2'))).toBe(true);
+    expect([...new Set(log.filter((p) => p.includes('From Rp50.000')))]).toEqual(['From Rp50.000']);
+    expect(screen.getAllByText('From Rp50.000')).toHaveLength(1);
+    expect(log.some((p) => p.includes('Early bird'))).toBe(true);
+    expect(log.some((p) => p.includes('Regular'))).toBe(true);
+    expect(log.some((p) => p.includes('Read from the image, please check'))).toBe(true);
+    expect(log.some((p) => p.includes('Booth') || p.includes('Pre-sale'))).toBe(false);
+    // The whole phrase of the toggle: role, name and the state-free `aria-controls` count ("1 control"), no state word (the changing name is the one signal of the state).
+    expect([...new Set(log.filter((p) => p.includes('Show all prices')))]).toEqual(['button, Show all prices (5), 1 control']);
+  });
+  it('expanded: the vendor and ended rows are spoken with their captions and the ended badge in words', async () => {
+    const { container } = render(<EventTiersSection {...tiersSectionProps} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Show all prices (5)' }));
+    const log = await spoken(container, 90);
+    expect(log.some((p) => p.includes('For vendors & sponsors'))).toBe(true);
+    expect(log.some((p) => p.includes('Booth'))).toBe(true);
+    expect(log.some((p) => p.includes('Pre-sale'))).toBe(true);
+    expect(log.some((p) => p.includes('Over'))).toBe(true);
+    expect([...new Set(log.filter((p) => p.includes('Show less')))]).toEqual(['button, Show less, 1 control']); // role, name and the state-free `aria-controls` count; no expanded/collapsed word
+    expect(log.some((p) => p.includes('Show all prices'))).toBe(false);
+  });
+
+  describe('Scout location dialog (Story 16.7)', () => {
+    const baseProps = {
+      open: true, onOpenChange: vi.fn(), value: null, onConfirm: vi.fn(), savedLocations: exampleSaved, savedLocationsStatus: 'ready' as const,
+      devicePositionStatus: 'ready' as const, onRequestDevicePosition: vi.fn(), placePicker: <div />, pickedPlace: null, labels: scoutLocationLabels,
+    };
+    it('speaks the dialog name, each row with its hint, the saved row with its radius and the checked state', async () => {
+      render(<ScoutLocationDialog {...baseProps} />);
+      const dialog = await screen.findByRole('dialog', { name: 'Choose event location' });
+      const log = await spoken(dialog, 120);
+      expect(has(log, 'Choose event location')).toBe(true);
+      expect(log.some((p) => p.startsWith('radio, Everywhere') && p.includes('checked'))).toBe(true);
+      expect(has(log, 'radio, Home, 8 km')).toBe(true);
+      expect(has(log, 'Pick another place...')).toBe(true);
+      expect(log.some((p) => p.includes('saved:') || p.includes('loc-'))).toBe(false);
+      expect(screen.getByRole('button', { name: 'Use this place' })).toBeEnabled();
+      expect(log.some((p) => p.includes('graphics-document'))).toBe(false);
+    });
+    it('the status and alert regions exist before their text: the empty reason region is in the tree and the device status changes in place', async () => {
+      const { rerender } = render(<ScoutLocationDialog {...baseProps} value={{ kind: 'CURRENT_POSITION', radiusMeters: 3000 }} />);
+      const dialog = await screen.findByRole('dialog');
+      const statusBefore = within(dialog).getAllByRole('status');
+      expect(statusBefore.length).toBeGreaterThanOrEqual(2);
+      rerender(<ScoutLocationDialog {...baseProps} value={{ kind: 'CURRENT_POSITION', radiusMeters: 3000 }} devicePositionStatus="capturing" />);
+      expect(statusBefore.some((el) => el.isConnected && el.textContent === 'Finding your position...')).toBe(true);
+      const button = screen.getByRole('button', { name: 'Use this place' });
+      expect(button).toBeDisabled();
+      expect(button).toHaveAccessibleDescription('Waiting for your position.');
+    });
+    it('speaks the saved-places error as an alert, with its own retry button', async () => {
+      render(<ScoutLocationDialog {...baseProps} savedLocations={[]} savedLocationsStatus="error" onRetrySavedLocations={vi.fn()} />);
+      const dialog = await screen.findByRole('dialog');
+      const log = await spoken(dialog, 160);
+      expect(has(log, 'alert')).toBe(true);
+      expect(has(log, 'Your saved places could not be loaded.')).toBe(true);
+      expect(has(log, 'button, Reload saved places')).toBe(true);
+    });
+    it('speaks the note of a saved place that was deleted', async () => {
+      render(
+        <ScoutLocationDialog {...baseProps} value={{ kind: 'SAVED_LOCATION', locationPreferenceId: 'gone', radiusMeters: 3000 }} />
+      );
+      const dialog = await screen.findByRole('dialog');
+      const log = await spoken(dialog, 160);
+      expect(has(log, 'The saved place of this filter was deleted. Choose another place.')).toBe(true);
+      expect(within(dialog).getByRole('button', { name: 'Use this place' })).toBeDisabled();
+    });
+    it.each([
+      ['denied', 'Your position was refused. Allow location for this site in your browser settings, then try again.'],
+      ['unavailable', 'Your device cannot give its position now.'],
+    ] as const)('speaks the %s device state in text, with a retry button and the reason on the disabled button', async (status, sentence) => {
+      render(<ScoutLocationDialog {...baseProps} value={{ kind: 'CURRENT_POSITION', radiusMeters: 3000 }} devicePositionStatus={status} />);
+      const dialog = await screen.findByRole('dialog');
+      const log = await spoken(dialog, 160);
+      expect(has(log, sentence)).toBe(true);
+      expect(has(log, 'button, Try finding my position again')).toBe(true);
+      expect(screen.getByRole('button', { name: 'Use this place' })).toHaveAccessibleDescription('Your position is not available. Choose another place.');
+    });
+    it('speaks the saved-places loading text in the live region, with the group busy', async () => {
+      render(<ScoutLocationDialog {...baseProps} savedLocations={[]} savedLocationsStatus="loading" />);
+      const dialog = await screen.findByRole('dialog');
+      expect(screen.getByRole('radiogroup')).toHaveAttribute('aria-busy', 'true');
+      expect(screen.getByText('Loading saved places...').closest('[role="status"]')).not.toBeNull();
+      const log = await spoken(dialog, 160);
+      expect(has(log, 'Loading saved places...')).toBe(true);
+    });
+    it('speaks an empty saved list with the three fixed rows and no "Saved places" heading', async () => {
+      render(<ScoutLocationDialog {...baseProps} savedLocations={[]} />);
+      const dialog = await screen.findByRole('dialog');
+      const log = await spoken(dialog, 160);
+      expect(has(log, 'Saved places')).toBe(false);
+      expect(has(log, 'radio, Everywhere')).toBe(true);
+      expect(has(log, 'radio, My location now')).toBe(true);
+      expect(has(log, 'radio, Pick another place...')).toBe(true);
+    });
+    it('speaks the heading of the saved rows as a heading', async () => {
+      render(<ScoutLocationDialog {...baseProps} />);
+      const dialog = await screen.findByRole('dialog');
+      const log = await spoken(dialog, 160);
+      expect(log.some((p) => p.includes('heading') && p.includes('Saved places'))).toBe(true);
+    });
+    it('speaks a picked place: the row checked, the picker, the optional-map sentence, and an enabled button', async () => {
+      render(
+        <ScoutLocationDialog
+          {...baseProps}
+          value={{ kind: 'PICKED_PLACE', label: 'Example Hall', coordinates: { latitude: -6.25, longitude: 106.85 }, radiusMeters: 3000 }}
+          pickedPlace={{ label: 'Example Hall', coordinates: { latitude: -6.25, longitude: 106.85 } }}
+          placePicker={<input aria-label="Address" type="text" defaultValue="Example Hall" />}
+        />
+      );
+      const dialog = await screen.findByRole('dialog');
+      const log = await spoken(dialog, 200);
+      expect(log.some((p) => p.startsWith('radio, Pick another place') && p.includes('checked'))).toBe(true);
+      expect(has(log, 'The map is optional: you can search by address.')).toBe(true);
+      expect(has(log, 'Address')).toBe(true);
+      expect(screen.getByRole('button', { name: 'Use this place' })).toBeEnabled();
+    });
+    it('"My location now" chosen but not asked for: the reason is the button\'s description', async () => {
+      const user = userEvent.setup();
+      render(<ScoutLocationDialog {...baseProps} />);
+      await screen.findByRole('dialog');
+      screen.getByRole('radio', { name: /^Everywhere/ }).focus();
+      await user.keyboard('{ArrowDown>}');
+      await vi.waitFor(() => expect(screen.getByRole('radio', { name: /^My location now/ })).toBeChecked());
+      await user.keyboard('{/ArrowDown}');
+      expect(screen.getByRole('button', { name: 'Use this place' })).toHaveAccessibleDescription('Press the row, or Enter, to find your position.');
+    });
+  });
+});
+
+describe('screen reader: the app header', () => {
+  it('speaks the product name and the bottom part, and nothing for the decorative mark', async () => {
+    const { container } = render(<AppHeader><button type="button">Back</button></AppHeader>);
+    const log = await spoken(container, 20);
+    expect(has(log, 'Fest')).toBe(true);
+    expect(has(log, 'Daily')).toBe(true);
+    expect(has(log, 'button, Back')).toBe(true);
+    expect(has(log, 'graphics-document')).toBe(false);
+    expect(has(log, 'img')).toBe(false);
+  });
+});
+
+const pullLabels = { pullStart: 'Keep pulling to refresh', pullArmed: 'Release to refresh', pullCancelHint: 'Slide up to cancel', building: 'Building your list…' };
+const listOptions = <ListOptionsMenu items={[{ label: 'Refresh', onClick: () => undefined, brand: true }]} triggerLabel="List options" triggerClassName={PLAIN_OVERFLOW_TRIGGER_CLASS} />;
+
+describe('screen reader: Discovery list options and pull indicator (Story 15.7)', () => {
+  it('speaks the three dots as one named button with a popup menu, then the open menu with its one item', async () => {
+    const { container } = render(<DiscoveryTitleRow title="Discover Events" count={6} countLabel="6 events" summary="All events" actions={listOptions} />);
+    let log = await spoken(container, 30);
+    expect(log.some((p) => p.startsWith('button, List options') && p.includes('has popup menu'))).toBe(true);
+    expect(has(log, 'heading, Discover Events, level 1')).toBe(true);
+    expect(has(log, 'graphics-document')).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'List options' }));
+    log = await spoken(document.body, 80);
+    expect(log.some((p) => p.startsWith('menu') && p.includes('List options'))).toBe(true);
+    expect(has(log, 'menuitem, Refresh')).toBe(true);
+  });
+  it.each([
+    ['pulling', 'Keep pulling to refresh'],
+    ['armed', 'Release to refresh'],
+    ['building', 'Building your list…'],
+  ] as const)('the indicator is a polite status that speaks its %s text', async (phase, text) => {
+    const { container } = render(<PullToRefreshIndicator phase={phase} progress={1} labels={pullLabels} />);
+    const status = screen.getByRole('status');
+    expect(status).toHaveAttribute('aria-live', 'polite');
+    const log = await spoken(container, 20);
+    expect(has(log, text)).toBe(true);
+    expect(has(log, 'graphics-document')).toBe(false);
+    if (phase === 'armed') expect(has(log, 'Slide up to cancel')).toBe(true);
+  });
+});
+
+describe('screen reader: the card three dots (Story 15.8)', () => {
+  it('speaks one named button with a popup menu beside the card link, then the open menu with its one item', async () => {
+    const { container } = render(<EventCard eventName="Summer Music Festival" startDate="2999-08-15" href="/en/events/summer" onNotInterested={() => undefined} />);
+    let log = await spoken(container, 40);
+    expect(log.some((p) => p.startsWith('button, More actions for this event') && p.includes('has popup menu'))).toBe(true);
+    expect(has(log, 'graphics-document')).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for this event' }));
+    log = await spoken(document.body, 80);
+    expect(log.some((p) => p.startsWith('menu') && p.includes('More actions for this event'))).toBe(true);
+    expect(has(log, 'menuitem, Not interested')).toBe(true);
+  });
+});
+
+describe('screen reader: Scout filter editor (Story 16.8)', () => {
+  it('speaks the dialog name, the group names, the pressed chips, the radio state of time and the Save button with its reason', async () => {
+    render(<ScoutFilterEditor {...editorProps({ issues: ['EMPTY_FILTER'], value: { types: ['FESTIVAL' as never], categories: [], keyword: null, time: 'TODAY', location: null } })} />);
+    const dialog = await screen.findByRole('dialog', { name: 'Filter 1' });
+    const log = await spoken(dialog, 160);
+    expect(has(log, 'Filter 1')).toBe(true);
+    expect(log.some((p) => p.includes('radiogroup') && p.includes('Time'))).toBe(true);
+    expect(log.some((p) => p.startsWith('radio, Today') && p.includes('checked'))).toBe(true);
+    expect(log.some((p) => p.includes('group') && p.includes('Type'))).toBe(true);
+    expect(log.some((p) => p.startsWith('button, Festival') && p.includes('pressed'))).toBe(true);
+    expect(log.some((p) => p.includes('group') && p.includes('Category'))).toBe(true);
+    expect(log.some((p) => p.startsWith('button, Music'))).toBe(true);
+    expect(has(log, 'Save filter')).toBe(true);
+    expect(has(log, 'Fill in at least one part to save.')).toBe(true);
+    expect(log.some((p) => p.includes('graphics-document'))).toBe(false);
+    expect(screen.getByRole('button', { name: 'Save filter' })).toHaveAccessibleDescription('Fill in at least one part to save.');
+  });
+
+  it('the reason region exists before its text and changes in place', async () => {
+    const { rerender } = render(<ScoutFilterEditor {...editorProps()} />);
+    const status = screen.getByRole('status');
+    expect(status).toHaveTextContent('');
+    rerender(<ScoutFilterEditor {...editorProps({ issues: ['EMPTY_FILTER'] })} />);
+    expect(status.isConnected).toBe(true);
+    expect(status).toHaveTextContent('Fill in at least one part to save.');
+  });
+
+  it('speaks a server error as an alert and the invalid keyword as invalid with its issue', async () => {
+    render(<ScoutFilterEditor {...editorProps({ saveError: 'Could not save the filter. Try again.', issues: ['KEYWORD_INVALID'], value: { types: [], categories: [], keyword: '#', time: null, location: null } })} />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not save the filter. Try again.');
+    const input = screen.getByLabelText('Keyword');
+    expect(input).toBeInvalid();
+    expect(input).toHaveAccessibleDescription('The keyword needs at least one letter or number.');
+  });
+
+  it('a blocked Save is described by the alert that says why; an inert Delete is named and aria-disabled', async () => {
+    render(<ScoutFilterEditor {...editorProps({ onDelete: vi.fn(), saveBlocked: true, saveError: 'This filter no longer exists. Close this and open the list again.' })} />);
+    const save = screen.getByRole('button', { name: 'Save filter' });
+    expect(save).toHaveAccessibleDescription('This filter no longer exists. Close this and open the list again.');
+    expect(screen.getByRole('alert')).toHaveTextContent('This filter no longer exists.');
+    const dialog = await screen.findByRole('dialog', { name: 'Filter 1' });
+    const log = await spoken(dialog, 160);
+    expect(log.some((p) => p.startsWith('button, Delete'))).toBe(true);
+  });
+
+  it('while saving or deleting the status line holds no spoken text (the Blocking loader is the one live region) and Delete is aria-disabled', () => {
+    render(<ScoutFilterEditor {...editorProps({ isSaving: true, busyAction: 'delete', onDelete: vi.fn() })} />);
+    const status = screen.getByRole('status');
+    expect(status.querySelector('[aria-hidden="true"]')).toHaveTextContent('Deleting the filter...');
+    expect(Array.from(status.childNodes).filter((n) => n.nodeType === 3 && n.textContent)).toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'Delete' })).toHaveAttribute('aria-disabled', 'true');
+    expect(document.querySelectorAll('[role="status"]')).toHaveLength(1);
+  });
+
+  it('read-only chips are still named buttons with their pressed state while saving', () => {
+    render(<ScoutFilterEditor {...editorProps({ isSaving: true, value: { types: ['FESTIVAL' as never], categories: [], keyword: 'jazz', time: null, location: null } })} />);
+    expect(screen.getByRole('button', { name: 'Festival' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Concert' })).toHaveAttribute('aria-pressed', 'false');
+  });
+});
+
+describe('screen reader: Scout filter bell (Story 16.11)', () => {
+  it('speaks one fixed name with the number and PRO, the pressed state, and the waiting line once; the PRO mark is not read twice', async () => {
+    const { container } = render(<ScoutFilterRow {...rowProps({ bell: scoutBellProps({ requested: true, name: 'Notifications for filter 1, PRO' }) })} />);
+    const log = await spoken(container, 60);
+    const bellSpeech = log.filter((p) => p.includes('Notifications for filter 1, PRO'));
+    expect(bellSpeech.length).toBeGreaterThan(0);
+    expect(bellSpeech.some((p) => p.startsWith('button, Notifications for filter 1, PRO'))).toBe(true);
+    // The waiting line is spoken once as text: the description of the button is not a second reading of the page.
+    // The virtual reader loops: one pass is the entries before the first one comes round again. In it the line is its own text once; on the button it is the description.
+    const pass = log.slice(0, log.indexOf(log[0], 1));
+    expect(pass.filter((p) => p === 'Notifications are waiting for the feature')).toHaveLength(1);
+    expect(log.some((p) => p === 'PRO')).toBe(false); // the visual mark is aria-hidden: only the name says PRO
+    expect(log.some((p) => p.includes('graphics-document'))).toBe(false);
+    expect(screen.getByRole('button', { name: /Notifications/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /Notifications/ })).toHaveAccessibleDescription('Notifications are waiting for the feature');
+  });
+});
+
+describe('screen reader: Scout filter bell, off and in the editor header (Story 16.11)', () => {
+  it('an off row bell is not pressed and has no waiting line', async () => {
+    const { container } = render(<ScoutFilterRow {...rowProps({ bell: scoutBellProps({ name: 'Notifications for filter 1, PRO' }) })} />);
+    const log = await spoken(container, 60);
+    expect(log.some((p) => p.startsWith('button, Notifications for filter 1, PRO'))).toBe(true);
+    expect(screen.getByRole('button', { name: 'Notifications for filter 1, PRO' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByText('Notifications are waiting for the feature')).toBeNull();
+  });
+
+  it('the editor header bell keeps the one fixed name, its state and the waiting line as its description', () => {
+    render(<ScoutFilterEditor {...editorProps({ onDelete: () => {}, value: { ...emptyParts, keyword: 'jazz' }, bell: scoutBellProps({ requested: true, name: 'Notifications for filter 1, PRO' }) })} />);
+    const bell = screen.getByRole('button', { name: 'Notifications for filter 1, PRO' });
+    expect(bell).toHaveAttribute('aria-pressed', 'true');
+    expect(bell).toHaveAccessibleDescription('Notifications are waiting for the feature');
+    expect(bell.closest('[data-sheet-header]')).not.toBeNull();
+  });
+});
+
+describe('screen reader: Scout filter row (Story 16.10)', () => {
+  it('speaks the button name, the word or, and the problem text', async () => {
+    const { container } = render(<ScoutFilterRow {...rowProps({ number: 2, showOr: true, problem: 'Turn on your location to use this filter.', labels: { edit: 'Edit filter 2: "jazz", Music', or: 'or' } })} />);
+    const log = await spoken(container, 40);
+    expect(has(log, 'or')).toBe(true);
+    expect(log.some((p) => p.startsWith('button, Edit filter 2: "jazz", Music'))).toBe(true);
+    expect(has(log, 'Turn on your location to use this filter.')).toBe(true);
+    expect(log.some((p) => p.includes('graphics-document'))).toBe(false);
+    expect(screen.getByRole('button', { name: /Edit filter 2/ })).toHaveAccessibleDescription('Turn on your location to use this filter.');
+  });
+
+  it('the delete-only variant speaks its text and a Delete button, and no edit button', async () => {
+    const { container } = render(<ScoutFilterRow {...rowProps({ variant: 'unreadable', title: 'This filter cannot be shown', detail: 'It uses a setting this version does not know.' })} />);
+    const log = await spoken(container, 40);
+    expect(has(log, 'This filter cannot be shown')).toBe(true);
+    expect(log.some((p) => p.startsWith('button, Delete filter 1'))).toBe(true);
+    expect(log.some((p) => p.includes('Edit filter'))).toBe(false);
   });
 });

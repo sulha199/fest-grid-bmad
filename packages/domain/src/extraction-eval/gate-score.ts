@@ -1,6 +1,6 @@
 import { matchEvents } from './match-events.js';
 import { MIN_GATE_RUNS } from './gate-plan.js';
-import type { GateArm, GateOutcome } from './gate-types.js';
+import type { GateArm, GateCell, GateOutcome } from './gate-types.js';
 import type { LabelledPost, ScorableEvent } from './types.js';
 
 /*
@@ -15,6 +15,8 @@ export interface GateCellView {
   runIndex: number;
   outcome: GateOutcome;
   events?: ScorableEvent[];
+  /** A `capped` cell whose cut-off answer is the one main answer both arms share (declared second-call candidate only). */
+  sharedMainCap?: true;
 }
 
 export interface PostGateCells {
@@ -58,6 +60,8 @@ export interface GateScore {
   pooled: { A: ArmTally; B: ArmTally };
   criteria: GateCriteria;
   incomplete: boolean;
+  /** Runs cut off on the shared main answer in both arms: lost for both, not held against arm B. Absent when there are none. */
+  sharedMainCaps?: number;
 }
 
 const emptyTally = (): ArmTally => ({ lost: 0, answered: 0, unavailable: 0, capped: 0, rejected: 0, invalid: 0, extraEvents: 0, incomplete: false });
@@ -69,10 +73,21 @@ export function lostEventsOrSchedules(label: LabelledPost, events: ScorableEvent
   return matches.some((m) => (events[m.model]!.schedules?.length ?? 0) < label.events[m.labelled]!.schedules.length);
 }
 
-function tallyArm(label: LabelledPost, cells: GateCellView[], arm: GateArm, runs: number): ArmTally {
-  // The last cell of an (arm, run) wins: a resume replaces an `unavailable` cell by its retry.
+/** The planned runs of one arm. The last cell of an (arm, run) wins: a resume replaces an `unavailable` cell by its retry. */
+function cellsByRun(cells: GateCellView[], arm: GateArm, runs: number): Map<number, GateCellView> {
   const byRun = new Map<number, GateCellView>();
   for (const cell of cells) if (cell.arm === arm && cell.runIndex < runs) byRun.set(cell.runIndex, cell);
+  return byRun;
+}
+
+/** Runs whose shared main answer was cut off: flagged on both arms' cells of the run, never on one arm alone. */
+function sharedMainCapRuns(cells: GateCellView[], runs: number): number {
+  const a = cellsByRun(cells, 'A', runs);
+  return [...cellsByRun(cells, 'B', runs)].filter(([run, cell]) => cell.sharedMainCap && a.get(run)?.sharedMainCap).length;
+}
+
+function tallyArm(label: LabelledPost, cells: GateCellView[], arm: GateArm, runs: number): ArmTally {
+  const byRun = cellsByRun(cells, arm, runs);
   const tally = emptyTally();
   for (let run = 0; run < runs; run += 1) {
     const cell = byRun.get(run);
@@ -117,6 +132,7 @@ export function scoreGate(posts: PostGateCells[], runs: number, perPostSlack = 0
     return { A, B, worse: B.lost > A.lost + perPostSlack };
   });
   const pooled = scored.reduce((sum, p) => ({ A: addTallies(sum.A, p.A), B: addTallies(sum.B, p.B) }), { A: emptyTally(), B: emptyTally() });
+  const sharedMainCaps = posts.reduce((n, { cells }) => n + sharedMainCapRuns(cells, runs), 0);
   return {
     runs,
     perPostSlack,
@@ -125,10 +141,12 @@ export function scoreGate(posts: PostGateCells[], runs: number, perPostSlack = 0
     criteria: {
       lossPerPost: scored.every((p) => !p.worse),
       lossPooled: pooled.B.lost <= pooled.A.lost,
-      capHits: pooled.B.capped === 0,
+      // Only arm B's own cap hits: a cut-off shared main answer is the same text in both arms (owner, 2026-12-29).
+      capHits: pooled.B.capped === sharedMainCaps,
       rejections: pooled.B.rejected === 0,
     },
     incomplete: pooled.A.incomplete || pooled.B.incomplete,
+    ...(sharedMainCaps > 0 ? { sharedMainCaps } : {}),
   };
 }
 
@@ -142,6 +160,8 @@ export interface VerdictInput {
   stopReasons: string[];
   score: GateScore;
   composer: ComposerState;
+  /** Story 11.39a: a declared second-call candidate: the composer state compares arm B with arm A (only the wording changes here). */
+  secondCallCandidate?: boolean;
 }
 
 export interface VerdictResult {
@@ -156,27 +176,46 @@ export interface VerdictResult {
 
 const EXIT: Record<GateVerdict, 0 | 2 | 3 | 4 | 5> = { PASS: 0, REHEARSAL: 0, FAIL: 2, 'OWNER DECISION': 3, INCOMPLETE: 4, 'STOP AND ASK': 5 };
 
-export function failedCriteria(score: GateScore, composer: ComposerState): string[] {
+export function failedCriteria(score: GateScore, composer: ComposerState, secondCallCandidate = false): string[] {
   const failures: string[] = [];
   const { criteria } = score;
   if (!criteria.lossPerPost) failures.push(`losing events or schedules: arm B lost more runs than arm A on ${score.posts.filter((p) => p.worse).length} post(s) (slack ${score.perPostSlack})`);
   if (!criteria.lossPooled) failures.push(`losing events or schedules, pooled: arm B ${score.pooled.B.lost} lost runs against arm A ${score.pooled.A.lost}`);
-  if (!criteria.capHits) failures.push(`output cap: arm B had ${score.pooled.B.capped} MAX_TOKENS finish(es)`);
+  if (!criteria.capHits) failures.push(`output cap: arm B had ${score.pooled.B.capped - (score.sharedMainCaps ?? 0)} MAX_TOKENS finish(es)`);
   if (!criteria.rejections) failures.push(`rejections: arm B had ${score.pooled.B.rejected} rejected call(s) (a 400 after arm A answered)`);
-  if (composer === 'fail') failures.push('first-look composer precision of arm B is below the previous release beyond the sampling noise');
+  if (composer === 'fail') failures.push(`first-look composer precision of arm B is below ${secondCallCandidate ? 'arm A on the same posts and runs' : 'the previous release'} beyond the sampling noise`);
   return failures;
 }
 
 /** The verdict and its exit code (AC 17). A pass needs every gated criterion, a frozen and fresh set and at least six runs. */
 export function decideVerdict(input: VerdictInput): VerdictResult {
-  const { rehearsal, runs, stopReasons, score, composer } = input;
+  const { rehearsal, runs, stopReasons, score, composer, secondCallCandidate = false } = input;
   const done = (verdict: GateVerdict, failures: string[], reasons: string[], note: string): VerdictResult => ({ verdict, exitCode: EXIT[verdict], failures, reasons, note });
-  const failures = failedCriteria(score, composer);
+  const failures = failedCriteria(score, composer, secondCallCandidate);
   if (rehearsal) return done('REHEARSAL', failures, stopReasons, 'REHEARSAL, this is not a gate');
   const reasons = runs < MIN_GATE_RUNS ? [...stopReasons, `only ${runs} run(s) were planned, a gate needs ${MIN_GATE_RUNS}`] : stopReasons;
   if (reasons.length > 0) return done('STOP AND ASK', failures, reasons, 'stop and ask the owner');
   if (score.incomplete) return done('INCOMPLETE', failures, ['a cell has fewer answered runs than planned, or a post was not sent in full (run again with --resume)'], 'incomplete: not a pass');
   if (failures.length > 0) return done('FAIL', failures, [], 'a gated criterion failed');
-  if (composer === 'below, within noise') return done('OWNER DECISION', failures, [], 'composer precision is below the previous release but within the sampling noise: the owner decides');
+  if (composer === 'below, within noise') return done('OWNER DECISION', failures, [], `composer precision is below ${secondCallCandidate ? 'arm A on the same posts and runs' : 'the previous release'} but within the sampling noise: the owner decides`);
   return done('PASS', failures, [], composer === 'baseline set' ? 'pass; composer precision is the new baseline' : 'pass');
+}
+
+/**
+ * Story 11.39a: the scorer's view of one recorded cell of a declared second-call candidate recording. The events are the ones AFTER the
+ * second call (what production would store); a second call that was not finished (or never recorded) for an answered cell with events is
+ * `unavailable` (a resume repeats it, it is never scored as zero); otherwise a second-call cap hit is a `capped` cell and a 400 a `rejected` one.
+ * A main call that did not answer, or answered with no event, keeps its main view (no second call exists for it); a cut-off main answer is
+ * marked as shared by both arms.
+ */
+export function secondCallCellView(cell: GateCell, mainView: GateCellView): GateCellView {
+  if (mainView.outcome === 'capped') return { ...mainView, sharedMainCap: true };
+  if (mainView.outcome !== 'answered' || (mainView.events ?? []).length === 0) return mainView;
+  const second = cell.secondCall;
+  const base = { arm: mainView.arm, runIndex: mainView.runIndex };
+  // An unfinished second call comes first: a resume repeats it and replaces its counts, so nothing of it is scored yet.
+  if (second === undefined || second.incomplete) return { ...base, outcome: 'unavailable' };
+  if ((second.capHits ?? 0) > 0) return { ...base, outcome: 'capped' };
+  if ((second.rejections ?? 0) > 0) return { ...base, outcome: 'rejected' };
+  return { ...base, outcome: 'answered', events: second.events as unknown as ScorableEvent[] };
 }

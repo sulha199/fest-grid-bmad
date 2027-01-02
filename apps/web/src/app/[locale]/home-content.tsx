@@ -1,17 +1,25 @@
 "use client"
 
-import { useMemo, useState, useEffect } from "react"
+import { useCallback, useMemo, useState, useEffect } from "react"
 import { useTranslations, useLocale } from "next-intl"
 import { useInfiniteQuery, InfiniteData, useQueryClient } from "@tanstack/react-query"
-import { DiscoveryTitleRow, DiscoveryEmptyState, EventListView, useInfiniteScroll, EventDiscoveryPanel, PageContainer, AIFilterOverlay, BlockingLoader, useListPaginationController, usePrefersReducedMotion, formatLocalizedNearbyBadgeDistance, useScopedTimezone } from "@festgrid/ui"
-import { EventCategory, EventType } from "@festgrid/shared-types"
+import { DiscoveryTitleRow, DiscoveryEmptyState, EventListView, useInfiniteScroll, EventDiscoveryPanel, PageContainer, AIFilterOverlay, BlockingLoader, useListPaginationController, usePrefersReducedMotion, formatLocalizedNearbyBadgeDistance, EventActionsMenu, PLAIN_OVERFLOW_TRIGGER_CLASS, PullToRefreshIndicator, usePullToRefresh, isOverlayOpenOrTouched } from "@festgrid/ui"
+import { EventCategory, EventType, withoutHeldInputValues } from "@festgrid/shared-types"
+import { applyOptimisticFavorite, confirmFavorite, rollbackFavorite } from "@/features/discovery/favorite-cache"
 import { GetEventsDocument, GetEventsQuery, EventQueryConditionInput, useToggleFavoriteMutation } from "@/generated/graphql"
 import { graphqlClient } from "@/lib/graphql-client"
 import { useTemporalFilter } from "@/features/events/use-temporal-filter"
 import { useViewerTimezoneState } from "@/features/events/use-viewer-timezone"
 import { useQueryState, parseAsString, parseAsArrayOf } from "nuqs"
 import { usePostHog } from "@festgrid/analytics"
+import { toast } from "sonner"
 import { useRouter } from "@/i18n/navigation"
+import { useDiscoveryEvents, asEventListItems } from "@/features/discovery/use-discovery-events"
+import { useDiscoveryListMode } from "@/features/discovery/use-discovery-list-mode"
+import { DiscoveryImpressionCard } from "@/features/discovery/DiscoveryImpressionCard"
+import { useNotInterested } from "@/features/discovery/use-not-interested"
+import { findDismissedCardSlot, findOpenMenuCard, focusAfterDismiss } from "@/features/discovery/focus-after-dismiss"
+import { discoveryCardAnalytics } from "@/features/discovery/discovery-card-analytics"
 import { useSearchParams } from "next/navigation"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
 import { CalendarDays, LayoutGrid } from "lucide-react"
@@ -25,6 +33,7 @@ import { selectCardDisplaySchedule } from "@festgrid/domain/events"
 import { mapDaysOfWeekToDomain } from "@/lib/day-of-week-mapping"
 import { DayOfWeek as DomainDayOfWeek } from "@festgrid/domain/events"
 import { buildDummyDateCardLabel } from '@/features/events/dummy-date-card-label'
+import { buildMonthDateCardLabels } from '@/features/events/month-date-card-label'
 
 // Falls back to the raw enum value if a translation key is missing, so a
 // locale file drifting out of sync with the enum degrades gracefully instead
@@ -81,10 +90,19 @@ export function HomeContent() {
   // with feed, favorites and account (no private copy of `?temporal=` here).
   const { temporalFilter, panelProps: temporalFilterPanelProps } = useTemporalFilter()
   const { timezone, settled: timezoneSettled } = useViewerTimezoneState()
-  // The zone `EventListView` falls back to when it picks a card's row (not the viewer's zone above).
-  const cardTimezone = useScopedTimezone()
   const queryClient = useQueryClient()
   const { requestLogin } = useLoginPrompt()
+  // Story 15.7: the default list (no search, type, category, location or AI filter; the time filter is allowed) reads `Query.discovery`
+  // through the pinned list; every other state keeps the `['events', ...]` query below, unchanged. Both hooks run on every render (the
+  // hook order must not depend on the mode); `enabled` switches them.
+  const { isDiscoveryList, list: discoveryList } = useDiscoveryListMode()
+  const discovery = useDiscoveryEvents({ list: discoveryList, enabled: isDiscoveryList })
+  const tRefresh = useTranslations('DiscoveryRefresh')
+  const tNotInterested = useTranslations('NotInterested')
+  const { markNotInterested } = useNotInterested()
+  const [menuOpenRaw, setMenuOpen] = useState(false)
+  const menuOpen = isDiscoveryList && menuOpenRaw
+  const [drawerOpen, setDrawerOpen] = useState(false)
 
   const [view] = useQueryState('view', parseAsString.withDefault('card'))
   const [liveMessage, setLiveMessage] = useState("")
@@ -100,49 +118,21 @@ export function HomeContent() {
   const { mutate: toggleFavorite } = useToggleFavoriteMutation(graphqlClient, {
     onMutate: async (variables) => {
       await queryClient.cancelQueries({ queryKey: ['events'] })
-      // Snapshot every matched cache entry (not just the main list's) so `onError` can roll
-      // back CalendarView's own query too — `['events']` matches both.
-      const previousQueries = queryClient.getQueriesData({ queryKey: ['events'] })
-
-      const toggleItem = (item: any) =>
-        item.id === variables.eventId
-          ? {
-              ...item,
-              isFavorited: !item.isFavorited,
-              favoriteCount: Math.max(0, (item.favoriteCount ?? 0) + (item.isFavorited ? -1 : 1)),
-            }
-          : item
-
-      queryClient.setQueriesData({ queryKey: ['events'] }, (old: any) => {
-        // `['events']` also matches non-paginated cache entries under the same prefix
-        // (e.g. CalendarView's `useGetEventsForCalendarQuery`, a plain `useQuery` returning
-        // `{ events: { items } }` directly, not `{ pages: [...] }`) — handle both shapes so the
-        // calendar view's own favorite icon updates optimistically too, not just the card list.
-        if (old?.pages) {
-          return {
-            ...old,
-            pages: old.pages.map((page: any) => ({
-              ...page,
-              events: { ...page.events, items: page.events.items.map(toggleItem) },
-            })),
-          }
-        }
-        if (old?.events?.items) {
-          return { ...old, events: { ...old.events, items: old.events.items.map(toggleItem) } }
-        }
-        return old
-      })
-
-      return { previousQueries }
+      // `['discovery']` is not cancelled: a cancelled `fetchNextPage` loses its page while its `queryFn` has already advanced `requestedCount`
+      // (the pinned list would then skip that page). The optimistic patch below needs no cancel; a page that lands later is fresh server data.
+      // The flip and its rollback are per card (`favorite-cache.ts`): a whole-cache snapshot would drop pages that landed meanwhile and
+      // would put a signed-out viewer's cards back in memory.
+      return { previousFavorited: applyOptimisticFavorite(queryClient, String(variables.eventId)) }
     },
     onError: (err, variables, context) => {
-      context?.previousQueries?.forEach(([key, data]: any) => {
-        queryClient.setQueryData(key, data)
-      })
+      rollbackFavorite(queryClient, String(variables.eventId), context?.previousFavorited)
     },
     onSuccess: (data, variables) => {
+      confirmFavorite(queryClient, String(variables.eventId), data.toggleFavorite.isFavorited)
       posthog.capture(data.toggleFavorite.isFavorited ? "event_favorited" : "event_unfavorited", {
         eventId: variables.eventId,
+        // Story 15.7: position and source, only on the default Discovery list, for an event in the viewer's pinned list.
+        ...discoveryCardAnalytics(String(variables.eventId), session, isDiscoveryList),
       })
     }
   })
@@ -206,12 +196,12 @@ export function HomeContent() {
     }
   }), [tFilterHub, tNearby])
 
-  const typesOptions = useMemo(() => Object.values(EventType).map(value => ({
+  const typesOptions = useMemo(() => withoutHeldInputValues(Object.values(EventType)).map(value => ({
     value,
     label: typeLabels[value] || value
   })), [typeLabels])
 
-  const categoriesOptions = useMemo(() => Object.values(EventCategory).map(value => ({
+  const categoriesOptions = useMemo(() => withoutHeldInputValues(Object.values(EventCategory)).map(value => ({
     value,
     label: categoryLabels[value] || value
   })), [categoryLabels])
@@ -262,21 +252,24 @@ export function HomeContent() {
     getNextPageParam: (lastPage, allPages) => {
       return lastPage.events.hasMore ? allPages.length * 10 : undefined
     },
-    // Wait for the viewer's stored zone: no request with the browser zone that is then repeated.
-    enabled: timezoneSettled,
+    // Wait for the viewer's stored zone: no request with the browser zone that is then repeated. Story 15.7: off while the Discovery list is shown.
+    enabled: timezoneSettled && !isDiscoveryList,
   })
 
-  const { sentinelRef } = useInfiniteScroll({
-    hasNextPage: !!hasNextPage,
-    isFetchingNextPage,
-    fetchNextPage,
-  })
+  // The list the page draws: the pinned Discovery list on the default list, else the filtered `['events']` list.
+  const listStatus = isDiscoveryList ? discovery.status : status
+  const listError = isDiscoveryList ? discovery.error : error
+  const listHasNextPage = isDiscoveryList ? discovery.hasNextPage : hasNextPage
+  const listIsFetchingNextPage = isDiscoveryList ? discovery.isFetchingNextPage : isFetchingNextPage
 
   type EventItem = GetEventsQuery['events']['items'][number];
   // Story 1.3k Task 9 (AC2/AC3 end-to-end) — maps every schedule's GraphQL-typed
   // `applicableDaysOfWeek` to the domain enum `EventListView`/`EventCard` consume for the repeat
   // badge (AD-19 Rule 2/3 — never an implicit cast on the raw GQL enum array).
-  const events = ((data?.pages || []).flatMap((page: GetEventsQuery) => page.events.items) ?? []).map(
+  const sourceItems: EventItem[] = isDiscoveryList
+    ? asEventListItems(discovery.items)
+    : ((data?.pages || []).flatMap((page: GetEventsQuery) => page.events.items) ?? [])
+  const events = sourceItems.map(
     (event: EventItem) => ({
       ...event,
       schedules: (event.schedules ?? []).map((schedule) => ({
@@ -286,8 +279,15 @@ export function HomeContent() {
     })
   )
 
+  const { sentinelRef } = useInfiniteScroll({
+    hasNextPage: !!listHasNextPage,
+    isFetchingNextPage: listIsFetchingNextPage,
+    fetchNextPage: isDiscoveryList ? discovery.fetchNextPage : fetchNextPage,
+    progressKey: events.length,
+  })
+
   // The title row's pill and summary (owner prototype 2026-12-22): how many events match, and how many filters narrow them.
-  const matchingCount = data?.pages?.[0]?.events.totalCount
+  const matchingCount = isDiscoveryList ? discovery.totalCount : data?.pages?.[0]?.events.totalCount
   const activeFilterCount =
     (q.trim() ? 1 : 0) +
     (types.length > 0 ? 1 : 0) +
@@ -295,6 +295,48 @@ export function HomeContent() {
     (temporalFilter ? 1 : 0) +
     (resolvedNearby ? 1 : 0) +
     (aiFilter.activeFilter || aiFilter.activeExpression ? 1 : 0)
+
+  // Story 15.7 AC 6: pull-to-refresh and the title-row "Segarkan" run this one function. It always applies the list the server returns from the
+  // top; the toast shows only when it equals what was on screen, a failure keeps the list and says so.
+  const { refreshDiscovery } = discovery
+  const handleRefresh = useCallback(async () => {
+    const outcome = await refreshDiscovery()
+    // A refresh that ends behind the event modal or a dialog says and scrolls nothing (the modal is not the page); a failure is still told.
+    if ((outcome === 'changed' || outcome === 'unchanged' || outcome === 'unchangedCollapsed') && isOverlayOpenOrTouched(null)) return
+    if (outcome === 'skipped') {
+      // It could not start (a refresh or the rebuild runs, or the first load is not done): say so, as the pull indicator does ("Menyusun daftar
+      // Anda…"), through the toast live region; the menu is the only non-touch way to refresh and every action has feedback.
+      toast(tRefresh('building'))
+    } else if (outcome === 'unchanged' || outcome === 'unchangedCollapsed') {
+      toast(tRefresh('nothingNew'))
+      // The loaded pages shrank to the first one: bring the viewer back to the top of what is left.
+      if (outcome === 'unchangedCollapsed') window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' })
+    } else if (outcome === 'failed') {
+      toast.error(tRefresh('refreshFailed'))
+    } else if (outcome === 'changed') {
+      window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' })
+    }
+  }, [refreshDiscovery, tRefresh, prefersReducedMotion])
+
+  // Off while a menu or the filter drawer is open, on the filtered list, and while a refresh or a rebuild runs.
+  const pull = usePullToRefresh({
+    // `menuOpen` is ignored outside the list mode: the menu is not rendered there, so a stale `true` must not outlive it.
+    enabled: isDiscoveryList && !menuOpen && !drawerOpen && !discovery.isBuilding,
+    onRefresh: () => {
+      void handleRefresh()
+    },
+  })
+
+  // The browser's own pull-to-refresh is off while Discovery is mounted, and given back when it is left (also when a filter turns the mode off).
+  useEffect(() => {
+    if (!isDiscoveryList) return undefined
+    const root = document.documentElement
+    const previous = root.style.overscrollBehaviorY
+    root.style.overscrollBehaviorY = 'contain'
+    return () => {
+      root.style.overscrollBehaviorY = previous
+    }
+  }, [isDiscoveryList])
 
   const handleSearchSubmit = useMemo(() => (searchQuery: string) => {
     setQ(searchQuery || '')
@@ -312,9 +354,19 @@ export function HomeContent() {
         pageHeading={
           <DiscoveryTitleRow
             title={t('title')}
-            count={status === 'success' ? matchingCount : undefined}
+            count={listStatus === 'success' ? matchingCount : undefined}
             countLabel={matchingCount === undefined ? undefined : t('eventCount', { count: matchingCount })}
             summary={activeFilterCount > 0 ? t('activeFilters', { count: activeFilterCount }) : t('allEvents')}
+            actions={
+              isDiscoveryList ? (
+                <EventActionsMenu
+                  items={[{ label: tRefresh('refreshItem'), onClick: () => void handleRefresh(), brand: true }]}
+                  triggerLabel={tRefresh('listMenuLabel')}
+                  triggerClassName={PLAIN_OVERFLOW_TRIGGER_CLASS}
+                  onOpenChange={setMenuOpen}
+                />
+              ) : undefined
+            }
           />
         }
         query={q}
@@ -356,6 +408,7 @@ export function HomeContent() {
         aiCaveatsText={aiFilter.filterHubProps.aiCaveatsText}
         onAIClear={aiFilter.filterHubProps.onAIClear}
         onAIExpand={aiFilter.filterHubProps.onAIExpand}
+        aiComingSoon={aiFilter.filterHubProps.aiComingSoon}
         {...temporalFilterPanelProps}
         views={[
           {
@@ -364,10 +417,11 @@ export function HomeContent() {
             icon: <LayoutGrid className="w-4 h-4" />,
             content: (
               <EventListView
-                status={status === 'pending' ? 'loading' : status}
+                status={listStatus === 'pending' ? 'loading' : listStatus}
+                viewerTimezone={timezone}
                 events={events}
                 errorMessage={t('errorState')}
-                errorDetail={error?.message || JSON.stringify(error)}
+                errorDetail={listError?.message || JSON.stringify(listError)}
                 emptyState={
                   <DiscoveryEmptyState
                     title={t('emptyTitle')}
@@ -381,6 +435,8 @@ export function HomeContent() {
                   typeLabels,
                   dayOfWeekLabels,
                   favoriteToggle: tEventCard('favoriteToggle'),
+                  notInterestedMenuItem: tNotInterested('menuItem'),
+                  notInterestedCardMenuLabel: tNotInterested('cardMenuLabel'),
                   tillLabel: tEventCard('tillLabel'),
                   statusEnded: tEventCard('statusEnded'),
                   statusHappeningNow: tEventCard('statusHappeningNow'),
@@ -390,6 +446,7 @@ export function HomeContent() {
                   statusInDays: tEventCard.raw('statusInDays'),
                   statusUpcoming: tEventCard('statusUpcoming'),
                   dummyDateLabel: buildDummyDateCardLabel(tEventCard),
+                  ...buildMonthDateCardLabels(tEventCard),
                   tomorrow: tEventCard('tomorrow'),
                   nearbyBadge: (distanceKm: number) => formatLocalizedNearbyBadgeDistance(locale, distanceKm),
                 }}
@@ -399,7 +456,8 @@ export function HomeContent() {
                 // the Location filter button (pre-existing BUG-025, tracked separately).
                 getCardProps={(event) => {
                   // Story 11.14: the distance comes from the row the card shows, so it is picked as `EventListView` picks it.
-                  const displaySchedule = selectCardDisplaySchedule(event.schedules ?? [], new Date(), cardTimezone);
+                  // Story 16.2: with the viewer's zone, the same one the list passes to `EventListView` (`viewerTimezone`).
+                  const displaySchedule = selectCardDisplaySchedule(event.schedules ?? [], new Date(), timezone);
                   const coords = displaySchedule?.locationDetails?.coordinates;
                   let distanceKm: number | null = null;
                   if (coords && nearbyFilter.activeFilterCoord) {
@@ -421,17 +479,40 @@ export function HomeContent() {
                       }
                       toggleFavorite({ eventId: event.id })
                     },
+                    // Story 15.8 AC 13: only a signed-in viewer on the default list while the server switch is on (contracts 4.5 "control hidden").
+                    onNotInterested:
+                      isDiscoveryList && session && discovery.personalizationAvailable
+                        ? () => {
+                            // Read before the menu closes and the card leaves: where the focus goes next.
+                            const slot = findDismissedCardSlot(findOpenMenuCard())
+                            let toastTestId: string | undefined
+                            void markNotInterested(event.id, (id) => { toastTestId = id })
+                            // The toast of this dismissal (set synchronously above); a repeated call makes none, and focus then has no Tab shim.
+                            focusAfterDismiss(slot, toastTestId)
+                          }
+                        : undefined,
                     onClick: () => {
+                      if (isDiscoveryList) {
+                        // Story 15.7: nothing but `fromList=discovery` (no id, no filters); the order is in the pinned store.
+                        router.push(`/events/${event.slug}?fromList=discovery`)
+                        return
+                      }
                       const paramsStr = searchParams.toString()
                       const url = `/events/${event.slug}?fromList=true${paramsStr ? `&${paramsStr}` : ''}`
                       router.push(url)
                     },
                   };
                 }}
+                cardWrapper={
+                  isDiscoveryList
+                    ? (event, card) => <DiscoveryImpressionCard eventId={event.id}>{card}</DiscoveryImpressionCard>
+                    : undefined
+                }
                 sentinelRef={sentinelRef}
-                isFetchingNextPage={isFetchingNextPage}
-                hasNextPage={hasNextPage}
+                isFetchingNextPage={listIsFetchingNextPage}
+                hasNextPage={listHasNextPage}
                 loadingMoreLabel={t('loadingMore')}
+                endOfListLabel={t('endOfList')}
               />
             )
           },
@@ -449,7 +530,22 @@ export function HomeContent() {
           }
         ]}
         hideViewSwitcher
+        onFilterDrawerOpenChange={setDrawerOpen}
       />
+
+      {isDiscoveryList && (
+        <PullToRefreshIndicator
+          phase={discovery.isBuilding ? 'building' : pull.phase}
+          progress={pull.progress}
+          offsetPx={pull.offsetPx}
+          labels={{
+            pullStart: tRefresh('pullStart'),
+            pullArmed: tRefresh('pullArmed'),
+            pullCancelHint: tRefresh('pullCancelHint'),
+            building: tRefresh('building'),
+          }}
+        />
+      )}
 
       <div aria-live="polite" className="sr-only">
         {liveMessage}

@@ -44,6 +44,32 @@ test('instagram-adapter tests', async (t) => {
     }
   });
 
+  await t.test('mapApifyItemToScrapedPost skips a vendor error item without an audit row', async () => {
+    const countRows = async () => (await db.select({ id: unprocessedScraperPayloads.id }).from(unprocessedScraperPayloads)).length;
+    const before = await countRows();
+
+    const items = [
+      { url: 'https://www.instagram.com/example_profile', error: 'no_items', errorDescription: 'Empty or private data' },
+      { url: 'https://www.instagram.com/example_profile' },
+      { url: 'https://www.instagram.com/p/C_gone/', error: 'not_found' },
+    ];
+    for (const item of items) {
+      assert.strictEqual(await mapApifyItemToScrapedPost(item), null);
+    }
+
+    assert.strictEqual(await countRows(), before);
+  });
+
+  await t.test('mapApifyItemToScrapedPost keeps a flyer-only post with no caption', async () => {
+    const result = await mapApifyItemToScrapedPost({
+      url: 'https://www.instagram.com/p/C_flyer/',
+      timestamp: '2026-08-08T00:00:00Z',
+      displayUrl: 'https://example.com/flyer.jpg',
+    });
+
+    assert.strictEqual(result?.content, '');
+  });
+
   await t.test('mapApifyItemToScrapedPost maps Apify item correctly', async () => {
     const item = {
       timestamp: '2026-08-08T00:00:00Z',

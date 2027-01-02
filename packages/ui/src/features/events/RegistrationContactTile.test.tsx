@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   ContactSectionHarness,
@@ -11,9 +11,13 @@ import {
   phoneOption,
   whatsAppOption,
 } from '../../a11y/registration-contact-support';
+import { orderRegistrationContacts } from './RegistrationContactSection';
 import type { RevealResult } from './RegistrationContactTile.types';
 
 afterEach(cleanup);
+
+// The contact sheet is a dialog too: the message preview is found by its own name.
+const PREVIEW = 'Preview your message';
 
 const deferred = () => {
   let resolve!: (r: RevealResult) => void;
@@ -24,7 +28,8 @@ const deferred = () => {
 describe('RegistrationContactSection / Tile', () => {
   it('renders nothing for an empty list', () => {
     const { container } = render(<ContactSectionHarness options={[]} />);
-    expect(container).toBeEmptyDOMElement();
+    expect(container.querySelector('section')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('shows the mask and no number before the reveal (text, attributes, names)', () => {
@@ -36,12 +41,70 @@ describe('RegistrationContactSection / Tile', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Contact the organizer' })).toBeInTheDocument();
   });
 
-  it('maps closed labels to localized words and unknown labels to the type name', () => {
-    const { rerender } = render(<ContactSectionHarness labels={contactLabelsId} options={[phoneOption]} />);
-    expect(screen.getByText('Daftar')).toBeInTheDocument();
-    rerender(<ContactSectionHarness options={[{ ...phoneOption, label: 'Something else' }]} />);
+  it('names the rows by position, never by the descriptor label, and marks only a first registration contact as main', () => {
+    const { rerender } = render(<ContactSectionHarness labels={contactLabelsId} options={[phoneOption, whatsAppOption]} />);
+    // A registration contact goes first even when it is a phone; the second row is "Kontak 2".
+    const rows = screen.getAllByRole('listitem');
+    expect(within(rows[0]).getByRole('heading', { level: 3, name: 'Pendaftaran via telepon' })).toBeInTheDocument();
+    expect(within(rows[0]).getByText('Utama')).toBeInTheDocument();
+    expect(within(rows[1]).getByRole('heading', { level: 3, name: 'Kontak 2' })).toBeInTheDocument();
+    expect(screen.getAllByText('Utama')).toHaveLength(1);
+    rerender(<ContactSectionHarness labels={contactLabelsId} options={[{ ...phoneOption, label: 'Something else' }]} />);
     expect(screen.queryByText('Something else')).toBeNull();
-    expect(screen.getAllByText('Phone', { exact: false }).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Utama')).toBeNull();
+    expect(screen.getByRole('heading', { level: 3, name: 'Kontak 1' })).toBeInTheDocument();
+  });
+
+  it('puts a registration contact first and WhatsApp before phone (pure order, input untouched)', () => {
+    const contact = { ...whatsAppOption, id: 'c', label: 'Contact' };
+    const regPhone = { ...phoneOption, id: 'rp' };
+    const regWa = { ...whatsAppOption, id: 'rw', label: 'Register' };
+    const input = [contact, regPhone, regWa, { ...phoneOption, id: 'p', label: null }];
+    expect(orderRegistrationContacts(input).map((o) => o.id)).toEqual(['rw', 'rp', 'c', 'p']);
+    expect(input.map((o) => o.id)).toEqual(['c', 'rp', 'rw', 'p']);
+  });
+
+  it('shows the trust line and the count in the sheet, and the sheet is not in the page before the button is pressed', async () => {
+    const user = userEvent.setup();
+    render(<ContactSectionHarness open={false} />);
+    const button = screen.getByRole('button', { name: 'Contacts (2)' });
+    expect(button).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Show number' })).toBeNull();
+    await user.click(button);
+    const sheet = await screen.findByRole('dialog', { name: 'Contact the organizer' });
+    expect(within(sheet).getByText('2 contacts available')).toBeInTheDocument();
+    expect(within(sheet).getByText(/Numbers come from the organizer's public post\. Removed from FestDaily at most 30 days after the event\./)).toBeInTheDocument();
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('closing the sheet clears a revealed number (it lives only in the row state) and returns focus to the button', async () => {
+    const user = userEvent.setup();
+    render(<ContactSectionHarness open={false} options={[phoneOption]} />);
+    const button = screen.getByRole('button', { name: 'Contacts (1)' });
+    await user.click(button);
+    await user.click(await screen.findByRole('button', { name: 'Show number' }));
+    await screen.findByText(FIXTURE_NUMBER);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByText(FIXTURE_NUMBER)).toBeNull();
+    expect(button).toHaveFocus();
+    await user.click(button);
+    expect(await screen.findByRole('button', { name: 'Show number' })).toBeInTheDocument();
+    expect(screen.queryByText(FIXTURE_NUMBER)).toBeNull();
+  });
+
+  it('marks square-bracket placeholders in the preview and keeps the message text byte for byte', async () => {
+    const user = userEvent.setup();
+    const message = 'Hello, my name is [Name], we are [Count] people.';
+    render(<ContactSectionHarness options={[{ ...whatsAppOption, whatsAppMessage: message }]} />);
+    await user.click(screen.getByRole('button', { name: 'Message on WhatsApp' }));
+    const dialog = await screen.findByRole('dialog', { name: PREVIEW });
+    const marks = Array.from(dialog.querySelectorAll('[data-message-placeholder]')).map((m) => m.textContent);
+    expect(marks).toEqual(['[Name]', '[Count]']);
+    expect(within(dialog).getByText((_, el) => el?.tagName === 'P' && el.getAttribute('lang') === 'en')).toHaveTextContent(message);
+    expect(within(dialog).getByRole('button', { name: 'Close' })).toBeInTheDocument();
   });
 
   it('reveals a phone number once per press, focuses the block, and calls onRevealed with the type only', async () => {
@@ -76,7 +139,8 @@ describe('RegistrationContactSection / Tile', () => {
 
   it('keeps the number only inside the ph-no-capture block', async () => {
     const user = userEvent.setup();
-    const { container } = render(<ContactSectionHarness options={[phoneOption]} />);
+    const container = document.body;
+    render(<ContactSectionHarness options={[phoneOption]} />);
     await user.click(screen.getByRole('button', { name: 'Show number' }));
     const group = await screen.findByRole('group', { name: 'Phone number' });
     expect(group.className).toContain('ph-no-capture');
@@ -225,15 +289,15 @@ describe('RegistrationContactSection / Tile', () => {
       await user.click(await screen.findByRole('button', { name: 'Cancel' }));
       await waitFor(() => expect(trigger).toHaveFocus());
       await user.click(trigger);
-      await screen.findByRole('dialog');
+      await screen.findByRole('dialog', { name: PREVIEW });
       await user.keyboard('{Escape}');
-      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: PREVIEW })).toBeNull());
       expect(trigger).toHaveFocus();
       await user.click(trigger);
-      const dialog = await screen.findByRole('dialog');
+      const dialog = await screen.findByRole('dialog', { name: PREVIEW });
       dialog.querySelector('a')?.addEventListener('click', (e) => e.preventDefault());
       await user.click(within(dialog).getByRole('link', { name: /Open WhatsApp/ }));
-      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: PREVIEW })).toBeNull());
     });
 
     it('a secondary Show number exists on a fine pointer (tile and dialog), not on a coarse pointer', async () => {
@@ -241,14 +305,14 @@ describe('RegistrationContactSection / Tile', () => {
       const { unmount } = render(<ContactSectionHarness options={[whatsAppOption]} />);
       expect(screen.getByRole('button', { name: 'Show number' })).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Message on WhatsApp' }));
-      const dialog = await screen.findByRole('dialog');
+      const dialog = await screen.findByRole('dialog', { name: PREVIEW });
       await user.click(within(dialog).getByRole('button', { name: 'Show number' }));
       expect(await within(dialog).findByText(FIXTURE_NUMBER)).toBeInTheDocument();
       unmount();
       render(<ContactSectionHarness options={[whatsAppOption]} isCoarsePointer />);
       expect(screen.queryByRole('button', { name: 'Show number' })).toBeNull();
       await user.click(screen.getByRole('button', { name: 'Message on WhatsApp' }));
-      const dialog2 = await screen.findByRole('dialog');
+      const dialog2 = await screen.findByRole('dialog', { name: PREVIEW });
       expect(within(dialog2).queryByRole('button', { name: 'Show number' })).toBeNull();
     });
 
@@ -275,6 +339,88 @@ describe('RegistrationContactSection / Tile', () => {
 
 // Story 12.10 part B, review round 1 patches (focus, scoping, no-message fallback, guards).
 describe('RegistrationContactTile: review patches', () => {
+  it('Show number is 13 px as a phone-only main action and in the preview dialog, 12 px only as the second action beside a primary', async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<ContactSectionHarness options={[phoneOption]} />);
+    expect(screen.getByRole('button', { name: 'Show number' }).className).toContain('text-[13px]');
+    expect(screen.getByRole('button', { name: 'Show number' }).className).not.toContain('text-xs');
+    unmount();
+    render(<ContactSectionHarness options={[whatsAppOption]} />);
+    const second = screen.getByRole('button', { name: 'Show number' });
+    expect(second).toHaveAttribute('data-reveal-origin', 'secondary');
+    expect(second.className).toContain('text-xs');
+    expect(second.className).toContain('leading-normal');
+    await user.click(screen.getByRole('button', { name: 'Message on WhatsApp' }));
+    const inDialog = within(await screen.findByRole('dialog', { name: PREVIEW })).getByRole('button', { name: 'Show number' });
+    expect(inDialog).toHaveAttribute('data-reveal-origin', 'dialog');
+    expect(inDialog.className).toContain('text-[13px]');
+    expect(inDialog.className).not.toContain('text-xs');
+  });
+
+  it('a harness started closed shows no sheet until a real click on "Contacts (N)" opens it', async () => {
+    const user = userEvent.setup();
+    render(<ContactSectionHarness open={false} options={[phoneOption]} />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Contacts (1)' }));
+    expect(await screen.findByRole('dialog', { name: 'Contact the organizer' })).toBeInTheDocument();
+  });
+
+  it('Escape on the preview closes the preview only: the contact sheet stays open and focus returns to the preview trigger', async () => {
+    const user = userEvent.setup();
+    render(<ContactSectionHarness options={[whatsAppOption]} />);
+    const trigger = screen.getByRole('button', { name: 'Message on WhatsApp' });
+    await user.click(trigger);
+    await screen.findByRole('dialog', { name: PREVIEW });
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: PREVIEW })).toBeNull());
+    expect(screen.getByRole('dialog', { name: 'Contact the organizer' })).toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  it('preview: Show number pressed, Tab to Close while the reveal is pending, the revealed number does not steal focus from Close', async () => {
+    const user = userEvent.setup();
+    let release: () => void = () => undefined;
+    render(
+      <ContactSectionHarness
+        options={[whatsAppOption]}
+        reveal={() => new Promise((resolve) => (release = () => resolve({ outcome: 'REVEALED', phoneE164: FIXTURE_NUMBER })))}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Message on WhatsApp' }));
+    const dialog = await screen.findByRole('dialog', { name: PREVIEW });
+    const close = within(dialog).getByRole('button', { name: 'Close' });
+    expect(close).toHaveAttribute('data-dialog-initial-focus');
+    const show = within(dialog).getByRole('button', { name: 'Show number' });
+    show.focus();
+    await user.keyboard('{Enter}');
+    // Tab walks to Close while the answer is pending: the visitor's own move.
+    for (let i = 0; i < 6 && document.activeElement !== close; i++) await user.tab();
+    expect(close).toHaveFocus();
+    await act(async () => release());
+    await within(dialog).findByText(FIXTURE_NUMBER);
+    expect(close).toHaveFocus();
+    expect(within(dialog).getByRole('group', { name: 'Phone number' })).not.toHaveFocus();
+  });
+
+  it('a key press or a pointer press inside the preview clears the initial-focus marker of Close', async () => {
+    const user = userEvent.setup();
+    render(<ContactSectionHarness options={[whatsAppOption]} />);
+    await user.click(screen.getByRole('button', { name: 'Message on WhatsApp' }));
+    const dialog = await screen.findByRole('dialog', { name: PREVIEW });
+    const close = within(dialog).getByRole('button', { name: 'Close' });
+    expect(close).toHaveAttribute('data-dialog-initial-focus');
+    await user.keyboard('{Tab}');
+    expect(close).not.toHaveAttribute('data-dialog-initial-focus');
+    cleanup();
+    render(<ContactSectionHarness options={[whatsAppOption]} />);
+    await user.click(screen.getByRole('button', { name: 'Message on WhatsApp' }));
+    const dialog2 = await screen.findByRole('dialog', { name: PREVIEW });
+    const close2 = within(dialog2).getByRole('button', { name: 'Close' });
+    expect(close2).toHaveAttribute('data-dialog-initial-focus');
+    await user.click(within(dialog2).getByText(/Hello, I would like/));
+    expect(close2).not.toHaveAttribute('data-dialog-initial-focus');
+  });
+
   it('Hide after the number was revealed in the dialog and the dialog was closed: focus goes to the secondary control, not <body>', async () => {
     const user = userEvent.setup();
     render(<ContactSectionHarness options={[whatsAppOption]} />);
@@ -283,7 +429,7 @@ describe('RegistrationContactTile: review patches', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Show number' }));
     await within(dialog).findByText(FIXTURE_NUMBER);
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: PREVIEW })).toBeNull());
     await user.click(await screen.findByRole('button', { name: 'Hide number' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Show number' })).toHaveFocus());
     expect(document.body).not.toHaveFocus();
@@ -366,18 +512,15 @@ describe('RegistrationContactTile: review round 2 state holes', () => {
     const user = userEvent.setup();
     for (const outcome of [{ outcome: 'REVEALED', phoneE164: FIXTURE_NUMBER }, { outcome: 'ERROR' }] as RevealResult[]) {
       const d = deferred();
-      const { unmount } = render(
-        <div>
-          <input aria-label="elsewhere" />
-          <ContactSectionHarness options={[phoneOption]} reveal={() => d.promise} />
-        </div>
-      );
+      const { unmount } = render(<ContactSectionHarness options={[phoneOption]} reveal={() => d.promise} />);
       await user.click(screen.getByRole('button', { name: 'Show number' }));
-      await user.click(screen.getByRole('textbox', { name: 'elsewhere' }));
+      // Inside the modal sheet the only other control is its close button: the visitor moved on to it while the reveal ran.
+      const elsewhere = screen.getByRole('button', { name: 'Close' });
+      elsewhere.focus();
       d.resolve(outcome);
       await waitFor(() => expect(screen.queryByRole('button', { name: 'Show number' }) === null || outcome.outcome === 'ERROR').toBe(true));
       await new Promise((r) => setTimeout(r, 20));
-      expect(screen.getByRole('textbox', { name: 'elsewhere' })).toHaveFocus();
+      expect(elsewhere).toHaveFocus();
       unmount();
     }
   });

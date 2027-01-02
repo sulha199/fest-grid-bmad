@@ -12,6 +12,10 @@ import {
 } from '@festgrid/ui';
 import { wizardRegistry } from '@/features/wizard/wizard-registry';
 import { isSafeRedirectPath } from '@/features/wizard/is-safe-redirect-path';
+import { resolveWizardExitPath } from '@/features/wizard/resolve-wizard-exit-path';
+import { useAuthSession } from '@/components/providers/auth-session-provider';
+import { useMeQuery } from '@/generated/graphql';
+import { graphqlClient } from '@/lib/graphql-client';
 
 interface WizardPageContentProps {
   wizardKey: string;
@@ -26,6 +30,10 @@ function WizardPageInner({ wizardKey, stepSlug }: WizardPageContentProps) {
   const t = useTranslations();
   
   const { isStepCompleted } = useWizardStep();
+
+  // The role is the cached `me` result (ModeratorGate already read it); unknown until it loads.
+  const { session } = useAuthSession();
+  const { data: meData } = useMeQuery(graphqlClient, undefined, { enabled: !!session });
 
   const wizard = wizardRegistry[wizardKey];
   if (!wizard) {
@@ -76,7 +84,7 @@ function WizardPageInner({ wizardKey, stepSlug }: WizardPageContentProps) {
   };
 
   const onComplete = () => {
-    const exitPath = safeRedirect || wizard.defaultExitPath;
+    const exitPath = resolveWizardExitPath(wizard, meData?.me?.role, safeRedirect);
     router.push(exitPath);
   };
 

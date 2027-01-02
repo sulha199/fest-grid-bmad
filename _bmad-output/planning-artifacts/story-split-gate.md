@@ -57,6 +57,23 @@ Distinct from Gate 1 (which asks "does *this feature* need its own backend/API l
 
 **Required action when triggered:** Do not build the shared dependency as a byproduct of the feature story. Split it into its own foundational story (Epic 0 unless the architecture dictates otherwise), scoped as reusable, generic, and owned independently of any single feature.
 
+## Story Merge Check
+
+Added 2026-12-31 (owner). The gates above only split. This check is the other direction: every story pays a full ritual (create-story, gates, dev, review, and e2e for the web), so a story too small to carry that round goes into a neighbour (owner rule of 2026-12-06).
+
+**Run by:** `bmad-epic-readiness-check`, over the whole epic, before any story file exists; and `bmad-correct-course` when it adds a story to an epic.
+
+**Two stories of the same epic are a merge candidate only when all of these hold:**
+1. Both are still `backlog`, with no story file.
+2. At least one of them is Light or Small (too little to carry a ritual of its own).
+3. Both change the same files or mechanism, or the same screen: the second would read and verify again what the first did.
+4. Nothing must happen between them: no deploy to wait for (an API-before-web split that one story carries as parts A and B is fine), no shadow period, sample or owner measurement, the same place (cloud or local), and no third story that needs only the first.
+5. The merged story can still be reviewed in one pass and verified in one round. Do not merge a story that ships a production migration, writes production data or has its own manual gate (a real-device check, a blind sample, a go-ahead per apply) with one that does not.
+
+A Small story with no such neighbour goes through `bmad-quick-dev` instead.
+
+**Action:** merging changes stories the owner approved, so propose it and apply it only on the owner's yes. The lower number keeps its place, takes every acceptance criterion of both and the higher of the two tiers. The other heading becomes `### Story X.Y (merged into Story X.Z): <old title>` with one line under it, and its row leaves `sprint-status.yaml`. Never renumber. Slices are cut after the merge; if the epic is already sliced, change the slice table and manifest in the same edit (never a slice that is running).
+
 ## Execution Protocol
 
 1. Run these gates after architecture analysis (story creation Step 3) and before the story file is written (Step 5).

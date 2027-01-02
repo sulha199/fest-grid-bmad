@@ -52,6 +52,18 @@ test('FestgridBackendStack provisions correct resources', () => {
   template.hasResourceProperties('AWS::Events::Rule', {
     ScheduleExpression: 'rate(1 hour)',
   });
+  // Story 15.11 (AD-67 rule 1): the scraper's daily rule is a fixed 03:15 UTC cron in every stage and targets the Scraper; the Notifier keeps rate(1 day).
+  template.hasResourceProperties('AWS::Events::Rule', {
+    ScheduleExpression: 'cron(15 3 * * ? *)',
+    Targets: Match.arrayWith([
+      Match.objectLike({ Arn: { 'Fn::GetAtt': Match.arrayWith([Match.stringLikeRegexp('^ScraperLambda')]) } }),
+    ]),
+  });
+  assert.strictEqual(
+    Object.values(template.findResources('AWS::Events::Rule')).filter((r) => (r.Properties as Record<string, unknown>).ScheduleExpression === 'rate(1 day)').length,
+    1,
+    'exactly one rate(1 day) rule remains (the Notifier daily sweep)'
+  );
 
   // 5b. Assert one of the rate(1 day) rules targets the NotifierLambda specifically
   template.hasResourceProperties('AWS::Events::Rule', {
@@ -486,9 +498,9 @@ function withEnv<T>(vars: Record<string, string>, fn: () => T): T {
 
 type Resource = { Type: string; Properties?: Record<string, unknown> };
 
-function synthResources(id: string): Record<string, Resource> {
+function synthResources(id: string, stageName: 'dev' | 'prod' = 'dev'): Record<string, Resource> {
   const app = new cdk.App();
-  const stack = new FestgridBackendStack(app, id, { stageName: 'dev' });
+  const stack = new FestgridBackendStack(app, id, { stageName });
   return Template.fromStack(stack).toJSON().Resources as Record<string, Resource>;
 }
 
@@ -552,6 +564,97 @@ test('FestgridBackendStack: the send grant covers the sender address as an ident
   const serialized = JSON.stringify(sendStatements);
   assert.ok(serialized.includes('identity/alerts@example.test'), 'the grant must name the sender address identity, not only the sending domain');
   assert.ok(serialized.includes('FestgridEmailIdentity'), 'the sending domain identity stays covered');
+});
+
+// In the SES sandbox a send to a verified recipient is also authorised against the RECIPIENT's identity
+// (production, 2026-12: the Notifier's quota warning was refused on `identity/<recipient>`). Recipients are
+// not known at synth time, so the grant reaches every identity, but only for a send from our address.
+type Statement = Record<string, unknown>;
+
+const asList = (value: unknown): unknown[] => (Array.isArray(value) ? value : [value]);
+
+/** Anything that can grant SES: an `ses:` action, `*`, or `NotAction`. */
+const usesSes = (stmt: Statement) =>
+  'NotAction' in stmt || asList(stmt.Action).some((action) => action === '*' || String(action).toLowerCase().startsWith('ses:'));
+
+/** Any wildcard in the resource counts (`identity/*`, `identity*`, `arn:...:ses:*:*:*`, `*`), and so does `NotResource`. */
+const reachesEveryIdentity = (stmt: Statement) => 'NotResource' in stmt || JSON.stringify(stmt.Resource).includes('*');
+
+/** Every policy statement in the template, wherever it is declared. */
+function allStatements(resources: Record<string, Resource>): Statement[] {
+  return Object.values(resources).flatMap((r) => {
+    if (!r.Type.startsWith('AWS::IAM::')) return [];
+    const inline = (r.Properties?.Policies as Array<{ PolicyDocument?: unknown }> | undefined) ?? [];
+    const documents = [r.Properties?.PolicyDocument, ...inline.map((policy) => policy.PolicyDocument)];
+    return documents.flatMap((doc) => (doc as { Statement?: Statement[] } | undefined)?.Statement ?? []);
+  });
+}
+
+test('FestgridBackendStack: every Lambda that sends mail may reach a verified recipient identity, only from the sender address', () => {
+  const resources = withEnv({ SES_FROM_EMAIL_ADDRESS: 'alerts@example.test' }, () => synthResources('TestStackRecipientIdentity'));
+
+  const checked: string[] = [];
+  for (const [logicalId, r] of Object.entries(resources)) {
+    if (r.Type !== 'AWS::Lambda::Function' || !r.Properties?.Role) continue;
+    const statements = policyStatementsFor(resources, r);
+    if (!sendsMail(statements)) continue;
+    checked.push(logicalId);
+
+    const everyIdentity = statements.filter((stmt) => usesSes(stmt) && reachesEveryIdentity(stmt));
+    assert.strictEqual(everyIdentity.length, 1, `${logicalId} needs one identity/* statement`);
+    const [stmt] = everyIdentity;
+    assert.strictEqual(stmt!.Effect, 'Allow');
+    assert.deepStrictEqual(stmt!.Action, ['ses:SendEmail', 'ses:SendRawEmail', 'ses:SendTemplatedEmail']);
+    assert.deepStrictEqual(stmt!.Condition, { StringEquals: { 'ses:FromAddress': 'alerts@example.test' } });
+    // The stack's own region and account, never `arn:...:ses:*:*`.
+    assert.deepStrictEqual(stmt!.Resource, {
+      'Fn::Join': ['', ['arn:', { Ref: 'AWS::Partition' }, ':ses:', { Ref: 'AWS::Region' }, ':', { Ref: 'AWS::AccountId' }, ':identity/*']],
+    });
+  }
+
+  for (const prefix of ['ApiLambda', 'NotifierLambda', 'ScraperLambda', 'IngestorLambda', 'Webhook', 'ApifyWebhook']) {
+    assert.ok(checked.some((logicalId) => logicalId.startsWith(prefix)), `expected "${prefix}*" among the Lambdas that send mail`);
+  }
+});
+
+test('FestgridBackendStack: no SES statement reaches every identity without the ses:FromAddress condition, in dev or prod', () => {
+  const env = {
+    SES_FROM_EMAIL_ADDRESS: 'alerts@example.test',
+    SUPABASE_URL: 'https://example.supabase.co',
+    FIREBASE_PROJECT_ID: 'test-project',
+    FIREBASE_CLIENT_EMAIL: 'test@example.com',
+    WEB_APP_BASE_URL: 'https://example.com',
+  };
+  for (const stageName of ['dev', 'prod'] as const) {
+    const resources = withEnv(env, () => synthResources(`TestStackIdentityCondition-${stageName}`, stageName));
+    const everyIdentity = allStatements(resources).filter((stmt) => usesSes(stmt) && reachesEveryIdentity(stmt));
+    assert.ok(everyIdentity.length > 0, `${stageName}: expected the walker to find the identity/* statements`);
+    for (const stmt of everyIdentity) {
+      assert.deepStrictEqual(stmt.Condition, { StringEquals: { 'ses:FromAddress': 'alerts@example.test' } }, `${stageName}: ${JSON.stringify(stmt)}`);
+    }
+  }
+});
+
+test('FestgridBackendStack: without a sender address no SES statement reaches every identity', () => {
+  // Deleted for this test: a shell or CI job that has the variable set must not turn it into the other case.
+  const saved = process.env.SES_FROM_EMAIL_ADDRESS;
+  delete process.env.SES_FROM_EMAIL_ADDRESS;
+  try {
+    const resources = synthResources('TestStackNoSender');
+    assert.deepStrictEqual(allStatements(resources).filter((stmt) => usesSes(stmt) && reachesEveryIdentity(stmt)), []);
+
+    const mailing = Object.entries(resources).filter(
+      ([, r]) => r.Type === 'AWS::Lambda::Function' && r.Properties?.Role && sendsMail(policyStatementsFor(resources, r)),
+    );
+    assert.ok(mailing.length >= 6, 'the sending domain grant stays on every Lambda that sends mail');
+    for (const [logicalId, r] of mailing) {
+      const sends = policyStatementsFor(resources, r).filter(usesSes);
+      assert.strictEqual(sends.length, 1, `${logicalId} has the sending domain statement only`);
+      assert.ok(JSON.stringify(sends[0]!.Resource).includes('FestgridEmailIdentity'), `${logicalId} keeps the sending domain identity`);
+    }
+  } finally {
+    if (saved !== undefined) process.env.SES_FROM_EMAIL_ADDRESS = saved;
+  }
 });
 
 test('FestgridBackendStack: the Ingestor and the Scraper can initialise Firebase, the Ingestor reports an alert, and the AI processor holds no Firebase credential (BUG-073, Story 10.13)', () => {
@@ -646,7 +749,7 @@ test('FestgridBackendStack: prod stack replaces the ESM with scheduled poll-and-
 
     // AC3: exactly 3 new rate(5 minutes) rules, each carrying the poll-and-drain marker
     // payload and targeting one of the 3 Lambdas.
-    template.resourceCountIs('AWS::Events::Rule', 7); // 1 daily scraper + 1 daily notifier + 1 hourly stale-sweep + 1 five-minute job-engine sweep (Story 10.1a) + 3 new poll-and-drain
+    template.resourceCountIs('AWS::Events::Rule', 9); // 1 daily scraper + 1 daily notifier + 1 hourly stale-sweep + 1 five-minute job-engine sweep (Story 10.1a) + 3 new poll-and-drain + 2 discovery rebuild ticks (Story 15.11, 04:30 to 05:55 UTC)
     template.hasResourceProperties('AWS::Events::Rule', {
       ScheduleExpression: 'rate(5 minutes)',
       Targets: Match.arrayWith([
@@ -784,10 +887,15 @@ test('FestgridBackendStack: aiProcessorLambda has the measurement-backed MemoryS
   // Regression guard: no OTHER Lambda in the stack gained a MemorySize/Architectures override
   // from this change (AC1: "No other Lambda's configuration changes"). ScraperLambda and ApiLambda
   // are the later, deliberate MemorySize exceptions (see their own tests below).
+  // IngestorLambda sets 256 MB (pinned below).
+  assert.strictEqual(lambdaFunctions[Object.keys(lambdaFunctions).find((id) => id.startsWith('IngestorLambda'))!]!.Properties?.MemorySize, 256);
   for (const [logicalId, resource] of Object.entries(lambdaFunctions)) {
     if (logicalId.startsWith('AIProcessorLambda')) continue;
     if (logicalId.startsWith('ScraperLambda')) continue;
     if (logicalId.startsWith('ApiLambda')) continue;
+    if (logicalId.startsWith('IngestorLambda')) continue;
+    // Story 15.11 (AD-67 rule 5): the Notifier runs the daily discovery rebuild and has its own deliberate 1024 MB (pinned in its own test below).
+    if (logicalId.startsWith('NotifierLambda')) continue;
     // CDK's own internal Custom::S3AutoDeleteObjects singleton handler (an automatic side
     // effect of postMediaBucket's autoDeleteObjects: true in non-prod stages, Story 0.33) --
     // not an application Lambda this file defines, and CDK bakes its own MemorySize: 128
@@ -914,6 +1022,11 @@ test('FestgridBackendStack: aiProcessorLambda bundle contains sharp native binar
     // bundled index.js IS this directory -- no setWasmPaths call needed).
     const wasmFiles = fs.readdirSync(aiProcessorAssetDir).filter((name) => name.endsWith('.wasm'));
     assert.ok(wasmFiles.length > 0, 'expected at least one .wasm file alongside index.js');
+
+    // Story 12.2 (AC 13): the QR decoder's reader `.wasm` sits next to index.js too (decode-qr-codes.ts reads it from LAMBDA_TASK_ROOT), and
+    // the decoder code itself is inlined into index.js (no zxing-wasm package under node_modules).
+    assert.ok(wasmFiles.includes('zxing_reader.wasm'), 'expected zxing_reader.wasm alongside index.js');
+    assert.ok(!fs.existsSync(path.join(aiProcessorAssetDir, 'node_modules', 'zxing-wasm')), 'zxing-wasm is bundled into index.js, not installed');
 
     // AC6: the real synthesized asset's total on-disk (unzipped) size is comfortably within
     // Lambda's 250 MB unzipped deployment-package limit -- regression guard for the AC6 fix
@@ -1059,6 +1172,36 @@ test('FestgridBackendStack: TIER_MERGE_ENABLED is on the AI-processor Lambda onl
   }
 });
 
+// Story 12.2 (AD-57 Rule 4): QR decoding is off until the owner sets the repository variable QR_DECODE_ENABLED to "true" and redeploys (also the
+// kill switch). Only the AI-processor Lambda reads it, and it is the only Lambda that carries the decoder's `.wasm` next to its code.
+test('FestgridBackendStack: QR_DECODE_ENABLED is on the AI-processor Lambda only, default "false"', () => {
+  const original = process.env.QR_DECODE_ENABLED;
+  const check = (stackId: string, expected: string) => {
+    const template = Template.fromStack(new FestgridBackendStack(new cdk.App(), stackId, { stageName: 'dev' }));
+    const carrying = Object.entries(template.findResources('AWS::Lambda::Function')).filter(
+      ([, resource]) => 'QR_DECODE_ENABLED' in ((resource.Properties as { Environment?: { Variables?: Record<string, unknown> } }).Environment?.Variables ?? {}),
+    );
+    assert.strictEqual(carrying.length, 1, 'exactly one Lambda reads the switch');
+    assert.ok(carrying[0][0].startsWith('AIProcessorLambda'));
+    const vars = (carrying[0][1].Properties as { Environment: { Variables: Record<string, unknown> } }).Environment.Variables;
+    assert.strictEqual(vars.QR_DECODE_ENABLED, expected);
+    const aiProcessor = carrying[0][1].Properties as { MemorySize: number; Timeout: number };
+    assert.strictEqual(aiProcessor.MemorySize, 2048, 'the memory size is not raised to pass the gate');
+    assert.strictEqual(aiProcessor.Timeout, 300);
+  };
+  try {
+    delete process.env.QR_DECODE_ENABLED;
+    check('TestStackQrDecodeDefault', 'false');
+    process.env.QR_DECODE_ENABLED = '';
+    check('TestStackQrDecodeEmpty', 'false');
+    process.env.QR_DECODE_ENABLED = 'true';
+    check('TestStackQrDecodeOn', 'true');
+  } finally {
+    if (original === undefined) delete process.env.QR_DECODE_ENABLED;
+    else process.env.QR_DECODE_ENABLED = original;
+  }
+});
+
 // Story 11.30 (AD-30 Rule 7, planned rule B): the core-name dedup clue is shadow-only until the owner sets the repository variable
 // DEDUP_CORE_NAME_CLUE to "true" and redeploys. Every Lambda whose code runs the matcher carries it: the Ingestor (ingestion), the
 // AI-processor (the re-extract preview) and the API (the re-extract Apply); no other Lambda does.
@@ -1088,6 +1231,135 @@ test('FestgridBackendStack: DEDUP_CORE_NAME_CLUE is on the Ingestor, AI-processo
   } finally {
     if (original === undefined) delete process.env.DEDUP_CORE_NAME_CLUE;
     else process.env.DEDUP_CORE_NAME_CLUE = original;
+  }
+});
+
+// Story 11.35 (AD-30 Rule 7, planned rule M): the month-placeholder switch is off until the owner sets the repository variable
+// DEDUP_MONTH_PLACEHOLDER to "place" or "all". It is on the same three Lambdas as DEDUP_CORE_NAME_CLUE and no other.
+test('FestgridBackendStack: DEDUP_MONTH_PLACEHOLDER is on the Ingestor, AI-processor and API Lambdas only, default "off"', () => {
+  const original = process.env.DEDUP_MONTH_PLACEHOLDER;
+  const check = (stackId: string, expected: string) => {
+    const template = Template.fromStack(new FestgridBackendStack(new cdk.App(), stackId, { stageName: 'dev' }));
+    const carrying = Object.entries(template.findResources('AWS::Lambda::Function')).filter(
+      ([, resource]) => 'DEDUP_MONTH_PLACEHOLDER' in ((resource.Properties as { Environment?: { Variables?: Record<string, unknown> } }).Environment?.Variables ?? {}),
+    );
+    assert.strictEqual(carrying.length, 3, 'exactly three Lambdas read the switch');
+    for (const prefix of ['IngestorLambda', 'AIProcessorLambda', 'ApiLambda']) {
+      assert.ok(carrying.some(([id]) => id.startsWith(prefix)), `${prefix} carries the switch`);
+    }
+    for (const [, resource] of carrying) {
+      const vars = (resource.Properties as { Environment: { Variables: Record<string, unknown> } }).Environment.Variables;
+      assert.strictEqual(vars.DEDUP_MONTH_PLACEHOLDER, expected);
+    }
+  };
+  try {
+    delete process.env.DEDUP_MONTH_PLACEHOLDER;
+    check('TestStackMonthRuleDefault', 'off');
+    process.env.DEDUP_MONTH_PLACEHOLDER = '';
+    check('TestStackMonthRuleEmpty', 'off');
+    process.env.DEDUP_MONTH_PLACEHOLDER = 'place';
+    check('TestStackMonthRulePlace', 'place');
+    process.env.DEDUP_MONTH_PLACEHOLDER = 'all';
+    check('TestStackMonthRuleAll', 'all');
+  } finally {
+    if (original === undefined) delete process.env.DEDUP_MONTH_PLACEHOLDER;
+    else process.env.DEDUP_MONTH_PLACEHOLDER = original;
+  }
+});
+
+// Story 13.1 part A (AD-63 Rule 5): the four event-group detector switches are off until the owner sets a repository variable to the instant the
+// detector is switched on. They are on the Ingestor Lambda only, default '':
+// the API Lambda's environment is close to Lambda's 4 KB limit (the deploy of 2026-12-30 failed on it).
+test('FestgridBackendStack: the four EVENT_GROUP_DETECTOR_* switches are on the Ingestor Lambda only, default empty', () => {
+  const names = [
+    'EVENT_GROUP_DETECTOR_ACTIVITY',
+    'EVENT_GROUP_DETECTOR_PROGRAMME_TITLE',
+    'EVENT_GROUP_DETECTOR_SERIES_SAME_ACCOUNT',
+    'EVENT_GROUP_DETECTOR_SERIES_CROSS_ACCOUNT',
+  ];
+  const original = names.map((name) => [name, process.env[name]] as const);
+  const check = (stackId: string, expected: (name: string) => string) => {
+    const template = Template.fromStack(new FestgridBackendStack(new cdk.App(), stackId, { stageName: 'dev' }));
+    for (const name of names) {
+      const carrying = Object.entries(template.findResources('AWS::Lambda::Function')).filter(
+        ([, resource]) => name in ((resource.Properties as { Environment?: { Variables?: Record<string, unknown> } }).Environment?.Variables ?? {}),
+      );
+      assert.strictEqual(carrying.length, 1, `exactly one Lambda reads ${name}`);
+      assert.ok(carrying[0][0].startsWith('IngestorLambda'), `the Ingestor carries ${name}`);
+      for (const [, resource] of carrying) {
+        const vars = (resource.Properties as { Environment: { Variables: Record<string, unknown> } }).Environment.Variables;
+        assert.strictEqual(vars[name], expected(name));
+      }
+    }
+  };
+  try {
+    for (const name of names) delete process.env[name];
+    check('TestStackEventGroupsDefault', () => '');
+    for (const name of names) process.env[name] = '2026-12-30T08:00:00Z';
+    check('TestStackEventGroupsOn', () => '2026-12-30T08:00:00Z');
+  } finally {
+    for (const [name, value] of original) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
+});
+
+// Story 16.6 (AD-73 rule 7, contracts 7.2): the Scout filter cap is read by the API Lambda only (it alone creates and restores filters), default '3'.
+test('FestgridBackendStack: MAX_SCOUT_FILTERS_FREE_USER is on the API Lambda only, default "3"', () => {
+  const original = process.env.MAX_SCOUT_FILTERS_FREE_USER;
+  const check = (stackId: string, expected: string) => {
+    // The line is not conditional on the stage (a prod synth needs the deploy variables), so the dev stack proves it.
+    const template = Template.fromStack(new FestgridBackendStack(new cdk.App(), stackId, { stageName: 'dev' }));
+    const carrying = Object.entries(template.findResources('AWS::Lambda::Function')).filter(
+      ([, resource]) => 'MAX_SCOUT_FILTERS_FREE_USER' in ((resource.Properties as { Environment?: { Variables?: Record<string, unknown> } }).Environment?.Variables ?? {}),
+    );
+    assert.strictEqual(carrying.length, 1, 'exactly one Lambda reads the cap');
+    assert.ok(carrying[0][0].startsWith('ApiLambda'), 'the API Lambda carries the cap');
+    const vars = (carrying[0][1].Properties as { Environment: { Variables: Record<string, unknown> } }).Environment.Variables;
+    assert.strictEqual(vars.MAX_SCOUT_FILTERS_FREE_USER, expected);
+  };
+  try {
+    delete process.env.MAX_SCOUT_FILTERS_FREE_USER;
+    check('TestStackScoutCapDefault', '3');
+    process.env.MAX_SCOUT_FILTERS_FREE_USER = '';
+    check('TestStackScoutCapEmpty', '3');
+    process.env.MAX_SCOUT_FILTERS_FREE_USER = '5';
+    check('TestStackScoutCapSet', '5');
+  } finally {
+    if (original === undefined) delete process.env.MAX_SCOUT_FILTERS_FREE_USER;
+    else process.env.MAX_SCOUT_FILTERS_FREE_USER = original;
+  }
+});
+
+// Story 15.2 (AD-69 rule 1): Personalized Discovery is off until the owner sets the repository variable DISCOVERY_PERSONALIZATION_ENABLED to
+// "true" and redeploys. Only the API Lambda (Query.discovery and its mutations) and the Notifier Lambda (the daily rebuild) carry it.
+test('FestgridBackendStack: DISCOVERY_PERSONALIZATION_ENABLED is on the API and Notifier Lambdas only, default "false"', () => {
+  const original = process.env.DISCOVERY_PERSONALIZATION_ENABLED;
+  const check = (stackId: string, expected: string) => {
+    const template = Template.fromStack(new FestgridBackendStack(new cdk.App(), stackId, { stageName: 'dev' }));
+    const carrying = Object.entries(template.findResources('AWS::Lambda::Function')).filter(
+      ([, resource]) => 'DISCOVERY_PERSONALIZATION_ENABLED' in ((resource.Properties as { Environment?: { Variables?: Record<string, unknown> } }).Environment?.Variables ?? {}),
+    );
+    assert.strictEqual(carrying.length, 2, 'exactly two Lambdas read the switch');
+    for (const prefix of ['ApiLambda', 'NotifierLambda']) {
+      assert.ok(carrying.some(([id]) => id.startsWith(prefix)), `${prefix} carries the switch`);
+    }
+    for (const [, resource] of carrying) {
+      const vars = (resource.Properties as { Environment: { Variables: Record<string, unknown> } }).Environment.Variables;
+      assert.strictEqual(vars.DISCOVERY_PERSONALIZATION_ENABLED, expected);
+    }
+  };
+  try {
+    delete process.env.DISCOVERY_PERSONALIZATION_ENABLED;
+    check('TestStackDiscoveryDefault', 'false');
+    process.env.DISCOVERY_PERSONALIZATION_ENABLED = '';
+    check('TestStackDiscoveryEmpty', 'false');
+    process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'true';
+    check('TestStackDiscoveryOn', 'true');
+  } finally {
+    if (original === undefined) delete process.env.DISCOVERY_PERSONALIZATION_ENABLED;
+    else process.env.DISCOVERY_PERSONALIZATION_ENABLED = original;
   }
 });
 
@@ -1192,7 +1464,7 @@ test('FestgridBackendStack: prod has ops alarms that publish to an SNS topic wit
 
   template.resourceCountIs('AWS::SNS::Topic', 1);
   template.hasResourceProperties('AWS::SNS::Subscription', { Protocol: 'email', Endpoint: 'owner@example.test' });
-  template.resourceCountIs('AWS::CloudWatch::Alarm', 3);
+  template.resourceCountIs('AWS::CloudWatch::Alarm', 4);
 
   const topicActions = [{ Ref: Match.stringLikeRegexp('^OpsAlertsTopic') }];
 
@@ -1230,12 +1502,25 @@ test('FestgridBackendStack: prod has ops alarms that publish to an SNS topic wit
     AlarmActions: topicActions,
     OKActions: topicActions,
   });
+  // Story 15.11 (AD-67 rule 5): one alarm for a daily discovery run that ended with work left.
+  template.hasResourceProperties('AWS::CloudWatch::Alarm', {
+    AlarmName: 'festgrid-prod-discovery-daily-run-incomplete',
+    Namespace: 'FestGrid/Backend',
+    MetricName: 'DiscoveryDailyRunIncomplete',
+    Statistic: 'Sum',
+    Period: 3600,
+    Threshold: 1,
+    EvaluationPeriods: 1,
+    ComparisonOperator: 'GreaterThanOrEqualToThreshold',
+    TreatMissingData: 'notBreaching',
+    AlarmActions: topicActions,
+  });
 });
 
 test('FestgridBackendStack: without OPS_ALERT_EMAIL the prod alarms still exist but nothing is subscribed (IDEA-096)', () => {
   const template = synthProdTemplate('TestStackOpsAlertsNoEmail');
 
-  template.resourceCountIs('AWS::CloudWatch::Alarm', 3);
+  template.resourceCountIs('AWS::CloudWatch::Alarm', 4);
   template.resourceCountIs('AWS::SNS::Subscription', 0);
 });
 
@@ -1498,3 +1783,146 @@ for (const stageName of ['dev', 'prod'] as const) {
     assert.strictEqual(props.Architectures, undefined);
   });
 }
+
+// Story 15.11 (AD-67 rules 1 and 5): the daily discovery rebuild. Cron strings are pinned here because the CDK package cannot import
+// `daily-rebuild.ts`; that file's constants (04:30, 05:30, 05:55) pin the same times.
+const DISCOVERY_REBUILD_INPUT = JSON.stringify({ jobType: 'discovery-rebuild' });
+
+function discoveryRebuildRules(template: Template): Array<Record<string, any>> {
+  return Object.values(template.findResources('AWS::Events::Rule'))
+    .map((r) => r.Properties as Record<string, any>)
+    .filter((p) => (p.Targets as Array<{ Input?: string }>).some((t) => t.Input === DISCOVERY_REBUILD_INPUT));
+}
+
+test('FestgridBackendStack: prod has two discovery rebuild rules for the Notifier, with the exact payload and no retry (Story 15.11 AC 2)', () => {
+  const rules = discoveryRebuildRules(synthProdTemplate('TestStackDiscoveryRebuildProd'));
+  assert.deepStrictEqual(rules.map((r) => r.ScheduleExpression).sort(), ['cron(0/5 5 * * ? *)', 'cron(30/5 4 * * ? *)']);
+  for (const rule of rules) {
+    assert.strictEqual(rule.Targets.length, 1);
+    const target = rule.Targets[0];
+    assert.strictEqual(target.Input, DISCOVERY_REBUILD_INPUT, 'the payload is exactly { jobType } and nothing else');
+    assert.ok(String(JSON.stringify(target.Arn)).includes('NotifierLambda'), 'the target is the Notifier');
+    assert.deepStrictEqual(target.RetryPolicy, { MaximumRetryAttempts: 0 });
+  }
+});
+
+for (const stageName of ['dev', 'staging'] as const) {
+  test(`FestgridBackendStack: ${stageName} has no discovery rebuild rule and 4 rules in all (Story 15.11 AC 2)`, () => {
+    const template = Template.fromStack(new FestgridBackendStack(new cdk.App(), `TestStackDiscoveryRebuild-${stageName}`, { stageName }));
+    assert.strictEqual(discoveryRebuildRules(template).length, 0);
+    template.resourceCountIs('AWS::Events::Rule', 4);
+    template.hasResourceProperties('AWS::Events::Rule', { ScheduleExpression: 'cron(15 3 * * ? *)' });
+  });
+}
+
+test('FestgridBackendStack: the Notifier has 1024 MB, keeps 300 s, reads the ingestion queue depth only (Story 15.11 AC 9)', () => {
+  const template = Template.fromStack(new FestgridBackendStack(new cdk.App(), 'TestStackNotifierDepth', { stageName: 'dev' }));
+  const entry = Object.entries(template.findResources('AWS::Lambda::Function')).find(([id]) => id.startsWith('NotifierLambda'));
+  assert.ok(entry, 'expected a NotifierLambda');
+  const props = entry[1].Properties as { MemorySize?: number; Timeout?: number; Environment: { Variables: Record<string, unknown> } };
+  assert.strictEqual(props.MemorySize, 1024);
+  assert.strictEqual(props.Timeout, 300);
+  const queueUrl = props.Environment.Variables.DATA_INGESTION_QUEUE_URL as { Ref: string };
+  assert.ok(queueUrl?.Ref?.startsWith('DataIngestionQueue'), 'DATA_INGESTION_QUEUE_URL is a Ref to the ingestion queue');
+  assert.ok('DISCOVERY_PERSONALIZATION_ENABLED' in props.Environment.Variables, 'the switch stays on the Notifier');
+
+  const resources = template.toJSON().Resources as Record<string, { Type: string; Properties?: any }>;
+  const roleId = Object.keys(resources).find((id) => /^NotifierLambda.*ServiceRole[0-9A-F]+$/.test(id));
+  assert.ok(roleId);
+  const actions: string[] = [];
+  for (const r of Object.values(resources)) {
+    if (r.Type !== 'AWS::IAM::Policy') continue;
+    if (!JSON.stringify(r.Properties.Roles).includes(roleId)) continue;
+    for (const st of r.Properties.PolicyDocument.Statement) {
+      if (!JSON.stringify(st.Resource ?? '').includes('DataIngestionQueue')) continue;
+      actions.push(...[st.Action].flat());
+    }
+  }
+  assert.deepStrictEqual(actions, ['sqs:GetQueueAttributes'], 'no receive, delete or send on the queue');
+});
+
+// Optional remote execution of the backend ports (PORTS_MODE, PORTS_FN). The function name below is made up.
+const PORTS_TEST_FN = 'fictional-worker-prod';
+const PORTS_PROD_ENV = {
+  SUPABASE_URL: 'https://example.supabase.co',
+  FIREBASE_PROJECT_ID: 'test-project',
+  FIREBASE_CLIENT_EMAIL: 'test@example.com',
+  SES_FROM_EMAIL_ADDRESS: 'noreply@example.com',
+  WEB_APP_BASE_URL: 'https://example.com',
+};
+
+function synthWithPorts(id: string, vars: { PORTS_MODE?: string; PORTS_FN?: string }, stageName: 'dev' | 'prod' = 'prod'): Record<string, Resource> {
+  const wanted: Record<string, string | undefined> = { ...PORTS_PROD_ENV, PORTS_MODE: vars.PORTS_MODE, PORTS_FN: vars.PORTS_FN };
+  const saved = Object.fromEntries(Object.keys(wanted).map((key) => [key, process.env[key]]));
+  const apply = (values: Record<string, string | undefined>) => {
+    for (const [key, value] of Object.entries(values)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  };
+  apply(wanted);
+  try {
+    return synthResources(id, stageName);
+  } finally {
+    apply(saved);
+  }
+}
+
+const portsEnv = (resources: Record<string, Resource>, prefix: string) => {
+  const variables = (lambdaByPrefix(resources, prefix)[1].Properties?.Environment as { Variables: Record<string, unknown> }).Variables;
+  return { mode: variables.PORTS_MODE, fn: variables.PORTS_FN };
+};
+
+/** Logical ids of the functions whose role may invoke the named function. */
+function portsInvokers(resources: Record<string, Resource>): string[] {
+  return Object.entries(resources)
+    .filter(([, r]) => r.Type === 'AWS::Lambda::Function')
+    .filter(([, r]) => {
+      const role = (r.Properties?.Role as { 'Fn::GetAtt'?: [string, string] } | undefined)?.['Fn::GetAtt'];
+      return role !== undefined && policyStatementsFor(resources, r).some((stmt) => JSON.stringify(stmt.Resource).includes(PORTS_TEST_FN));
+    })
+    .map(([logicalId]) => logicalId.replace(/Lambdaprod.*/, ''))
+    .sort();
+}
+
+for (const mode of ['compare', 'remote']) {
+  test(`FestgridBackendStack: PORTS_MODE=${mode} sets both variables on the three port Lambdas and lets only them invoke the function`, () => {
+    const resources = synthWithPorts(`TestStackPorts-${mode}`, { PORTS_MODE: mode, PORTS_FN: PORTS_TEST_FN });
+    for (const prefix of ['ApiLambda', 'AIProcessorLambda', 'IngestorLambda']) {
+      assert.deepStrictEqual(portsEnv(resources, prefix), { mode, fn: PORTS_TEST_FN }, prefix);
+      const grants = policyStatementsFor(resources, lambdaByPrefix(resources, prefix)[1]).filter((stmt) =>
+        JSON.stringify(stmt.Resource).includes(PORTS_TEST_FN)
+      );
+      assert.strictEqual(grants.length, 1, prefix);
+      assert.strictEqual(grants[0]!.Action, 'lambda:InvokeFunction');
+      assert.match(JSON.stringify(grants[0]!.Resource), new RegExp(`:lambda:.*:function:${PORTS_TEST_FN}"`));
+      assert.ok(!JSON.stringify(grants[0]!.Resource).includes('*'), 'the one function, no wildcard');
+    }
+    assert.deepStrictEqual(portsInvokers(resources), ['AIProcessor', 'Api', 'Ingestor']);
+    const withVariable = Object.entries(resources).filter(([, r]) => JSON.stringify(r.Properties?.Environment ?? {}).includes('PORTS_'));
+    assert.strictEqual(withVariable.length, 3);
+  });
+}
+
+test('FestgridBackendStack: with PORTS_MODE off or unset no Lambda gets a variable; the grant follows the name', () => {
+  for (const [index, mode] of [undefined, '', 'off'].entries()) {
+    const named = synthWithPorts(`TestStackPortsOff-${index}`, { PORTS_MODE: mode, PORTS_FN: PORTS_TEST_FN });
+    assert.ok(!JSON.stringify(named).includes('PORTS_'));
+    assert.deepStrictEqual(portsInvokers(named), ['AIProcessor', 'Api', 'Ingestor']);
+  }
+  const unnamed = synthWithPorts('TestStackPortsUnnamed', {});
+  assert.ok(!JSON.stringify(unnamed).includes('PORTS_'));
+  assert.ok(!JSON.stringify(unnamed).includes(PORTS_TEST_FN));
+});
+
+test('FestgridBackendStack: outside prod neither the variables nor the grant exist', () => {
+  const resources = synthWithPorts('TestStackPortsDev', { PORTS_MODE: 'remote', PORTS_FN: PORTS_TEST_FN }, 'dev');
+  assert.ok(!JSON.stringify(resources).includes('PORTS_'));
+  assert.ok(!JSON.stringify(resources).includes(PORTS_TEST_FN));
+});
+
+test('FestgridBackendStack: an unknown PORTS_MODE, or a mode without a function name, fails synth', () => {
+  assert.throws(() => synthWithPorts('TestStackPortsBadMode', { PORTS_MODE: 'on', PORTS_FN: PORTS_TEST_FN }), /PORTS_MODE must be/);
+  assert.throws(() => synthWithPorts('TestStackPortsNoName1', { PORTS_MODE: 'compare' }), /needs PORTS_FN/);
+  assert.throws(() => synthWithPorts('TestStackPortsNoName2', { PORTS_MODE: 'remote', PORTS_FN: '' }), /needs PORTS_FN/);
+});

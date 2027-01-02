@@ -29,6 +29,11 @@ vi.mock('@/components/providers/auth-session-provider', () => ({
   }),
 }));
 
+const mockRequestLogin = vi.fn((): Promise<boolean> => new Promise<boolean>(() => undefined));
+vi.mock('@/components/providers/login-prompt-provider', () => ({
+  useLoginPrompt: () => ({ requestLogin: mockRequestLogin }),
+}));
+
 vi.mock('@/lib/graphql-client', () => {
   return {
     graphqlClient: {
@@ -152,10 +157,10 @@ function renderWithProviders(ui: React.ReactElement) {
 }
 
 describe('ApiKeysContent', () => {
-  it('redirects unauthenticated users to /login', async () => {
+  it('asks signed-out visitors to sign in, without leaving the page', async () => {
     mockSession = null;
     renderWithProviders(<ApiKeysContent />);
-    expect(mockRouterPush).toHaveBeenCalledWith('/login');
+    expect(mockRequestLogin).toHaveBeenCalled();
   });
 
   it('renders list of API keys correctly', async () => {

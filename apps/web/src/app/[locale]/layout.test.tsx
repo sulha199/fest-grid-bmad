@@ -31,7 +31,8 @@ test('generateMetadata resolves root layout default localized title and descript
     openGraph: {
       title: 'FestDaily',
       description: 'AI-Powered Music Festival Grid and Scheduler',
-    }
+    },
+    verification: { google: 'KsElK4CTNooBstld9hgAtnTC2ABQbT5BdxXC2cS9RXs' },
   });
   
   const metadataID = await generateMetadata({ params: Promise.resolve({ locale: 'id' }) });
@@ -41,6 +42,7 @@ test('generateMetadata resolves root layout default localized title and descript
     openGraph: {
       title: 'FestDaily',
       description: 'Jadwal dan Grid Festival Musik Berbasis AI',
-    }
+    },
+    verification: { google: 'KsElK4CTNooBstld9hgAtnTC2ABQbT5BdxXC2cS9RXs' },
   });
 });

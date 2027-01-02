@@ -1,5 +1,6 @@
 "use client"
 
+import { confirmFavorite } from "@/features/discovery/favorite-cache"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useTranslations, useLocale } from "next-intl"
 import { useInfiniteQuery, useQuery, InfiniteData, useQueryClient } from "@tanstack/react-query"
@@ -16,7 +17,7 @@ import {
   useListPaginationController,
   usePrefersReducedMotion,
 } from "@festgrid/ui"
-import { EventCategory, EventType } from "@festgrid/shared-types"
+import { EventCategory, EventType, withoutHeldInputValues } from "@festgrid/shared-types"
 import {
   EventQueryConditionInput,
   GetEventsDocument,
@@ -32,6 +33,7 @@ import { usePostHog } from "@festgrid/analytics"
 import { useRouter } from "@/i18n/navigation"
 import { useSearchParams } from "next/navigation"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
+import { useRequireSession } from "@/features/auth/use-require-session"
 import { buildEventsQueryCondition, EventFilterInput, NearbyFilterInput, DayOfWeek as DomainDayOfWeek } from "@festgrid/domain/events"
 import type { FilterNode } from "@festgrid/domain/ai-event-filters"
 import { useAIFilter } from "@/features/events/use-ai-filter"
@@ -40,6 +42,7 @@ import { useViewerTimezoneState } from "@/features/events/use-viewer-timezone"
 import { useNearbyFilter } from "../use-nearby-filter"
 import { mapDaysOfWeekToDomain } from "@/lib/day-of-week-mapping"
 import { buildDummyDateCardLabel } from '@/features/events/dummy-date-card-label'
+import { buildMonthDateCardLabels } from '@/features/events/month-date-card-label'
 
 const PAGE_SIZE = 10
 
@@ -167,7 +170,7 @@ export function FavoritesContent() {
 
   const typesOptions = useMemo(
     () =>
-      Object.values(EventType).map((value) => ({
+      withoutHeldInputValues(Object.values(EventType)).map((value) => ({
         value,
         label: typeLabels[value] || value,
       })),
@@ -176,7 +179,7 @@ export function FavoritesContent() {
 
   const categoriesOptions = useMemo(
     () =>
-      Object.values(EventCategory).map((value) => ({
+      withoutHeldInputValues(Object.values(EventCategory)).map((value) => ({
         value,
         label: categoryLabels[value] || value,
       })),
@@ -186,12 +189,8 @@ export function FavoritesContent() {
   const { temporalFilter, panelProps: temporalFilterPanelProps } = useTemporalFilter()
   const { timezone, settled: timezoneSettled } = useViewerTimezoneState()
 
-  // AC1: do not fetch any data if user is unauthenticated.
-  useEffect(() => {
-    if (!isLoading && !session) {
-      router.push("/login")
-    }
-  }, [isLoading, session, router])
+  // A signed-out visitor gets the sign-in popup over the empty page; nothing is fetched until there is a session.
+  useRequireSession()
 
   const prefersReducedMotion = usePrefersReducedMotion()
   const pagination = useListPaginationController({
@@ -333,12 +332,6 @@ export function FavoritesContent() {
     enabled: !!session && !isLoading && idSnapshotStatus === "success" && frozenIds.length > 0,
   })
 
-  const { sentinelRef } = useInfiniteScroll({
-    hasNextPage: !!hasNextPage,
-    isFetchingNextPage,
-    fetchNextPage,
-  })
-
   type EventItem = GetEventsQuery["events"]["items"][number]
   // Story 1.3k Task 9 — map each schedule's GraphQL-typed `applicableDaysOfWeek` to the domain
   // enum (AD-19 Rule 2/3), consumed by `EventListView`'s repeat badge.
@@ -351,6 +344,13 @@ export function FavoritesContent() {
       })),
     })
   )
+
+  const { sentinelRef } = useInfiniteScroll({
+    hasNextPage: !!hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+    progressKey: events.length,
+  })
 
   const handleSearchSubmit = useMemo(
     () => (searchQuery: string) => {
@@ -428,6 +428,7 @@ export function FavoritesContent() {
         aiCaveatsText={aiFilter.filterHubProps.aiCaveatsText}
         onAIClear={aiFilter.filterHubProps.onAIClear}
         onAIExpand={aiFilter.filterHubProps.onAIExpand}
+        aiComingSoon={aiFilter.filterHubProps.aiComingSoon}
         views={[
           {
             id: "card",
@@ -435,6 +436,7 @@ export function FavoritesContent() {
             content: (
                 <EventListView
                   status={listStatus}
+                  viewerTimezone={timezone}
                 events={events}
                 errorMessage={t("errorState")}
                 errorDetail={idSnapshotError?.message || error?.message || "Unknown error"}
@@ -465,6 +467,7 @@ export function FavoritesContent() {
                   statusInDays: tEventCard.raw("statusInDays"),
                   statusUpcoming: tEventCard("statusUpcoming"),
                   dummyDateLabel: buildDummyDateCardLabel(tEventCard),
+                  ...buildMonthDateCardLabels(tEventCard),
                   tomorrow: tEventCard("tomorrow"),
                   nearbyBadge: (distanceKm: number) => formatLocalizedNearbyBadgeDistance(locale, distanceKm),
                 }}
@@ -512,28 +515,8 @@ export function FavoritesContent() {
                         return next
                       })
 
-                      // Adjust favoriteCount in cache using server's confirmed result
-                      queryClient.setQueriesData({ queryKey: ["favoriteEvents"] }, (old: any) => {
-                        if (!old) return old
-                        return {
-                          ...old,
-                          pages: old.pages.map((page: any) => ({
-                            ...page,
-                            events: {
-                              ...page.events,
-                              items: page.events.items.map((item: any) =>
-                                item.id === event.id
-                                  ? {
-                                      ...item,
-                                      isFavorited: isFavoritedOnServer,
-                                      favoriteCount: Math.max(0, (item.favoriteCount ?? 0) + (isFavoritedOnServer ? 1 : -1))
-                                    }
-                                  : item
-                              ),
-                            },
-                          })),
-                        }
-                      })
+                      // Every card cache (`favoriteEvents`, `events`, the frozen `discovery` list) says what the server says
+                      confirmFavorite(queryClient, event.id, isFavoritedOnServer)
 
                       if (!isFavoritedOnServer) {
                         toast(t("pendingRemovalToastMessage"), {
@@ -586,6 +569,7 @@ export function FavoritesContent() {
                 isFetchingNextPage={isFetchingNextPage}
                 hasNextPage={hasNextPage}
                 loadingMoreLabel={t("loadingMore")}
+                endOfListLabel={t("endOfList")}
               />
             )
           }

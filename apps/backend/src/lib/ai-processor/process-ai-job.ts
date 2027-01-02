@@ -4,6 +4,7 @@ import {
   decideNextStep,
   isAtRisk,
   newEventsByKey,
+  usesLargeOutputCap,
   type PostGroupingReason,
 } from '@festgrid/domain/posts';
 import { EventCategory } from '@festgrid/shared-types';
@@ -17,7 +18,7 @@ import { processExtractionStep } from './process-extraction-step.js';
 import { buildFirstCursor, buildStepMessage, enqueueStepMessage } from './extraction-chain.js';
 import { readExtractionCursor, startExtractionCursor } from '../posts/extraction-cursor-store.js';
 import { recordExtractionFailure } from '../posts/extraction-ledger.js';
-import { decideRetry, formatRetryDecisionLog } from '@festgrid/domain/retry';
+import { decideRetry, formatRetryDecisionLog, type RetryDecision, type RetryHint } from '@festgrid/domain/retry';
 import { compileValidator } from '../../validation/validate.js';
 import { extractedEventSchema } from '../../validation/extracted-event.schema.js';
 import {
@@ -40,7 +41,7 @@ import { db } from '../../db/client.js';
 import { eq } from 'drizzle-orm';
 import { socialMediaAccountProfiles, posts } from '@festgrid/database';
 import { assignExtractionOrdinals } from '@festgrid/domain';
-import { scrubPostText, stripMalformedLocationKeywords } from '@festgrid/domain/events';
+import { scrubPostText, stripMalformedLocationKeywords, applyMonthPrecision, formatMonthPrecisionLog, repairScheduleEndDates } from '@festgrid/domain/events';
 import { runPostExtractionCall } from './post-extraction-call.js';
 import { runTierMergeStep } from './tier-merge-step.js';
 import { writeExtractionAuditLog } from './write-extraction-audit-log.js';
@@ -214,8 +215,15 @@ async function processAiJobUnbracketed(message: ProcessingJobMessage, deps?: Pro
 
   // PRD 3.10 (2026-10-16): mark the post EXTRACTING. Purely observational (the manual extract
   // screen reads it), so a failure here must never fail the extraction itself.
+  // The same write returns the post's failure record, which decides the output cap of this request.
+  let largeOutputCap = false;
   try {
-    await db.update(posts).set({ extractionStartedAt: new Date() }).where(eq(posts.id, message.postId));
+    const [ledger] = await db
+      .update(posts)
+      .set({ extractionStartedAt: new Date() })
+      .where(eq(posts.id, message.postId))
+      .returning({ failureReason: posts.extractionFailureReason, attempts: posts.extractionAttempts });
+    largeOutputCap = ledger !== undefined && usesLargeOutputCap(ledger);
   } catch (startMarkErr) {
     console.error(`[processAiJob] Failed to record extraction start for post ${message.postId}:`, startMarkErr);
   }
@@ -253,23 +261,27 @@ async function processAiJobUnbracketed(message: ProcessingJobMessage, deps?: Pro
     totalFaceDetectionCount,
     unreadImageUrls,
     firstWindowImageCount,
-  } = await buildGeminiExtractionRequest(
-    message,
-    env.blurFacesBeforeAi
+    decodedQrPayloads,
+  } = await buildGeminiExtractionRequest(message, {
+    ...(env.blurFacesBeforeAi
       ? {
           blurFacesBeforeAi: {
             isOwnerOptedIn: isPublisherOptedIn,
             getRemainingTimeInMillis: deps?.getRemainingTimeInMillis,
           },
         }
-      : undefined
-  );
+      : {}),
+    // Story 12.2 (AD-57 Rule 4): decode QR codes only behind the switch (off by default); with it off the options are exactly what they were.
+    ...(env.qrDecodeEnabled ? { qrDecode: { getRemainingTimeInMillis: deps?.getRemainingTimeInMillis } } : {}),
+  });
 
   // 3. Call Gemini via AI Gateway
   let result: Awaited<ReturnType<typeof callGeminiSeam>>;
   try {
     result = await callGeminiSeam({
       ...request,
+      // Cut off twice with the normal cap: this answer may really be that long (the first request itself is unchanged).
+      ...(largeOutputCap ? { maxOutputTokens: env.geminiTruncationRetryMaxOutputTokens } : {}),
       provider: 'gemini',
       subscriberUserIds
     });
@@ -295,7 +307,7 @@ async function processAiJobUnbracketed(message: ProcessingJobMessage, deps?: Pro
 
   // AD-49 (cursor extraction, slice 1): one greppable line per request, and a flag when the output may have
   // been cut off. Log-only: nothing splits or retries on it yet.
-  const maxOutputTokens = request.maxOutputTokens ?? env.geminiMaxOutputTokens;
+  const maxOutputTokens = largeOutputCap ? env.geminiTruncationRetryMaxOutputTokens : request.maxOutputTokens ?? env.geminiMaxOutputTokens;
   const atRisk = classifyGeminiOutput({
     finishReason: result.finishReason,
     outputTokens: result.usage?.outputTokens,
@@ -330,9 +342,20 @@ async function processAiJobUnbracketed(message: ProcessingJobMessage, deps?: Pro
       blockReason: result.blockReason,
       outputNearLimit: atRisk.includes('output_near_limit'),
     });
-    const plan = await recordExtractionFailure({ postId: message.postId, situation: unusableSituation });
+    // A cut-off answer is rerun (the model was usually repeating one value); one cut off with the large cap is given up.
+    const hint: RetryHint | undefined =
+      unusableSituation === 'truncated' ? { wholeRequestRerun: largeOutputCap ? 'spent' : 'available' } : undefined;
+    const plan = await recordExtractionFailure({ postId: message.postId, situation: unusableSituation, ...(hint ? { hint } : {}) });
+    // The line says what was recorded (the ledger schedules every retry itself); with nothing recorded, what the policy says.
+    const decision: RetryDecision = plan
+      ? {
+          action: plan.nextAttemptAt ? 'retry_later' : 'give_up',
+          delayMs: plan.nextAttemptAt ? Math.max(0, plan.nextAttemptAt.getTime() - Date.now()) : 0,
+          reason: plan.givenUpBecause ?? unusableSituation,
+        }
+      : decideRetry(unusableSituation, 1, hint);
     console.info(
-      `${formatRetryDecisionLog(`post:${message.postId}`, unusableSituation, 1, decideRetry(unusableSituation, 1))} ` +
+      `${formatRetryDecisionLog(`post:${message.postId}`, unusableSituation, plan?.attempts ?? 1, decision)} ` +
         `recorded=${plan ? 'yes' : 'no'}`
     );
     // Return successfully without throwing/enqueueing/marking: the post stays unextracted.
@@ -349,6 +372,21 @@ async function processAiJobUnbracketed(message: ProcessingJobMessage, deps?: Pro
     await recordExtractionFailure({ postId: message.postId, situation: 'unparseable' });
     // Return successfully without throwing/enqueueing/marking (AC4/AC8)
     return;
+  }
+
+  // Story 11.34 (FR147): month-only dates. Code, not the model, makes a row marked `month` one whole month with no times, here and before the
+  // per-post cap and the post-extraction call (the stepped path and the re-extract preview call the same function at their own validation).
+  const monthPrecision = applyMonthPrecision(payload.events);
+  const monthPrecisionLog = formatMonthPrecisionLog('processAiJob', message.postId, monthPrecision.counts);
+  if (monthPrecisionLog) console.info(monthPrecisionLog);
+
+  // An end date before the start would fail the insert and lose the post; it is repaired here, so the thumbnail relevance below also
+  // reads the repaired day. After the month rule, which replaces both dates of a month row (the stepped path and the re-extract preview
+  // keep the same order).
+  const endDates = repairScheduleEndDates(monthPrecision.events);
+  payload.events = endDates.events;
+  if (endDates.counts.moved || endDates.counts.dropped) {
+    console.warn(`[processAiJob] schedule-end-date post=${message.postId} moved=${endDates.counts.moved} dropped=${endDates.counts.dropped}`);
   }
 
   // AD-46 Rule 2: one greppable line with the advisory post plan, when the model gave one. Log-only here: the
@@ -489,7 +527,7 @@ async function processAiJobUnbracketed(message: ProcessingJobMessage, deps?: Pro
   // Story 11.23 (AD-62): the tier merge, in shadow mode unless TIER_MERGE_ENABLED is "true" (off: decided and logged, `events` unchanged).
   // Single-pass path only. The audit counts below describe what the model extracted, so they use the count from before the merge.
   const extractedEventCount = events.length;
-  events = runTierMergeStep(events, { postId: message.postId, sourceText: message.content, tierMergeEnabled: env.tierMergeEnabled });
+  events = await runTierMergeStep(events, { postId: message.postId, sourceText: message.content, tierMergeEnabled: env.tierMergeEnabled });
 
   // 6-7. Per-event loop (Task 7.3/7.4, AC4): resolveAccountAndLocations/resolveScheduleTimezones
   // and transformGeminiResponseToEventInfo are unchanged functions -- calling them once per
@@ -544,6 +582,8 @@ async function processAiJobUnbracketed(message: ProcessingJobMessage, deps?: Pro
       sourcePostText: message.content,
       // Story 12.8 (D4): the count after the per-post cap; one event only gets its registration phones.
       postEventCount: events.length,
+      // Story 12.2: a post that goes on in steps (slides beyond the carousel cap) cannot know its final event count, so it attaches no decoded link.
+      decodedQrPayloads: env.cursorExtractionEnabled && unreadImageUrls.length > 0 ? undefined : decodedQrPayloads,
       geocodeSession,
     });
     eventMessages.push(eventMessage);

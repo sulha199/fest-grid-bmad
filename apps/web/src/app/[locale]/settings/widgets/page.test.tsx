@@ -25,6 +25,11 @@ vi.mock('@/components/providers/auth-session-provider', () => ({
   }),
 }));
 
+const mockRequestLogin = vi.fn((): Promise<boolean> => new Promise<boolean>(() => undefined));
+vi.mock('@/components/providers/login-prompt-provider', () => ({
+  useLoginPrompt: () => ({ requestLogin: mockRequestLogin }),
+}));
+
 vi.mock('@/lib/graphql-client', async () => {
   const { GraphQLClient } = await import('graphql-request');
   return {
@@ -99,14 +104,14 @@ describe('WidgetsPage session gate', () => {
     expect(mockRouterPush).not.toHaveBeenCalled();
   });
 
-  it('sends no widgets request without a session and redirects to login', () => {
+  it('sends no widgets request without a session and asks to sign in', () => {
     mockAuthLoading = false;
 
     const { queryClient } = renderPage();
 
     expect(queryClient.isFetching()).toBe(0);
     expect(widgetRequests).toBe(0);
-    expect(mockRouterPush).toHaveBeenCalledWith('/login');
+    expect(mockRequestLogin).toHaveBeenCalled();
   });
 
   it('sends the widgets request once the session exists', async () => {

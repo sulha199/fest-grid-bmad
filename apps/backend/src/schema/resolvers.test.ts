@@ -999,7 +999,7 @@ test('events resolver integration via Yoga', async (t) => {
     const allReq = await yoga.fetch('http://yoga/graphql', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query: `{ events(limit: 1) { items { id slug originalPostUrl } } }` })
+      body: JSON.stringify({ query: `{ events(limit: 1) { items { id slug originalPostUrl durableImageUrl } } }` })
     });
     const allRes = await allReq.json();
 
@@ -1040,7 +1040,8 @@ test('events resolver integration via Yoga', async (t) => {
     assert.ok(Array.isArray(result.data.eventBySlug.schedules));
     assert.strictEqual(result.data.eventBySlug.originalPostUrl, firstEvent.originalPostUrl);
     assert.strictEqual(result.data.eventBySlug.videoUrl, null, 'videoUrl should resolve and be null for existing seed data');
-    assert.strictEqual(result.data.eventBySlug.durableImageUrl, null, 'durableImageUrl should resolve and be null for existing seed data');
+    // The seed gives some events a durable image, so compare with the list instead of assuming null.
+    assert.strictEqual(result.data.eventBySlug.durableImageUrl, firstEvent.durableImageUrl, 'durableImageUrl should resolve to the same value as in the list');
   });
 
   await t.test('eventBySlug - return null for non-existent slug', async () => {
@@ -4972,30 +4973,44 @@ test('setImageStorageOptIn and queryModeratorAccountProfiles integration tests',
   await t.test('queryModeratorAccountProfiles - Happy Path & Search filter', async () => {
     mockUser = { userId: '00000000-0000-0000-0000-000000000004', role: 'moderator' };
 
-    let response = await yoga.fetch('http://yoga/graphql', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        query: `
-          query {
-            queryModeratorAccountProfiles(first: 50) {
-              edges {
-                node {
-                  id
-                  displayName
-                  username
+    // Page through the list (FIND-043): the table is shared and ordered by display name, so the seeded account need not be on the first page.
+    let response: Awaited<ReturnType<typeof yoga.fetch>>;
+    let result: any;
+    let after: string | null = null;
+    let found = false;
+    do {
+      response = await yoga.fetch('http://yoga/graphql', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          query: `
+            query($after: String) {
+              queryModeratorAccountProfiles(first: 50, after: $after) {
+                edges {
+                  node {
+                    id
+                    displayName
+                    username
+                  }
                 }
+                pageInfo {
+                  hasNextPage
+                  endCursor
+                }
+                totalCount
               }
-              totalCount
             }
-          }
-        `
-      })
-    });
-    let result = await response.json();
-    assert.ok(!result.errors);
-    const nodes = result.data.queryModeratorAccountProfiles.edges.map((e: any) => e.node);
-    assert.ok(nodes.some((n: any) => n.id === seededAccount.id));
+          `,
+          variables: { after },
+        })
+      });
+      result = await response.json();
+      assert.ok(!result.errors, JSON.stringify(result.errors));
+      const page = result.data.queryModeratorAccountProfiles;
+      found = page.edges.some((e: any) => e.node.id === seededAccount.id);
+      after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
+    } while (!found && after);
+    assert.ok(found, 'the seeded account is listed');
 
     response = await yoga.fetch('http://yoga/graphql', {
       method: 'POST',

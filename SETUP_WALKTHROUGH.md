@@ -128,8 +128,8 @@ The following table summarizes the classification used in our application archit
 | `FIREBASE_CLIENT_EMAIL` | Plain Environment Property | Public service-account email identifier, not a secret by itself. |
 | `FIREBASE_PROJECT_ID` | Plain Environment Property | Public project identifier, not a credential. |
 | `SES_FROM_EMAIL_ADDRESS` | Plain Environment Property | Configured sender address, not a credential. |
-| `SYSTEM_ERROR_ALERT_EMAIL` | Plain Environment Property | Configured destination address for alerts, not a credential. |
-| `OPS_ALERT_EMAIL` | CDK deploy variable only (GitHub repository variable) | Optional. Subscribes this address to the prod SNS ops-alerts topic (provider degraded or recovered, no new posts in 24 h). Needs no SES: AWS e-mails a confirmation link that must be clicked once. Not read by any Lambda. |
+| `SYSTEM_ERROR_ALERT_EMAIL` | GitHub `Production` environment secret | Destination address for alerts. A secret so it stays out of the public Actions logs. |
+| `OPS_ALERT_EMAIL` | CDK deploy only (GitHub repository secret) | Optional. Subscribes this address to the prod SNS ops-alerts topic (provider degraded or recovered, no new posts in 24 h). Needs no SES: AWS e-mails a confirmation link that must be clicked once. Not read by any Lambda. |
 | `BYOK_KMS_KEY_ID` | Plain Environment Property | Handled via direct KMS Key construct attribute reference (`kmsKey.keyId`). |
 
 #### Feature switches and tunables (GitHub repository variables, not secrets)
@@ -149,6 +149,13 @@ Feature switches and tuning numbers are not credentials, so they are **not** in 
 | `STAGE_WRITES_ENABLED` | `'false'` | `true` lets the extraction write the stage of a schedule row. Story 11.4. |
 | `TIER_MERGE_ENABLED` | `'false'` | `false` = shadow (the tier merge is only logged); `true` lets it change events. Story 11.23, AD-62. |
 | `DEDUP_CORE_NAME_CLUE` | `'false'` | `false` = shadow (the core-name clue is computed and logged, today's decision is used); `true` makes the clue the decision, capped at the `mid` tier. Story 11.30, AD-30 Rule 7; `docs/infrastructure/7-event-dedup.md`. |
+| `DEDUP_MONTH_PLACEHOLDER` | `'off'` | `off` = rule M (the month-placeholder match) is computed and logged, today's decision is used; `place` lets only pairs with a place anchor act (at most `mid`); `all` lets the name-only branch act too. Story 11.35, AD-30 Rule 7; `docs/infrastructure/7-event-dedup.md`. Not set by Story 11.35. |
+| `EVENT_GROUP_DETECTOR_ACTIVITY` | `''` (off) | Event groups, detector 1 (the side activities of a main event). The value is **the instant the detector was switched on** (ISO 8601 with a time and a zone, for example `2026-12-30T08:00:00Z`); empty or unparsable is off. Only events created at or after the instant become members; the main event may be older. Changing it is a deploy. Set on the Ingestor Lambda only, which runs detection (not on the API Lambda, whose environment is close to the 4 KB limit), and read in `apps/backend/src/env.ts` (`getEventGroupDetectorInstants`). Story 13.1 part A, AD-63 Rule 5. Not set by Story 13.1. |
+| `EVENT_GROUP_DETECTOR_PROGRAMME_TITLE` | `''` (off) | Event groups, detector 2 (a programme made by the title form "Umbrella – Activity"). Same value rule as above. |
+| `EVENT_GROUP_DETECTOR_SERIES_SAME_ACCOUNT` | `''` (off) | Event groups, detector 3 (a series within one account). Same value rule as above. |
+| `EVENT_GROUP_DETECTOR_SERIES_CROSS_ACCOUNT` | `''` (off) | Event groups, detector 4 (a series across accounts). Same value rule as above. |
+| `DISCOVERY_PERSONALIZATION_ENABLED` | `'false'` | `true` turns Personalized Discovery on (the ranked lists, view history, "Not interested"); unset or anything but `true` is off. Read by the API Lambda and the Notifier Lambda only, in `apps/backend/src/env.ts` (`isDiscoveryPersonalizationOn`). Turn it on only after the counsel review of AD-69 (PDP Law). Story 15.2, AD-69. |
+| `MAX_SCOUT_FILTERS_FREE_USER` | `'3'` | The most active Scout filters a user who is not a moderator may hold (create and restore are refused above it; moderators have no cap). Owner-controlled: set the repository variable and redeploy, no code change. Read by the API Lambda only, in `apps/backend/src/env.ts` (`maxScoutFiltersFreeUser`); the web reads the number as `limit`. Story 16.6, AD-73 rule 7. |
 | `API_KEY_USAGE_CYCLE_DAYS`, `SCRAPER_USAGE_CYCLE_DAYS`, `GEMINI_POSTS_PER_KEY_PER_CYCLE` | the code's own default | Usage-cycle and quota tuning numbers. |
 | `WEB_APP_BASE_URL` | `http://localhost:3000` | Base URL used in links the backend builds (email, notifications). |
 

@@ -5,6 +5,7 @@ import { graphqlClient } from "@/lib/graphql-client";
 import { useViewerLocation } from "@/lib/hooks/useViewerLocation";
 import { useAuthSession } from "@/components/providers/auth-session-provider";
 import { usePostHog } from "@festgrid/analytics";
+import { isNearbyFilterActive } from "@/features/events/nearby-filter-active";
 
 export interface NearbyFilterInput {
   locationPreferenceId?: string;
@@ -106,8 +107,9 @@ export function useNearbyFilter() {
 
   // Resolve the current selection into DSL query shape
   const resolvedFilter = useMemo(() => {
-    if (!session || nearby === null || nearby === "off") {
-      return undefined;
+    // The one predicate shared with the Discovery list mode: both must agree on what counts as a location filter.
+    if (!isNearbyFilterActive({ signedIn: !!session, nearby, hasCoordinate: !!coordinate }) || nearby === null) {
+      return undefined; // (`nearby === null` is already false in the predicate; it narrows the type for the returns below)
     }
 
     const rad = nearbyRadiusKm || 5;

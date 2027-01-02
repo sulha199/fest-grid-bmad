@@ -182,11 +182,12 @@ test('instagram-oembed adapter resolveInstagramOEmbed', async (t) => {
     }
   });
 
-  await t.test('an answer that is not JSON, and a 4xx or 5xx answer, are cached', async () => {
+  await t.test('an answer that is not JSON, and a final 4xx answer, are cached for a day', async () => {
     const answers = [
       { ok: true, json: async () => JSON.parse('<html>') },
       { ok: false, status: 404, json: async () => ({}) },
-      { ok: false, status: 503, json: async () => ({}) },
+      { ok: false, status: 400, json: async () => ({ error: { code: 100, is_transient: false } }) },
+      { ok: false, status: 403, json: async () => JSON.parse('<html>') },
     ];
     for (const [index, answer] of answers.entries()) {
       const postUrl = `https://www.instagram.com/p/answered-${index}/`;
@@ -196,6 +197,23 @@ test('instagram-oembed adapter resolveInstagramOEmbed', async (t) => {
       const [row] = await cachedRows(postUrl);
       assert.equal(row?.status, 'UNAVAILABLE');
       assert.ok(row.expiresAt.getTime() - Date.now() > 23 * 60 * 60 * 1000);
+    }
+  });
+
+  await t.test('a rate limit or a server error is cached briefly', async () => {
+    const answers = [
+      { ok: false, status: 429, json: async () => ({}) },
+      { ok: false, status: 503, json: async () => JSON.parse('<html>') },
+      ...[4, 17, 32, 613].map((code) => ({ ok: false, status: 400, json: async () => ({ error: { code } }) })),
+      { ok: false, status: 400, json: async () => ({ error: { code: 2, is_transient: true } }) },
+      { ok: false, status: 400, json: async () => { throw new TypeError('terminated'); } },
+    ];
+    for (const [index, answer] of answers.entries()) {
+      const postUrl = `https://www.instagram.com/p/passing-${index}/`;
+      fetchMock.mock.mockImplementation((async () => answer) as never);
+
+      assert.deepEqual(await resolveInstagramOEmbed(postUrl), { status: 'UNAVAILABLE' });
+      await assertCachedBriefly(postUrl);
     }
   });
 });

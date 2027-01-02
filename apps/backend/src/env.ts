@@ -1,6 +1,8 @@
 import * as dotenv from 'dotenv';
 import { resolve } from 'path';
 import { REEXTRACT_MAX_CAROUSEL_IMAGES } from '@festgrid/domain/posts';
+import { parseDetectorSwitch, type EventGroupDetectorInstants } from '@festgrid/domain/events';
+import { normalizePrivateKey } from './lib/notifications/normalize-private-key.js';
 
 export interface BackendEnv {
   port: number;
@@ -71,10 +73,20 @@ export interface BackendEnv {
   stageWritesEnabled: boolean;
   /** Story 11.23 (AD-62): tier-merge switch, AI-processor Lambda only. `true` only for the exact string "true"; unset or anything else is off (shadow mode: decided and logged, no event changes). */
   tierMergeEnabled: boolean;
+  /** Story 12.2 (AD-57 Rule 4): QR decode switch, AI-processor Lambda only, and the kill switch. `true` only for the exact string "true"; unset or anything else is off (no decoder module is loaded). */
+  qrDecodeEnabled: boolean;
   /** Story 11.30 (AD-30 Rule 7, planned rule B): core-name dedup clue switch, on every Lambda that runs the matcher. `true` only for the exact string "true"; unset or anything else is off (shadow mode: the with-clue decision is computed and logged, today's decision is used). */
   dedupCoreNameClue: boolean;
+  /** Story 11.35 (AD-30 Rule 7, planned rule M): month-placeholder switch, on every Lambda that runs the matcher: `off` (default), `place` or `all`; anything else is `off`. Off: rule M is computed and logged, today's decision is used. */
+  dedupMonthPlaceholder: DedupMonthPlaceholderMode;
   // Story 3.6s (AC7) — an explicit response-size cap on the Gemini extraction call.
   geminiMaxOutputTokens: number;
+  /** The output cap of the last rerun of a post whose answer was cut off twice (`usesLargeOutputCap`); the first request keeps the cap above. */
+  geminiTruncationRetryMaxOutputTokens: number;
+  /** How old (days, by `posts.created_at`) a stranded post may be and still be requeued, warned about, or re-read by Claude. Default 14. */
+  extractionRequeueWindowDays: number;
+  /** Stranded posts requeued per 5-minute tick of the AI Lambda. Default 5; 0 switches the requeue off. */
+  extractionRequeueBatchLimit: number;
   // Story 0.i2c — callVendor's (apps/backend/src/lib/vendor-gateway/guarded-call.ts)
   // opts.timeoutMs bound, consumed by both adapter.ts's callGemini (per-key-candidate attempts)
   // and system-key-adapter.ts's AD-10 system-key fallback. Default 120000ms leaves ~180s of
@@ -152,7 +164,8 @@ export interface BackendEnv {
   apifyWebhookBaseUrl?: string;
   apifyJobTimeoutMinutes?: number;
   // Unprocessed payload retention
-  unprocessedPayloadRetentionDays?: string;
+  /** Days a payload that failed validation is kept before the daily sweep hard-deletes it (BUG-261220-zhp). The Privacy Policy says 30. */
+  unprocessedPayloadRetentionDays?: number;
   // Scrape in-progress timeout
   scrapeInProgressTimeoutHours?: string;
   // Manual extract screen (PRD 3.10, Story 5.4a): a last successful scrape older than this many days is
@@ -200,6 +213,8 @@ export interface BackendEnv {
   jobNotifyMaxAgeMinutes: number;
   // Story 10.3 -- the subscription cap (FR122) for every user who is not a moderator.
   maxSubscribedAccountsFreeUser: number;
+  // Story 16.6 (AD-73 rule 7, contracts 7.2) -- the Scout filter cap for every user who is not a moderator. API Lambda only; the web reads `limit`.
+  maxScoutFiltersFreeUser: number;
   // Story 3.6n (AC5) — remaining-time floor (ms), read from the Lambda Context's
   // getRemainingTimeInMillis() before starting face detection. Below this floor, the stage is
   // skipped defensively rather than risking an AWS-enforced hard kill mid-stage. The 60000ms
@@ -351,6 +366,46 @@ export function isDedupCoreNameClueOn(): boolean {
   return process.env.DEDUP_CORE_NAME_CLUE === 'true';
 }
 
+/** Story 11.35: how rule M (the month-placeholder match) acts. `off` (the default): computed and logged only; `place`: only pairs with a place anchor act; `all`: the name-only branch acts too. */
+export type DedupMonthPlaceholderMode = 'off' | 'place' | 'all';
+
+/**
+ * Story 11.35 (AD-30 Rule 7, planned rule M): the month-placeholder switch, the one place `DEDUP_MONTH_PLACEHOLDER` is read. Anything
+ * other than the exact strings `place` and `all` is `off`. A function for the same reason as `isDedupCoreNameClueOn`.
+ */
+export function getDedupMonthPlaceholderMode(): DedupMonthPlaceholderMode {
+  // eslint-disable-next-line turbo/no-undeclared-env-vars
+  const value = process.env.DEDUP_MONTH_PLACEHOLDER;
+  return value === 'place' || value === 'all' ? value : 'off';
+}
+
+/**
+ * Story 13.1 (AD-63 Rule 5): the four event-group detector switches, the one place the four variables are read. Each value is the INSTANT
+ * the detector was switched on (ISO 8601 with a time and a zone, for example `2026-12-30T08:00:00Z`): unset, empty or unparsable is off,
+ * and a valid instant is on from that instant (only events created at or after it become members, owner 2026-12-29). Functions (not
+ * `loadBackendEnv()`) so the Ingestor Lambda, which carries no `BACKEND_PORT`, can read them. Changing a value is a deploy.
+ */
+export function getEventGroupDetectorInstants(): EventGroupDetectorInstants {
+  /* eslint-disable turbo/no-undeclared-env-vars */
+  return {
+    activity: parseDetectorSwitch(process.env.EVENT_GROUP_DETECTOR_ACTIVITY),
+    programmeTitle: parseDetectorSwitch(process.env.EVENT_GROUP_DETECTOR_PROGRAMME_TITLE),
+    seriesSameAccount: parseDetectorSwitch(process.env.EVENT_GROUP_DETECTOR_SERIES_SAME_ACCOUNT),
+    seriesCrossAccount: parseDetectorSwitch(process.env.EVENT_GROUP_DETECTOR_SERIES_CROSS_ACCOUNT),
+  };
+  /* eslint-enable turbo/no-undeclared-env-vars */
+}
+
+/**
+ * Story 15.2 (AD-69 rule 1): the Personalized Discovery server switch, the one place `DISCOVERY_PERSONALIZATION_ENABLED` is read. A function
+ * (not `loadBackendEnv()`) so the Notifier Lambda, which carries no `BACKEND_PORT`, can read it without loading the whole environment.
+ * Only the exact string `true` switches it on; unset or empty is off. Story 15.4 reads it (the discovery read path and `UserSettings.personalizationAvailable`); Stories 15.5, 15.11 and 15.12 import this same function.
+ */
+export function isDiscoveryPersonalizationOn(): boolean {
+  // eslint-disable-next-line turbo/no-undeclared-env-vars
+  return process.env.DISCOVERY_PERSONALIZATION_ENABLED === 'true';
+}
+
 export function loadBackendEnv(): BackendEnv {
   // Read relative to this file's position to ensure it finds root .env regardless of process.cwd()
   let resolvedDir = '';
@@ -395,7 +450,7 @@ export function loadBackendEnv(): BackendEnv {
     // eslint-disable-next-line turbo/no-undeclared-env-vars
     firebaseClientEmail: process.env.FIREBASE_CLIENT_EMAIL,
     // eslint-disable-next-line turbo/no-undeclared-env-vars
-    firebasePrivateKey: process.env.FIREBASE_PRIVATE_KEY ? process.env.FIREBASE_PRIVATE_KEY.replace(/\\\\n/g, '\\n') : undefined,
+    firebasePrivateKey: process.env.FIREBASE_PRIVATE_KEY ? normalizePrivateKey(process.env.FIREBASE_PRIVATE_KEY) : undefined,
     // eslint-disable-next-line turbo/no-undeclared-env-vars
     sesFromEmailAddress: process.env.SES_FROM_EMAIL_ADDRESS,
     // eslint-disable-next-line turbo/no-undeclared-env-vars
@@ -506,9 +561,23 @@ export function loadBackendEnv(): BackendEnv {
     stageWritesEnabled: process.env.STAGE_WRITES_ENABLED === 'true',
     // eslint-disable-next-line turbo/no-undeclared-env-vars
     tierMergeEnabled: process.env.TIER_MERGE_ENABLED === 'true',
+    // eslint-disable-next-line turbo/no-undeclared-env-vars
+    qrDecodeEnabled: process.env.QR_DECODE_ENABLED === 'true',
     dedupCoreNameClue: isDedupCoreNameClueOn(),
+    dedupMonthPlaceholder: getDedupMonthPlaceholderMode(),
     // eslint-disable-next-line turbo/no-undeclared-env-vars
     geminiMaxOutputTokens: parseInt(process.env.GEMINI_MAX_OUTPUT_TOKENS || '8192', 10),
+    geminiTruncationRetryMaxOutputTokens: parsePositiveInt(
+      process.env.GEMINI_TRUNCATION_RETRY_MAX_OUTPUT_TOKENS,
+      'GEMINI_TRUNCATION_RETRY_MAX_OUTPUT_TOKENS',
+      32768,
+      65536
+    ),
+    extractionRequeueWindowDays: parsePositiveInt(process.env.EXTRACTION_REQUEUE_WINDOW_DAYS, 'EXTRACTION_REQUEUE_WINDOW_DAYS', 14, 365),
+    extractionRequeueBatchLimit:
+      process.env.EXTRACTION_REQUEUE_BATCH_LIMIT?.trim() === '0'
+        ? 0
+        : parsePositiveInt(process.env.EXTRACTION_REQUEUE_BATCH_LIMIT, 'EXTRACTION_REQUEUE_BATCH_LIMIT', 5, 100),
     // eslint-disable-next-line turbo/no-undeclared-env-vars
     geminiExtractionTimeoutMs: parseInt(process.env.GEMINI_EXTRACTION_TIMEOUT_MS || '120000', 10),
     // eslint-disable-next-line turbo/no-undeclared-env-vars
@@ -568,7 +637,7 @@ export function loadBackendEnv(): BackendEnv {
     // eslint-disable-next-line turbo/no-undeclared-env-vars
     apifyJobTimeoutMinutes: parseInt(process.env.APIFY_JOB_TIMEOUT_MINUTES || '180', 10),
     // eslint-disable-next-line turbo/no-undeclared-env-vars
-    unprocessedPayloadRetentionDays: process.env.UNPROCESSED_PAYLOAD_RETENTION_DAYS || '30',
+    unprocessedPayloadRetentionDays: parsePositiveInt(process.env.UNPROCESSED_PAYLOAD_RETENTION_DAYS, 'UNPROCESSED_PAYLOAD_RETENTION_DAYS', 30),
     // eslint-disable-next-line turbo/no-undeclared-env-vars
     scrapeInProgressTimeoutHours: process.env.SCRAPE_IN_PROGRESS_TIMEOUT_HOURS || '3',
     // eslint-disable-next-line turbo/no-undeclared-env-vars
@@ -609,6 +678,8 @@ export function loadBackendEnv(): BackendEnv {
     jobNotifyMaxAgeMinutes: parsePositiveInt(process.env.JOB_NOTIFY_MAX_AGE_MINUTES, 'JOB_NOTIFY_MAX_AGE_MINUTES', 60),
     // eslint-disable-next-line turbo/no-undeclared-env-vars
     maxSubscribedAccountsFreeUser: parsePositiveInt(process.env.MAX_SUBSCRIBED_ACCOUNTS_FREE_USER, 'MAX_SUBSCRIBED_ACCOUNTS_FREE_USER', 5),
+    // eslint-disable-next-line turbo/no-undeclared-env-vars
+    maxScoutFiltersFreeUser: parsePositiveInt(process.env.MAX_SCOUT_FILTERS_FREE_USER, 'MAX_SCOUT_FILTERS_FREE_USER', 3),
     // eslint-disable-next-line turbo/no-undeclared-env-vars
     faceBlurMinRemainingTimeMs: parseNonNegativeInt(process.env.FACE_BLUR_MIN_REMAINING_TIME_MS, 'FACE_BLUR_MIN_REMAINING_TIME_MS', 60000),
     // eslint-disable-next-line turbo/no-undeclared-env-vars

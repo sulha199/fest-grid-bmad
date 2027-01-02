@@ -58,6 +58,7 @@ describe('EventListView', () => {
         sentinelRef={vi.fn()}
         isFetchingNextPage={false}
         loadingMoreLabel="Loading more..."
+        endOfListLabel="You've reached the end of the list."
       />
     );
 
@@ -78,6 +79,7 @@ describe('EventListView', () => {
         sentinelRef={vi.fn()}
         isFetchingNextPage={false}
         loadingMoreLabel="Loading more..."
+        endOfListLabel="You've reached the end of the list."
       />
     );
 
@@ -95,11 +97,47 @@ describe('EventListView', () => {
         sentinelRef={vi.fn()}
         isFetchingNextPage={false}
         loadingMoreLabel="Loading more..."
+        endOfListLabel="You've reached the end of the list."
       />
     );
 
     expect(screen.getByTestId('custom-empty')).toBeInTheDocument();
     expect(screen.getByText('No events found')).toBeInTheDocument();
+  });
+
+  it('shows the loading state, not the empty state, while the next page is fetched and no card is shown (Story 15.8 review)', () => {
+    render(
+      <EventListView
+        status="success"
+        events={[]}
+        emptyState={<div data-testid="custom-empty">No events found</div>}
+        getCardProps={() => ({})}
+        sentinelRef={vi.fn()}
+        isFetchingNextPage={true}
+        hasNextPage={true}
+        loadingMoreLabel="Loading more..."
+        endOfListLabel="You've reached the end of the list."
+      />
+    );
+    expect(screen.queryByTestId('custom-empty')).not.toBeInTheDocument();
+  });
+
+  it('wraps each card with cardWrapper when given (Story 15.7), and renders as before without it', () => {
+    render(
+      <EventListView
+        status="success"
+        events={mockEvents}
+        emptyState={<div>Empty</div>}
+        getCardProps={() => ({})}
+        cardWrapper={(event, card) => <div data-testid={`wrap-${event.id}`}>{card}</div>}
+        sentinelRef={vi.fn()}
+        isFetchingNextPage={false}
+        loadingMoreLabel="Loading more..."
+        endOfListLabel="End"
+      />
+    );
+    expect(screen.getByTestId('wrap-1')).toHaveTextContent('Summer Fest');
+    expect(screen.getByTestId('wrap-2')).toHaveTextContent('Winter Fest');
   });
 
   it('renders success grid and derives schedules correctly (main schedule, then fallback)', () => {
@@ -112,6 +150,7 @@ describe('EventListView', () => {
         sentinelRef={vi.fn()}
         isFetchingNextPage={false}
         loadingMoreLabel="Loading more..."
+        endOfListLabel="You've reached the end of the list."
       />
     );
 
@@ -139,6 +178,7 @@ describe('EventListView', () => {
         sentinelRef={vi.fn()}
         isFetchingNextPage={false}
         loadingMoreLabel="Loading more..."
+        endOfListLabel="You've reached the end of the list."
       />
     );
 
@@ -159,6 +199,7 @@ describe('EventListView', () => {
         sentinelRef={sentinelRef}
         isFetchingNextPage={true}
         loadingMoreLabel="Loading more..."
+        endOfListLabel="You've reached the end of the list."
       />
     );
 
@@ -176,6 +217,7 @@ describe('EventListView', () => {
         sentinelRef: vi.fn(),
         isFetchingNextPage: false,
         loadingMoreLabel: 'Loading more...',
+        endOfListLabel: "You've reached the end of the list.",
       };
       const originalWidth = window.innerWidth;
       const columnsAt = (width: number, mode: 1 | 2) => {
@@ -221,6 +263,7 @@ describe('EventListView', () => {
           sentinelRef={vi.fn()}
           isFetchingNextPage={false}
           loadingMoreLabel="Loading more..."
+          endOfListLabel="You've reached the end of the list."
         />
       );
       const grid = container.querySelector('[data-grid-container-layout="masonry"]') as HTMLElement;
@@ -237,6 +280,7 @@ describe('EventListView', () => {
           sentinelRef={vi.fn()}
           isFetchingNextPage={false}
           loadingMoreLabel="Loading more..."
+          endOfListLabel="You've reached the end of the list."
         />
       );
 
@@ -270,6 +314,7 @@ describe('EventListView', () => {
           sentinelRef={vi.fn()}
           isFetchingNextPage={false}
           loadingMoreLabel="Loading more..."
+          endOfListLabel="You've reached the end of the list."
         />
       );
 
@@ -323,6 +368,7 @@ describe('EventListView', () => {
           sentinelRef={vi.fn()}
           isFetchingNextPage={false}
           loadingMoreLabel="Loading more..."
+          endOfListLabel="You've reached the end of the list."
         />
       );
 
@@ -365,6 +411,7 @@ describe('EventListView', () => {
           sentinelRef={vi.fn()}
           isFetchingNextPage={false}
           loadingMoreLabel="Loading more..."
+          endOfListLabel="You've reached the end of the list."
         />
       );
 
@@ -409,6 +456,7 @@ describe('EventListView', () => {
             sentinelRef={vi.fn()}
             isFetchingNextPage={false}
             loadingMoreLabel="Loading more..."
+            endOfListLabel="You've reached the end of the list."
           />
         </ScopedLocaleProvider>
       );
@@ -444,6 +492,7 @@ describe('EventListView', () => {
           sentinelRef={vi.fn()}
           isFetchingNextPage={false}
           loadingMoreLabel="Loading more..."
+          endOfListLabel="You've reached the end of the list."
         />
       );
 
@@ -474,6 +523,7 @@ describe('EventListView', () => {
           sentinelRef={vi.fn()}
           isFetchingNextPage={false}
           loadingMoreLabel="Loading more..."
+          endOfListLabel="You've reached the end of the list."
         />
       );
 
@@ -515,6 +565,7 @@ describe('EventListView', () => {
           sentinelRef={vi.fn()}
           isFetchingNextPage={false}
           loadingMoreLabel="Loading more..."
+          endOfListLabel="You've reached the end of the list."
         />
       );
 
@@ -540,6 +591,7 @@ describe('EventListView', () => {
           sentinelRef={vi.fn()}
           isFetchingNextPage={false}
           loadingMoreLabel="Loading more..."
+          endOfListLabel="You've reached the end of the list."
         />
       );
 
@@ -556,6 +608,7 @@ describe('EventListView', () => {
           sentinelRef={vi.fn()}
           isFetchingNextPage={false}
           loadingMoreLabel="Loading more..."
+          endOfListLabel="You've reached the end of the list."
         />
       );
 
@@ -572,6 +625,7 @@ describe('EventListView', () => {
           sentinelRef={vi.fn()}
           isFetchingNextPage={false}
           loadingMoreLabel="Loading more..."
+          endOfListLabel="You've reached the end of the list."
         />
       );
 
@@ -591,6 +645,7 @@ describe('EventListView', () => {
           sentinelRef={vi.fn()}
           isFetchingNextPage={false}
           loadingMoreLabel="Loading more..."
+          endOfListLabel="You've reached the end of the list."
         />
       );
 
@@ -598,6 +653,34 @@ describe('EventListView', () => {
       expect(grid).toHaveClass('gap-x-2');
       expect(grid).toHaveClass('gap-y-6');
       expect(grid).not.toHaveClass('gap-2');
+    });
+  });
+
+  // Story 15.3: the History page stacks one list per day and keeps the footer (sentinel, spinner, end line) under the last list only.
+  describe('showListFooter (Story 15.3)', () => {
+    const props = {
+      status: 'success' as const,
+      events: mockEvents,
+      emptyState: <div>Empty</div>,
+      getCardProps: () => ({}),
+      isFetchingNextPage: false,
+      loadingMoreLabel: 'Loading more...',
+      endOfListLabel: "You've reached the end of the list.",
+    };
+
+    it('renders the sentinel and the end-of-list line by default', () => {
+      const sentinelRef = vi.fn();
+      render(<EventListView {...props} sentinelRef={sentinelRef} hasNextPage={false} />);
+      expect(screen.getByText(/reached the end of the list/)).toBeInTheDocument();
+      expect(sentinelRef).toHaveBeenCalledWith(expect.any(Element));
+    });
+
+    it('leaves the sentinel, the spinner and the end line out when showListFooter is false', () => {
+      const sentinelRef = vi.fn();
+      render(<EventListView {...props} sentinelRef={sentinelRef} isFetchingNextPage hasNextPage showListFooter={false} />);
+      expect(screen.queryByText(/reached the end of the list/)).toBeNull();
+      expect(screen.queryByText('Loading more...')).toBeNull();
+      expect(sentinelRef).not.toHaveBeenCalledWith(expect.any(Element));
     });
   });
 });

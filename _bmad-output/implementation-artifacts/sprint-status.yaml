@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-07-29T02:58:30Z
-last_updated: 2026-12-24T07:57:53Z
+last_updated: 2026-12-31T06:27:28Z
 project: festgrid
 project_key: NOKEY
 tracking_system: file-system
@@ -800,7 +800,7 @@ development_status:
   # Story 0.28 (packages/ui shadcn/Radix setup, shared with Story 1.3g's WeekPicker,
   # not re-split here) plus this story's own shadcn badge addition (single-consumer,
   # added directly in this story rather than expanding 0.28's shared scope).
-  1-5-filter-events-by-type-and-category: review
+  1-5-filter-events-by-type-and-category: done
   # Reopened 2026-08-25 via bmad-correct-course: EventDetailViewProps gains
   # videoUrl/videoAlt; EventImage gains a video-capable sibling/variant
   # (<video autoPlay muted loop playsInline>) rendered in place of the image
@@ -956,7 +956,7 @@ development_status:
   # epics.md section added (Story 1.6g), positioned as the next lettered
   # suffix in the 1.6 family, immediately before Story 1.6.
   1-6g-event-detail-hashtags: review
-  1-6-view-event-details: review
+  1-6-view-event-details: done
   1-7a-build-the-reusable-blockingloader-component: review
   1-7-user-signup-and-login-with-google: review
   1-8-setup-posthog-analytics: review
@@ -2605,19 +2605,24 @@ development_status:
   11-24-shadow-run-label-a-sample-before-reading-the-log-decide-the-tier-merge-switch: backlog
   11-25-show-the-event-detail-page-body-description-highlight-list-dummy-date-sentence-and-stage-labels: done
   # Added 2026-12-21 (CC-261221-kjd, sprint-change-proposal-2026-12-21-activity-type-and-parenting-nature-categories.md): the ACTIVITY type and the PARENTING and NATURE_AND_ADVENTURE categories. 11.26 stays unused.
-  11-27-add-the-activity-type-and-the-parenting-and-nature-and-adventure-categories-through-the-replay-gate: in-progress
-  11-28-offer-the-activity-type-and-the-new-categories-in-the-web-filters-and-the-correction-form: backlog
-  11-29-backfill-the-type-and-categories-of-active-events-by-a-targeted-re-read: backlog
-  # Added 2026-12-23 (CC-261223-ed3, sprint-change-proposal-2026-12-23-dedup-core-name-clue.md): the core event name as a dedup name clue, capped at mid; 11.32 measures and routes the registration and announcement pairs.
+  11-27-add-the-activity-type-and-the-parenting-and-nature-and-adventure-categories-through-the-replay-gate: done
+  11-28-offer-the-activity-type-and-the-new-categories-in-the-web-filters-and-the-correction-form: done
+  11-29-backfill-the-type-and-categories-of-active-events-by-a-targeted-re-read: done
+  # Added 2026-12-23 (CC-261223-ed3, sprint-change-proposal-2026-12-23-dedup-core-name-clue.md): the core event name as a dedup name clue; 11.32 measures and routes the registration and announcement pairs.
   11-30-score-the-core-event-name-as-a-dedup-name-clue-in-shadow-mode: done
   11-31-label-a-sample-of-core-name-lifts-before-reading-the-log-decide-the-switch-then-scan-old-pairs: backlog
   11-32-measure-core-names-and-registration-and-announcement-pairs-read-only-label-a-sample-route-the-merge-or-link-decision: done
-  # Added 2026-12-23 (CC-261223-j4n, sprint-change-proposal-2026-12-23-month-only-event-dates.md): month-only dates stored with schedules.date_precision, kept out of day filters, matched later by rule M (capped at mid).
-  11-33-store-month-only-dates-with-a-precision-marker-and-keep-them-out-of-day-filters-day-matching-and-notifications: in-progress
-  11-34-extract-month-only-dates-as-month-precision-through-the-replay-gate: backlog
-  11-35-match-month-placeholders-and-real-dates-in-shadow-mode-rule-m: backlog
-  11-36-measure-month-range-rows-invented-first-of-month-days-and-roundup-name-quality-read-only: backlog
+  # Added 2026-12-23 (CC-261223-j4n, sprint-change-proposal-2026-12-23-month-only-event-dates.md): month-only dates stored with schedules.date_precision, kept out of day filters, matched later by rule M.
+  11-33-store-month-only-dates-with-a-precision-marker-and-keep-them-out-of-day-filters-day-matching-and-notifications: done
+  11-34-extract-month-only-dates-as-month-precision-through-the-replay-gate: done
+  11-35-match-month-placeholders-and-real-dates-in-shadow-mode-rule-m: done
+  11-36-measure-month-range-rows-invented-first-of-month-days-and-roundup-name-quality-read-only: done
   11-37-label-a-sample-of-month-rule-pairs-before-reading-the-log-decide-the-switch-scan-stored-pairs: backlog
+  # Added 2026-12-25 (CC-261225-sda, sprint-change-proposal-2026-12-25-public-service-event-type.md): the Public Service type, set from the post-extraction call.
+  11-38-measure-how-precisely-the-post-extraction-call-can-tell-a-public-service-post-read-only-poc: done
+  11-39a-let-the-replay-gate-ab-a-second-call-change: done
+  11-39-add-the-public-service-type-set-from-the-post-extraction-call-through-the-replay-gate: done
+  11-40-offer-the-public-service-type-in-the-web-filters-and-the-correction-form: done
   epic-11-retrospective: optional
   epic-12: in-progress
   12-1-store-registration-links-in-their-own-table: done
@@ -2625,9 +2630,9 @@ development_status:
   12-1a-show-registration-options-in-the-moderator-re-extract-preview: done
   # Added 2026-12-02 (owner answer at Story 12.1 creation): the local backfill of options for existing events.
   12-1b-backfill-registration-options-for-existing-active-events: done
-  # Added 2026-12-17 (CC-261217-njt, sprint-change-proposal-2026-12-17-registration-link-rule.md): the registration-link rule without a host gate.
+  # Added 2026-12-17 (CC-261217-njt, sprint-change-proposal-2026-12-17-registration-link-rule.md): the registration-link rule.
   12-1c-pick-registration-links-by-label-path-and-platform-hints: done
-  12-2-decode-qr-codes-into-registration-links-behind-the-memory-gate: backlog
+  12-2-decode-qr-codes-into-registration-links-behind-the-memory-gate: done
   12-3-read-registration-options-through-a-separate-uncached-query-that-returns-safe-descriptors-only: done
   # Added 2026-12-17 (CC-261217-njt): the caution mark for shorteners and link hubs; 12.5a waits for it.
   12-3a-mark-a-registration-option-whose-destination-hides-its-target: done
@@ -2640,20 +2645,64 @@ development_status:
   # Added 2026-12-04 (owner, Gate 2 of 12.5): the registration read and the Register button. Waits for 12.1b.
   12-5a-read-the-registration-options-and-show-the-register-call-to-action-in-the-bar: done
   # Resliced 2026-12-12 (sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md): 12.6 absorbs 12.7, 12.8 absorbs 12.9, 12.10 absorbs 12.11z.
-  12-6-open-a-sheet-for-several-registration-options-and-show-the-tiers-and-the-from-price-beside-the-buttons: in-progress
+  12-6-open-a-sheet-for-several-registration-options-and-show-the-tiers-and-the-from-price-beside-the-buttons: done
   12-8-detect-registration-phones-deterministically-scrub-free-text-and-delete-them-after-the-event: done
   # Added 2026-12-20 (owner, Gate 1 of Story 12.8): the 30-day caption blank, which the epic called existing.
   12-8a-blank-post-captions-30-days-after-their-events-end: done
   12-10-add-whatsapp-and-phone-actions-with-a-message-preview-revealed-on-action-and-the-go-ratchet: done
   epic-12-retrospective: optional
   # Added 2026-12-12 (sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md, Part C): Event Groups.
-  epic-13: backlog
-  13-1-add-event-groups-with-detectors-behind-switches-and-moderator-review-actions: backlog
+  epic-13: in-progress
+  13-1-add-event-groups-with-detectors-behind-switches-and-moderator-review-actions: done
   13-2-hide-logistics-activities-behind-their-main-event-in-discovery-behind-a-switch-and-a-blind-check: backlog
   13-3-split-existing-multi-place-events-and-backfill-groups: backlog
   13-4-show-a-series-once-in-discovery-the-n-locations-card-the-group-page-and-the-part-of-label: backlog
   13-5-send-one-notification-per-group-and-source-post: backlog
   epic-13-retrospective: optional
+  epic-15: in-progress
+  15-1-rank-and-merge-discovery-buckets-in-one-pure-module: done
+  15-2-add-the-discovery-tables-settings-and-the-server-switch: done
+  15-3-record-viewed-events-and-show-them-on-a-history-page: done
+  15-4-read-discovery-through-the-discovery-query: done
+  15-5-build-and-refresh-a-personal-bucket-within-limits: done
+  15-6-give-signed-out-visitors-a-shared-fresh-order: done
+  15-7-show-the-personal-order-on-the-discovery-page: done
+  15-8-dismiss-events-with-not-interested: done
+  15-9-move-discovered-events-down-and-add-the-next-batch: done
+  15-10-control-personalization-in-settings: done
+  15-11-run-the-daily-rebuild: done
+  15-12-rebuild-frequent-users-daily-and-give-returning-users-a-merged-list: done
+  epic-15-retrospective: optional
+  # Added 2026-12-25: Scout (PRD 3.23, FR157 to FR166; spine AD-70 to AD-75; planning-artifacts/scout-shared-contracts.md).
+  epic-16: done
+  16-1-fix-the-scout-data-structure-tables-and-shared-types: done
+  16-2-sort-events-by-start-time-inside-a-day: done
+  16-3-tell-clients-when-the-event-catalogue-has-changed: done
+  16-4-turn-saved-filters-into-one-safe-condition: done
+  16-5-show-one-coming-soon-popup-and-record-interest: done
+  16-6-save-scout-filters-for-the-account: done
+  16-7-choose-where-a-filter-looks: done
+  16-8-create-and-edit-a-filter: done
+  16-9-keep-the-list-on-the-device-and-re-check-it: done
+  16-10-show-the-scout-page: done
+  16-11-ask-for-notifications-per-filter-with-a-bell: done
+  16-12-put-scout-in-the-navigation-and-give-the-feed-to-moderators: done
+  epic-16-retrospective: optional
+
+  epic-17: done
+  17-1-require-consent-on-a-screen-after-the-first-sign-in: done
+  17-1a-show-the-consent-screen-and-opt-in-on-the-web: done
+  17-2-reset-analytics-on-sign-out: done
+  17-3-harden-what-a-technical-audience-will-probe: done
+  17-4-check-capacity-and-plan-limits: done
+  epic-17-retrospective: optional
+  # Added 2026-12-30: Search and Filter Redesign (PRD 3.25, FR170 to FR173; spine AD-77 to AD-79).
+  epic-18: backlog
+  18-1-answer-a-text-search-over-every-schedule-name-and-performer: in-progress
+  18-2-find-an-event-by-a-schedule-name-and-choose-a-day: backlog
+  18-4-open-search-from-the-header-and-filter-in-one-panel: backlog
+  18-5-make-filters-easy-to-choose-and-offer-the-ai-filter: backlog
+  epic-18-retrospective: optional
 
 action_items:
   - id: correct-course-2026-09-02-1

@@ -89,17 +89,17 @@ const full: EventDetailViewProps = {
 const view = (over: Partial<EventDetailViewProps> = {}) => render(<EventDetailView {...full} {...over} />);
 
 describe('EventDetailView page body (Story 11.25)', () => {
-  it('PB1: renders one column in the order title, hashtags (owner decision 2026-12-21), highlight, About, Information, Schedule, Sources, related', () => {
+  it('PB1: renders one column in the order title, highlight, About, Information, Schedule, Sources, hashtags (owner request 2026-12-24: under the Sources header), related', () => {
     view({ endedNotice: 'This event has ended.' });
     const order = [
       screen.getByText('This event has ended.'),
       screen.getByRole('heading', { level: 1 }),
-      screen.getByRole('list', { name: 'Hashtags' }),
       screen.getByRole('region', { name: 'Highlights' }),
       screen.getByRole('heading', { name: 'About this event' }),
       screen.getByRole('heading', { name: 'Information and files' }),
       screen.getByRole('heading', { name: 'Schedule and stages' }),
       screen.getByRole('heading', { name: 'Sources' }),
+      screen.getByRole('list', { name: 'Hashtags' }),
       screen.getByRole('region', { name: 'Related events' }),
     ];
     for (let i = 1; i < order.length; i++) {
@@ -107,11 +107,49 @@ describe('EventDetailView page body (Story 11.25)', () => {
     }
   });
 
+  it('Part B: the price section sits between About and Information, and is omitted without a tiers prop', () => {
+    const tiersSection = {
+      rows: [{ id: '0', label: 'Early bird', conditions: null, priceText: 'Rp50.000', lowConfidence: false, group: 'active' as const }],
+      fromPriceText: 'From Rp50.000',
+      labels: { pricesHeading: 'Price', pricesVendorGroup: 'V', pricesEndedGroup: 'E', pricesEndedBadge: 'B', pricesFree: 'F', pricesLowConfidenceMark: 'M', pricesShowAll: (n: number) => `All ${n}`, pricesShowLess: 'Less' },
+    };
+    view({ tiersSection });
+    const order = [screen.getByRole('heading', { name: 'About this event' }), screen.getByRole('heading', { name: 'Price' }), screen.getByRole('heading', { name: 'Information and files' }), screen.getByRole('heading', { name: 'Schedule and stages' })];
+    for (let i = 1; i < order.length; i++) expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING, `block ${i}`).toBeTruthy();
+    cleanup();
+    view({ tiersSection: null });
+    expect(screen.queryByRole('heading', { name: 'Price' })).toBeNull();
+  });
+
   it('PB1: no media/details grid, and no poster or embed above the title or anywhere before the expand', () => {
     const { container } = view({ imageUrl: 'https://example.com/p.jpg', instagramEmbedStatus: 'AVAILABLE', instagramEmbedHtml: '<blockquote class="instagram-media">x</blockquote>' });
     expect(container.querySelector('img')).toBeNull();
     expect(container.innerHTML).not.toContain('instagram-media');
     expect(container.innerHTML).not.toContain('lg:grid-cols-5');
+  });
+
+  it('hashtags: one chip row directly under the Sources header, above the first source row (owner request 2026-12-24)', () => {
+    view({ hashtags: ['festival-contoh', 'kampung-contoh'] });
+    const sources = screen.getByRole('heading', { name: 'Sources' }).closest('section') as HTMLElement;
+    const list = within(sources).getByRole('list', { name: 'Hashtags' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+    const firstRow = sources.querySelector('ol > li') as HTMLElement;
+    expect(list.compareDocumentPosition(firstRow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // none left in the title block
+    const header = screen.getByRole('heading', { level: 1 }).closest('header') as HTMLElement;
+    expect(within(header).queryByRole('list', { name: 'Hashtags' })).toBeNull();
+  });
+
+  it('hashtags without any source post still draw the Sources section, with the chips and no count badge', () => {
+    view({ hashtags: ['festival-contoh'], originalPostUrl: null, sourcePostUrl: null, imageUrl: null, imageFallbackUrl: null, videoUrl: null, coauthors: [], sourcePosts: undefined });
+    const sources = screen.getByRole('heading', { name: 'Sources' }).closest('section') as HTMLElement;
+    expect(within(sources).getByRole('list', { name: 'Hashtags' })).toBeInTheDocument();
+    expect(sources.querySelector('ol')).toBeNull();
+  });
+
+  it('source posts without hashtags: no hashtag list', () => {
+    view({ hashtags: [] });
+    expect(screen.queryByRole('list', { name: 'Hashtags' })).toBeNull();
   });
 
   it('every block is omitted without data', () => {

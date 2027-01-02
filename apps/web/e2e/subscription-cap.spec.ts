@@ -8,9 +8,12 @@ import { test, expect, type Locator, type Page } from '@playwright/test';
  * here. So these specs answer the `SubscribeToAccount` GraphQL operation with the typed refusal through `page.route` and never let the request
  * reach the server. The server side of the refusal, including the moderator exemption, is Story 10.3's real-Postgres suite; what this proves
  * is the screen: the numbers, the Upgrade button, the focus and the wording in English and Indonesian.
+ *
+ * Account Settings is for moderators only (2026-12-25), so the specs sign in as the moderator. A real moderator is exempt from the cap; the
+ * refusal is routed, so these specs still prove the screen.
  */
 
-const userState = process.env.E2E_AUTH_USER_STORAGE_STATE;
+const moderatorState = process.env.E2E_AUTH_MODERATOR_STORAGE_STATE;
 
 /** Answers every SubscribeToAccount call with `body` and lets everything else through. Returns the number of intercepted calls. */
 async function routeSubscribe(page: Page, body: Record<string, unknown>): Promise<{ calls: () => number }> {
@@ -48,8 +51,8 @@ async function submitHandle(dialog: Locator, placeholder: string) {
 }
 
 test.describe('Subscription cap refusal, Subscribe dialog', () => {
-  test.skip(!userState, 'Set E2E_FAKE_AUTH=1 (or E2E_AUTH_USER_STORAGE_STATE) to run the signed-in cap flow.');
-  if (userState) test.use({ storageState: userState });
+  test.skip(!moderatorState, 'Set E2E_FAKE_AUTH=1 (or E2E_AUTH_MODERATOR_STORAGE_STATE) to run the signed-in cap flow.');
+  if (moderatorState) test.use({ storageState: moderatorState });
 
   test('a refused subscribe shows the notice with the numbers and the Upgrade button, in place of Subscribe', async ({ page }) => {
     const route = await routeSubscribe(page, CAP_REFUSAL);

@@ -9,6 +9,7 @@ import { SUPPORTED_PLATFORMS, parseSocialMediaAccountHandle } from '@festgrid/do
 import { getPlatformDisplayName } from '@festgrid/domain/scraper';
 import { useGetMySubscriptionsQuery, useSubscribeToAccountMutation } from '@/generated/graphql';
 import { graphqlClient } from '@/lib/graphql-client';
+import { useAuthSession } from '@/components/providers/auth-session-provider';
 import { useQueryClient } from '@tanstack/react-query';
 import { ClientError } from 'graphql-request';
 import { useSubscriptionCapRefusal } from '@/features/subscriptions/use-subscription-cap-refusal';
@@ -21,7 +22,8 @@ export function OnboardingSubscribeStep() {
   const { setStepCompleted } = useWizardStep();
   const queryClient = useQueryClient();
 
-  const { data: subscriptionsData, isLoading: isLoadingSubscriptions } = useGetMySubscriptionsQuery(graphqlClient);
+  const { session } = useAuthSession();
+  const { data: subscriptionsData, isLoading: isLoadingSubscriptions } = useGetMySubscriptionsQuery(graphqlClient, undefined, { enabled: !!session });
   const { mutateAsync: subscribeToAccount, isPending: isSaving } = useSubscribeToAccountMutation(graphqlClient);
 
   const [platform, setPlatform] = useState<string>(SUPPORTED_PLATFORMS[0]);

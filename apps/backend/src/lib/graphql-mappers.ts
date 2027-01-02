@@ -13,6 +13,7 @@ import type {
   accountVotes,
   embedDomains,
   schedules,
+  userSettings,
   unprocessedScraperPayloads,
 } from '@festgrid/database';
 import type { OptimizedRow } from '@festgrid/graphql-select';
@@ -46,6 +47,8 @@ export type EventParent = OptimizedRow<typeof events> & {
   originalPostUrl?: string | null;
   publishedAt?: Date | string | null;
   isImageStorageOptedIn?: boolean | null;
+  /** Story 12.6 Part B: the event's resolved timezone, selected only when `Event.fromPrice` is requested (see `EVENT_FIELD_DEPENDENCIES`). */
+  fromPriceTimezone?: string | null;
   schedules?: ScheduleParent[];
   // Resolver-internal marker set by the windowed `Query.events` branch (never exposed in the schema).
   __schedulesPreloaded?: ScheduleParent[];
@@ -75,6 +78,8 @@ export type AccountVoteParent = WithTimestamps<OptimizedRow<typeof accountVotes>
 export type EventLinkDescriptorParent = { eventId: string | undefined; url: string; label?: string };
 /** A registration option descriptor as `Query.registrationOptions` hands it on: the event name (a WHATSAPP option with a number only) for the `whatsAppMessage` field, not a schema field. */
 export type RegistrationOptionDescriptorParent = import('@festgrid/domain/events').RegistrationOptionDescriptor & { whatsAppEventName?: string | null };
+/** A `user_settings` row (dates already ISO strings, or `Date` from the store). `personalizationAvailable` is computed by a field resolver (Story 15.4), not stored. */
+export type UserSettingsParent = Omit<typeof userSettings.$inferSelect, 'createdAt' | 'updatedAt'> & { createdAt: Date | string; updatedAt: Date | string };
 export type EmbedDomainParent = WithTimestamps<OptimizedRow<typeof embedDomains>>;
 
 /** One ranked account: the profile is loaded by the `profile` field resolver when it is not already attached. */
@@ -92,3 +97,24 @@ export type CoordinatesParent = { lat?: number; lng?: number; latitude?: number;
 /** A stored unprocessed scraper payload; its `context` column is untyped JSON read by `PayloadContext`. */
 export type UnprocessedScraperPayloadParent = OptimizedRow<typeof unprocessedScraperPayloads> & { id: string };
 export type PayloadContextParent = { source?: string | null };
+
+/**
+ * Story 13.1 (AD-63): an event group as the moderator resolvers build it: the group row's fields plus its members and anchor already
+ * loaded as `Event` rows (one batched query per page). No series key, core name or activity type is ever carried.
+ */
+export type EventGroupParent = {
+  id: string;
+  name: string;
+  kind: 'SERIES' | 'PROGRAMME' | 'ACTIVITY';
+  status: 'ACTIVE' | 'DISSOLVED';
+  source: 'SERIES_EXACT' | 'SERIES_CONTAINMENT' | 'SERIES_CROSS_ACCOUNT' | 'PROGRAMME_TITLE' | 'ACTIVITY_TYPE';
+  confidence: number;
+  windowStartDate: string | null;
+  windowEndDate: string | null;
+  needsReview: boolean;
+  reviewedAt: Date | null;
+  createdAt: Date;
+  memberCount: number;
+  anchorEvent: EventParent | null;
+  members: EventParent[];
+};

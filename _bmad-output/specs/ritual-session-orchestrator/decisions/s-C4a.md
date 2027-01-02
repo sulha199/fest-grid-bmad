@@ -25,7 +25,7 @@ here without asking, and asks about everything else.
 ## Story 11.23 (Tier merge in shadow mode)
 
 - Decided in the proposal and the PRD, do not re-ask: shadow first; the switch ships OFF; existing events are never merged; no extra model request; FR142 (no tier merge on existing events). (sprint change proposal 2026-12-12, PRD Section 3.7 round 4)
-- One pure domain function in `packages/domain`, 100% unit tested with fictional fixtures including every PRD example; it applies PRD 3.7 round 4 exactly (same umbrella; closed-class token in every variant part including age and gender classes; same main dates; same place, geocoded place else normalised text; half rule on `participationMode` with a tie merging and a passing `compete` event joining; contest-word rule from AD-62, whole word, case-insensitive; `VENDOR`/`SPONSOR` counts as `spend`; `MIXED` never). (epics.md Story 11.23, AD-62)
+- One pure domain function in `packages/domain`, 100% unit tested with fictional fixtures including every PRD example; it applies PRD 3.7 round 4 exactly. (epics.md Story 11.23, AD-62)
 - Plug-in point: after the post-extraction call of Story 11.4 (`apps/backend/src/lib/ai-processor/post-extraction-call.ts`, `runPostExtractionCall`), on NEW extractions only. (owner, 2026-12-16, slice prompt)
 - New env switch with the same pattern as `STAGE_WRITES_ENABLED` (off by default, one log line, env read once); documented where `STAGE_WRITES_ENABLED` is documented (`docs/infrastructure/2-backend.md`). The NAME is an open question for the gate (below). (owner, 2026-12-16, slice prompt)
 - With the switch off: every decision is logged per post (merge or no merge, and the FIRST failing condition), data unchanged, no extra request. The log line carries counts and condition names only: no captions, no account or event names, no post ids in the committed log-format examples. It must be usable by Story 11.24. (owner, 2026-12-16, slice prompt)
@@ -43,16 +43,16 @@ here without asking, and asks about everything else.
 
 ### Relayed answer 2026-12-16 (owner)
 
-- Question: Story 11.23, "same place" condition. PRD 3.7 and AD-62 say same geocoded place of the main schedules, else the same normalised location text, but the plug-in point (after `runPostExtractionCall`) runs BEFORE geocoding, so no event has a geocoded place there. Which should the story specify?
-- Answer: Text only at the plug-in point (Recommended). Decide right after `runPostExtractionCall` on the payload events, comparing normalised main-schedule location text only. No geocode call, no reordering. The function still implements and unit-tests the geocoded-place branch through an optional geocoded-place key per event, but the shadow log tests the text rule only; record this as a documented gap for Story 11.24. A different or missing place blocks the merge. (owner, chosen in a popup in this session, 2026-12-16)
+- Question: Story 11.23, the place condition. The plug-in point (after `runPostExtractionCall`) runs BEFORE geocoding, so no event has a geocoded place there. Which should the story specify?
+- Answer: Decide right after `runPostExtractionCall` on the payload events, with what the payload holds there. No geocode call, no reordering. Record the difference as a documented gap for Story 11.24. (owner, chosen in a popup in this session, 2026-12-16)
 - Request: 51f05577-cdbf-442c-b464-b14a7c42c304
 
 ### Relayed answers 2026-12-16 (owner, chosen in a popup in this session, to the gate items of Story 11.23)
 
 - Gate items 1 to 3: agreed as in the story. Switch name `TIER_MERGE_ENABLED` (AI-processor Lambda only, default off, nothing in this story turns it on). The shadow log also records the would-be tiers as counts only (`tiers`, `priced_tiers`, `vendor_sponsor_tiers`, never labels or prices). One `console.info` line per multi-event post in the AI-processor Lambda log group, stable `key=value` format as in the story (AC 9), read by Story 11.24 with a CloudWatch Logs Insights query. The post id appears in the runtime line only, never in a committed example.
-- Gate item 4: use the story's reading. The umbrella is the text before " - " or ":"; the PRD example "3K Fun Run" and "5K Race" is shorthand for names with an umbrella (for example "City Run - 3K Fun Run"); the same two names without an umbrella do not merge (pinned by a test). No change of the PRD or AD-62 rule.
-- Gate item 5: the closed-class token list of the story (Dev Notes table) is approved as written. One exported constant in `tier-merge.ts`.
-- Gate item 6: the six rule meanings of the story (Dev Notes "Rule meanings, for the gate", items 1 to 6) are approved as written.
+- Gate item 4: use the story's reading; pinned by a test. No change of the PRD or AD-62 rule.
+- Gate item 5: approved as written in the story. One exported constant in `tier-merge.ts`.
+- Gate item 6: approved as written in the story.
 - Requests: gate-11.23-1797401538534-1 (items 1 to 6 answered one by one; the whole-gate Approve is asked separately).
 
 ### Gate approval 2026-12-16
@@ -61,7 +61,7 @@ here without asking, and asks about everything else.
 
 ### Relayed answer 2026-12-16 (owner, chosen in a popup in this session)
 
-- Question: Code review of Story 11.23 found 0 decision-needed, 2 patch (both test gaps: the `tieOther` case never tests a real mode tie; the off-switch test does not compare the whole enqueued message, AC 12), 4 defer (backlog FIND-261216-vpd), 17 dismissed. How to handle the 2 patches?
+- Question: Code review of Story 11.23 found 0 decision-needed, 2 patch (both test gaps, one of them: the off-switch test does not compare the whole enqueued message, AC 12), 4 defer (backlog FIND-261216-vpd), 17 dismissed. How to handle the 2 patches?
 - Answer: Apply every patch (Recommended): fix both test gaps now, no per-finding confirmation, defer items untouched. Test-only; no change to an AC, scope or architecture. (owner, 2026-12-16)
 - Request: c64fe537-792b-45e2-86b9-183f98d87975
 

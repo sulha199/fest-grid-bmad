@@ -1,3 +1,5 @@
+import { isRealCalendarDay } from '@festgrid/domain/events';
+
 export const DATE_FORMAT_OPTIONS: Intl.DateTimeFormatOptions = {
   month: 'short',
   day: 'numeric',
@@ -229,6 +231,8 @@ export interface EventStatusLabels {
   statusInHours?: string;
   statusInDays?: string;
   statusUpcoming?: string;
+  /** Story 11.33: the pill of a `month` row during its month (`EventCardCompact` with a `monthDate`). */
+  statusThisMonth?: string;
 }
 
 /**
@@ -664,7 +668,26 @@ export function computeRelatedEventDateBox(
   return { month, day, tillLabel: started && endDayDiff > 0 ? tillLabel : '' };
 }
 
+/**
+ * Story 11.33 part B: the date box of a `month` row on the compact card: the short month name and the year ("MEI" / "2027"), never the
+ * first day of the month as if it were a day. `null` for a value that is not a real day (the caller then keeps the normal date box).
+ */
+export function computeMonthDateBox(locale: string, month: string | null | undefined): { month: string; day: string } | null {
+  if (!isRealCalendarDay(month)) return null;
+  try {
+    const date = new Date(`${month}T00:00:00Z`);
+    return {
+      month: new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' }).format(date),
+      day: new Intl.DateTimeFormat(locale, { year: 'numeric', timeZone: 'UTC' }).format(date),
+    };
+  } catch {
+    return null;
+  }
+}
+
 interface RelatedEventSchedule {
+  /** Story 11.33: a `month` row is never "happening now" (its first day is a placeholder). Absent means `day`. */
+  datePrecision?: string | null;
   eventStartDate: string;
   eventStartTime?: string | null;
   eventEndDate?: string | null;
@@ -687,7 +710,7 @@ export function selectAndSortRelatedEvents<T extends RelatedEventSchedule>(
       const start = combineDateTime(event.eventStartDate, event.eventStartTime, timezone);
       const end = combineDateTime(event.eventEndDate ?? event.eventStartDate, event.eventEndTime, timezone);
       const ended = getCalendarDayDifference(today, getLocalDateInTimezone(end, timezone)) < 0;
-      const happening = !ended && now.getTime() >= start.getTime();
+      const happening = !ended && event.datePrecision !== 'month' && now.getTime() >= start.getTime();
       return { event, start: start.getTime(), end: end.getTime(), ended, happening };
     })
     .filter((row) => !row.ended);
@@ -736,4 +759,50 @@ export function computeCalendarSegmentDateBoxContent(
   };
 }
 
+/**
+ * A schedule's date (and time) range as shown in the add-to-calendar dialog and sheet.
+ * Schedule dates/times are venue wall-clock values (`date` / `time` columns, e.g. "2026-10-12"
+ * and "19:00:00"), not instants. They are combined into one UTC-anchored Date and formatted
+ * with `timeZone: 'UTC'` so the browser's own timezone can neither shift the day nor invent a
+ * time of day for a date-only value.
+ */
+export function formatScheduleDateRange(
+  schedule: { eventStartDate: string; eventEndDate?: string | null; eventStartTime?: string | null; eventEndTime?: string | null },
+  locale: string | undefined,
+): string {
+  try {
+    const wallClockTime = /^(\d{1,2}):(\d{2})(?::\d{2})?$/;
+    const toWallClockDate = (date: string, time?: string | null): Date => {
+      const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(date) ? `${date}T00:00:00Z` : date);
+      const m = time ? wallClockTime.exec(time.trim()) : null;
+      if (m) {
+        d.setUTCHours(Number(m[1]), Number(m[2]), 0, 0);
+      }
+      return d;
+    };
+    const hasStartTime = !!schedule.eventStartTime && wallClockTime.test(schedule.eventStartTime.trim());
+    const hasEndTime = !!schedule.eventEndTime && wallClockTime.test(schedule.eventEndTime.trim());
+    const dateOptions: Intl.DateTimeFormatOptions = {
+      weekday: 'short',
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      timeZone: 'UTC',
+    };
+    const timeOptions: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' };
 
+    const startDate = toWallClockDate(schedule.eventStartDate, schedule.eventStartTime);
+    let dateString = new Intl.DateTimeFormat(locale, hasStartTime ? { ...dateOptions, ...timeOptions } : dateOptions).format(startDate);
+
+    if (schedule.eventEndDate && schedule.eventEndDate !== schedule.eventStartDate) {
+      const endDate = toWallClockDate(schedule.eventEndDate, schedule.eventEndTime);
+      dateString += ` - ${new Intl.DateTimeFormat(locale, hasEndTime ? { ...dateOptions, ...timeOptions } : dateOptions).format(endDate)}`;
+    } else if (hasEndTime && hasStartTime) {
+      dateString += ` - ${new Intl.DateTimeFormat(locale, timeOptions).format(toWallClockDate(schedule.eventStartDate, schedule.eventEndTime))}`;
+    }
+    return dateString;
+  } catch {
+    // Fallback if date is invalid
+    return schedule.eventStartDate;
+  }
+}

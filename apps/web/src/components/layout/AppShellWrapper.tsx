@@ -3,7 +3,9 @@
 import * as React from 'react';
 import { ReactNode } from 'react';
 import { usePathname, useRouter, Link } from '@/i18n/navigation';
-import { useTranslations } from 'next-intl';
+import { routing } from '@/i18n/routing';
+import { switchLocale } from '@/lib/switch-locale';
+import { useLocale, useTranslations } from 'next-intl';
 import { useAuthSession } from '@/components/providers/auth-session-provider';
 import { AppShell, NavKey, AmbientLocationBanner, isGeolocationCaptureFailure, PwaInstallBanner, PwaInstallIosModal } from '@festgrid/ui';
 import { Share, SquarePlus } from 'lucide-react';
@@ -14,7 +16,7 @@ import { useAmbientCapabilityAskSlot, AmbientCapabilityAskParticipant } from '@/
 import { useAmbientCapabilityAskSlotStore } from '@/lib/state/ambient-capability-ask-slot-store';
 import { useViewerLocation } from '@/lib/hooks/useViewerLocation';
 import { usePwaInstallPrompt } from '@/lib/hooks/usePwaInstallPrompt';
-import { usePostHog } from '@festgrid/analytics';
+import { usePostHog, isAnalyticsConfigured, requestAnalyticsChoice, useAnalyticsConsent } from '@festgrid/analytics';
 import { useJobsFinishedCount } from '@/features/jobs/use-jobs-notice';
 
 // Any route under /wizard is excluded from the PWA install banner (AC12) — not
@@ -28,11 +30,21 @@ const WIZARD_ROUTE_PREFIX = '/wizard';
 // it's inside a Suspense boundary bounded by loading.tsx.
 const MODAL_PREFETCH_WARMUP_SLUG = '__prefetch-warmup__';
 
+// Each language under its own name, never translated: a visitor who cannot read the current language still finds theirs.
+// The `Record` over the routing locales makes a new locale without a name a type error.
+const LANGUAGE_NAMES: Record<(typeof routing.locales)[number], string> = {
+  en: 'English',
+  id: 'Bahasa Indonesia',
+};
+const LANGUAGE_OPTIONS = routing.locales.map((code) => ({ code, label: LANGUAGE_NAMES[code] }));
+
 export function AppShellWrapper({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const locale = useLocale();
   const t = useTranslations('Nav');
   const tUserMenu = useTranslations('UserMenu');
+  const tHistory = useTranslations('HistoryPage');
   const tAmbientLocationBanner = useTranslations('AmbientLocationBanner');
   const tPwaInstallPrompt = useTranslations('PwaInstallPrompt');
   const posthog = usePostHog();
@@ -93,9 +105,12 @@ export function AppShellWrapper({ children }: { children: ReactNode }) {
   // priority order (index 0 highest) — 'location' before 'pwa-install', per
   // Story 0.39's fixed ordering (AC11). AC12 — never eligible on the
   // onboarding wizard route.
+  // FIND-261227-9k2: one question at a time. The asks wait until the analytics banner is answered (where there is one).
+  const analyticsConsent = useAnalyticsConsent();
+  const isAnalyticsQuestionOpen = isAnalyticsConfigured() && !analyticsConsent;
   const ambientAskParticipants: AmbientCapabilityAskParticipant[] = [
-    { id: 'location', canShow: canShowLocationAsk },
-    { id: 'pwa-install', canShow: canShowPwaInstallAsk && !isWizardRoute },
+    { id: 'location', canShow: !isAnalyticsQuestionOpen && canShowLocationAsk },
+    { id: 'pwa-install', canShow: !isAnalyticsQuestionOpen && canShowPwaInstallAsk && !isWizardRoute },
   ];
   const ambientAskWinnerId = useAmbientCapabilityAskSlot(ambientAskParticipants);
 
@@ -206,20 +221,30 @@ export function AppShellWrapper({ children }: { children: ReactNode }) {
 
   const labels: Record<NavKey, string> = {
     discover: t('discover'),
-    feed: t('feed'),
+    scout: t('scout'),
     favorites: t('favorites'),
     calendar: t('calendar'),
     login: t('login'),
+    menu: t('menu'),
   };
+
+  // The `/go/` pages are served in place by a route handler outside the locale segment: `/{locale}/go/...` does not exist, so no switch there.
+  const languageOptions = pathname.startsWith('/go/') ? [] : LANGUAGE_OPTIONS;
 
   const userMenuLabels = {
     profile: tUserMenu('profile'),
     locations: tUserMenu('locations'),
     aiFilters: tUserMenu('aiFilters'),
+    privacySettings: tUserMenu('privacySettings'),
     accountSettings: tUserMenu('accountSettings'),
     manualPostSelection: tUserMenu('manualPostSelection'),
     reports: tUserMenu('reports'),
     archive: tUserMenu('archive'),
+    // Story 16.12: the Feed is a moderator entry of the user menu, with a visible tag.
+    feed: tUserMenu('feed'),
+    moderatorMark: tUserMenu('moderatorMark'),
+    // Story 15.3: the entry text lives in the HistoryPage namespace (one owner for the history strings).
+    history: tHistory('menuLabel'),
     moderatorItems: tUserMenu('moderatorItems'),
     moderatorTools: tUserMenu('moderatorTools'),
     widgets: tUserMenu('widgets'),
@@ -228,6 +253,10 @@ export function AppShellWrapper({ children }: { children: ReactNode }) {
     jobsBadgeLabel: jobsFinishedCount > 0 ? tUserMenu('jobsBadgeLabel', { count: jobsFinishedCount }) : '',
     logout: tUserMenu('logout'),
     close: tUserMenu('close'),
+    language: tUserMenu('language'),
+    terms: tUserMenu('terms'),
+    privacy: tUserMenu('privacy'),
+    analyticsChoice: tUserMenu('analyticsChoice'),
   };
 
   return (
@@ -250,6 +279,10 @@ export function AppShellWrapper({ children }: { children: ReactNode }) {
         moderatorPendingLabel={moderatorPendingItemCount > 0 ? tUserMenu('moderatorPendingLabel', { count: moderatorPendingItemCount }) : undefined}
         onSignOut={signOut}
         userMenuLabels={userMenuLabels}
+        onOpenAnalyticsChoice={isAnalyticsConfigured() ? requestAnalyticsChoice : undefined}
+        languageOptions={languageOptions}
+        currentLanguage={locale}
+        onSelectLanguage={(code) => switchLocale(pathname, code)}
         resolveHref={(entry) => (entry.requiresApiKey && !hasApiKey ? `/wizard/onboarding/api-key?redirect=${encodeURIComponent(entry.href || '/')}` : entry.href || '/')}
       >
         {children}

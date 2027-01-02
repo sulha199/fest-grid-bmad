@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useEffect } from "react";
+import { useMemo } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { useInfiniteQuery, InfiniteData, useQueryClient } from "@tanstack/react-query";
 import { EventListView, useInfiniteScroll, EventDiscoveryPanel, PageContainer, AIFilterOverlay, BlockingLoader, formatLocalizedNearbyBadgeDistance, useListPaginationController, usePrefersReducedMotion } from "@festgrid/ui";
-import { EventCategory, EventType } from "@festgrid/shared-types";
-import { GetEventsDocument, GetEventsQuery, EventQueryConditionInput, useToggleFavoriteMutation, useGetMySubscriptionsQuery } from "@/generated/graphql";
+import { EventCategory, EventType, withoutHeldInputValues } from "@festgrid/shared-types";
+import { confirmFavorite } from "@/features/discovery/favorite-cache";
+import { GetEventsDocument, GetEventsQuery, EventQueryConditionInput, useToggleFavoriteMutation, useGetMySubscriptionsQuery, useMeQuery } from "@/generated/graphql";
 import { graphqlClient } from "@/lib/graphql-client";
 import { useQueryState, parseAsString, parseAsArrayOf } from "nuqs";
 import { usePostHog } from "@festgrid/analytics";
@@ -22,6 +23,7 @@ import { useNearbyFilter } from "../use-nearby-filter";
 import { mapDaysOfWeekToDomain } from "@/lib/day-of-week-mapping";
 import { DayOfWeek as DomainDayOfWeek } from "@festgrid/domain/events";
 import { buildDummyDateCardLabel } from '@/features/events/dummy-date-card-label'
+import { buildMonthDateCardLabels } from '@/features/events/month-date-card-label'
 
 function buildEnumLabels(values: string[], translate: (key: string) => string) {
   return Object.fromEntries(
@@ -72,12 +74,14 @@ export function FeedContent() {
 
   const showSubscriptionPicker = (subData?.mySubscriptions?.length ?? 0) > 1;
 
-  // AC1: Redirect to login if unauthenticated
-  useEffect(() => {
-    if (!isLoading && !session) {
-      router.push("/login");
-    }
-  }, [isLoading, session, router]);
+  // Only moderators follow accounts, so only they are asked to when the feed is empty.
+  // Not dead since Story 16.12: these reads pick the empty-state text and link. The moderator-only guarantee is NOT here, it is the
+  // page's `ModeratorGate` (page.tsx, AD-75 rule 2); the viewer branches stay for a direct mount and are covered by feed-content.test.tsx.
+  const { data: meData } = useMeQuery(graphqlClient, undefined, { enabled: !!session && !isLoading });
+  const isModerator = meData?.me?.role === "moderator";
+  const isRoleKnown = !!meData?.me;
+
+  // The page's ModeratorGate (Story 16.12) owns the sign-in popup and the redirect; this content mounts for a moderator only.
 
   const categoryLabels = useMemo(
     () => buildEnumLabels(Object.values(EventCategory), tCategory),
@@ -128,7 +132,7 @@ export function FeedContent() {
 
   const typesOptions = useMemo(
     () =>
-      Object.values(EventType).map((value) => ({
+      withoutHeldInputValues(Object.values(EventType)).map((value) => ({
         value,
         label: typeLabels[value] || value,
       })),
@@ -137,7 +141,7 @@ export function FeedContent() {
 
   const categoriesOptions = useMemo(
     () =>
-      Object.values(EventCategory).map((value) => ({
+      withoutHeldInputValues(Object.values(EventCategory)).map((value) => ({
         value,
         label: categoryLabels[value] || value,
       })),
@@ -198,12 +202,6 @@ export function FeedContent() {
     enabled: !!session && !isLoading && timezoneSettled,
   });
 
-  const { sentinelRef } = useInfiniteScroll({
-    hasNextPage: !!hasNextPage,
-    isFetchingNextPage,
-    fetchNextPage,
-  });
-
   const { mutate: toggleFavorite } = useToggleFavoriteMutation(graphqlClient, {
     onMutate: async (variables) => {
       await queryClient.cancelQueries({ queryKey: ["events", "feed"] });
@@ -246,6 +244,8 @@ export function FeedContent() {
       });
     },
     onSuccess: (data, variables) => {
+      // The Discovery cards (frozen for the visit) and every other card cache say what the server says (`favorite-cache.ts`).
+      confirmFavorite(queryClient, String(variables.eventId), data.toggleFavorite.isFavorited)
       posthog.capture(data.toggleFavorite.isFavorited ? "event_favorited" : "event_unfavorited", {
         eventId: variables.eventId,
       });
@@ -265,6 +265,13 @@ export function FeedContent() {
     })
   );
 
+  const { sentinelRef } = useInfiniteScroll({
+    hasNextPage: !!hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+    progressKey: events.length,
+  });
+
   const handleSearchSubmit = useMemo(
     () => (searchQuery: string) => {
       setQ(searchQuery || "");
@@ -279,23 +286,26 @@ export function FeedContent() {
 
   return (
     <PageContainer>
-      <div className="flex justify-between items-center">
-        <h1 className="text-3xl font-bold">{t("title")}</h1>
-      </div>
-
-      {showSubscriptionPicker && subData?.mySubscriptions && (
-        <div className="bg-slate-50 dark:bg-slate-900/50 p-4 rounded-xl border border-slate-200/60 dark:border-slate-800">
-          <SubscriptionPicker
-            facetLabel={t("subscriptionFilterLabel")}
-            subscriptions={subData.mySubscriptions as any}
-            value={subscriptionsQuery}
-            onChange={setSubscriptionsQuery}
-            labels={{ clearLabel: tFilterHub("clearLabel") }}
-          />
-        </div>
-      )}
-
       <EventDiscoveryPanel
+        pageHeading={
+          <div className="space-y-4">
+            <div className="flex justify-between items-center">
+              <h1 className="text-3xl font-bold">{t("title")}</h1>
+            </div>
+
+            {showSubscriptionPicker && subData?.mySubscriptions && (
+              <div className="bg-slate-50 dark:bg-slate-900/50 p-4 rounded-xl border border-slate-200/60 dark:border-slate-800">
+                <SubscriptionPicker
+                  facetLabel={t("subscriptionFilterLabel")}
+                  subscriptions={subData.mySubscriptions as any}
+                  value={subscriptionsQuery}
+                  onChange={setSubscriptionsQuery}
+                  labels={{ clearLabel: tFilterHub("clearLabel") }}
+                />
+              </div>
+            )}
+          </div>
+        }
         {...temporalFilterPanelProps}
         query={q}
         onSearchSubmit={handleSearchSubmit}
@@ -331,6 +341,7 @@ export function FeedContent() {
         aiCaveatsText={aiFilter.filterHubProps.aiCaveatsText}
         onAIClear={aiFilter.filterHubProps.onAIClear}
         onAIExpand={aiFilter.filterHubProps.onAIExpand}
+        aiComingSoon={aiFilter.filterHubProps.aiComingSoon}
         views={[
           {
             id: "card",
@@ -338,6 +349,7 @@ export function FeedContent() {
             content: (
               <EventListView
                 status={listStatus === "pending" ? "loading" : listStatus}
+                viewerTimezone={timezone}
                 events={events}
                 errorMessage={t("errorState")}
                 errorDetail={error?.message || "Unknown error"}
@@ -346,14 +358,14 @@ export function FeedContent() {
                     <p className="text-muted-foreground">
                       {q.trim() || types.length > 0 || categories.length > 0
                         ? t("searchEmptyState")
-                        : t("emptyState")}
+                        : t(isModerator ? "emptyState" : "emptyStateViewer")}
                     </p>
-                    {!(q.trim() || types.length > 0 || categories.length > 0) && (
+                    {isRoleKnown && !(q.trim() || types.length > 0 || categories.length > 0) && (
                       <Link
-                        href="/settings/account"
+                        href={isModerator ? "/settings/account" : "/"}
                         className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2"
                       >
-                        {t("emptyStateCta")}
+                        {t(isModerator ? "emptyStateCta" : "emptyStateViewerCta")}
                       </Link>
                     )}
                   </div>
@@ -378,6 +390,7 @@ export function FeedContent() {
                   statusInDays: tEventCard.raw("statusInDays"),
                   statusUpcoming: tEventCard("statusUpcoming"),
                   dummyDateLabel: buildDummyDateCardLabel(tEventCard),
+                  ...buildMonthDateCardLabels(tEventCard),
                   tomorrow: tEventCard("tomorrow"),
                   nearbyBadge: (distanceKm: number) => formatLocalizedNearbyBadgeDistance(locale, distanceKm),
                 }}
@@ -395,6 +408,7 @@ export function FeedContent() {
                 isFetchingNextPage={isFetchingNextPage}
                 hasNextPage={hasNextPage}
                 loadingMoreLabel={t("loadingMore")}
+                endOfListLabel={t("endOfList")}
               />
             ),
           },

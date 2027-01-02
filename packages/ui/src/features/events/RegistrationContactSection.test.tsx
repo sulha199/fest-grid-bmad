@@ -1,6 +1,6 @@
 import * as React from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ContactSectionHarness, phoneOption, whatsAppOption } from '../../a11y/registration-contact-support';
 import type { RegistrationContactOption } from './RegistrationContactTile.types';
@@ -43,11 +43,12 @@ describe('RegistrationContactSection: review patches', () => {
 
   it('an empty list that never had a tile still renders nothing (no placeholder)', () => {
     const { container } = render(<ContactSectionHarness options={[]} />);
-    expect(container).toBeEmptyDOMElement();
+    expect(container.querySelector('section')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('the heading has a visible focus ring replacement, never a bare outline-none', () => {
-    render(<ContactSectionHarness />);
+    render(<ContactSectionHarness open={false} />);
     const heading = screen.getByRole('heading', { level: 2 });
     expect(heading.className).toContain('focus-visible:ring-2');
   });
@@ -74,28 +75,65 @@ describe('RegistrationContactSection: review round 2, last tile gone', () => {
     expect(observed).not.toContain(true);
   });
 
-  it('a background refetch that shrinks the list does not pull focus into the section', async () => {
-    const user = userEvent.setup();
+  it('a background refetch that shrinks the list leaves focus on the sheet Close button the visitor is on', async () => {
+    // The sheet is modal: the background read shrinks the list without any click (the setter is called from outside).
+    let shrink: () => void = () => undefined;
     function Probe() {
       const [options, setOptions] = React.useState([phoneOption, whatsAppOption]);
-      return (
-        <div>
-          <input aria-label="elsewhere" />
-          <button type="button" onClick={() => setOptions([phoneOption])}>
-            shrink
-          </button>
-          <ContactSectionHarness options={options} />
-        </div>
-      );
+      shrink = () => setOptions([phoneOption]);
+      return <ContactSectionHarness options={options} />;
     }
     render(<Probe />);
-    screen.getByRole('textbox', { name: 'elsewhere' }).focus();
-    document.body.focus();
-    (document.activeElement as HTMLElement | null)?.blur();
-    await user.click(screen.getByRole('button', { name: 'shrink' }));
-    (document.activeElement as HTMLElement | null)?.blur();
+    const close = within(screen.getByRole('dialog')).getAllByRole('button', { name: 'Close' })[0];
+    act(() => close.focus());
+    expect(close).toHaveFocus();
+    act(() => shrink());
     await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(1));
-    expect(document.body).toHaveFocus();
+    expect(close).toHaveFocus();
+  });
+
+  it('a visitor who focused a row action keeps focus on it when a background refetch removes ANOTHER row', async () => {
+    let shrink: () => void = () => undefined;
+    function Probe() {
+      const [options, setOptions] = React.useState([phoneOption, whatsAppOption]);
+      shrink = () => setOptions([phoneOption]);
+      return <ContactSectionHarness options={options} />;
+    }
+    render(<Probe />);
+    const kept = within(screen.getAllByRole('listitem')[0]).getByRole('button', { name: 'Show number' });
+    act(() => kept.focus());
+    expect(kept).toHaveFocus();
+    act(() => shrink());
+    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(1));
+    expect(kept).toHaveFocus();
+  });
+
+  it('after the list emptied (Next/Previous or the last row gone) a refill does not open the sheet by itself', async () => {
+    const { rerender } = render(<ContactSectionHarness options={[phoneOption, whatsAppOption]} />);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    rerender(<ContactSectionHarness options={[]} open={false} />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    rerender(<ContactSectionHarness options={[phoneOption, whatsAppOption]} open={false} />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: /Contacts \(2\)/ })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('an UNAVAILABLE answer that arrives after the sheet was closed still reaches onUnavailable', async () => {
+    const user = userEvent.setup();
+    let release: () => void = () => undefined;
+    const onUnavailable = vi.fn();
+    render(
+      <ContactSectionHarness
+        options={[phoneOption]}
+        reveal={() => new Promise((resolve) => (release = () => resolve({ outcome: 'UNAVAILABLE' })))}
+        onUnavailable={onUnavailable}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Show number' }));
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await act(async () => release());
+    expect(onUnavailable).toHaveBeenCalledTimes(1);
   });
 
   it('after an UNAVAILABLE a refetch that later empties the list for another reason does not raise a false notice once refilled', async () => {
@@ -112,7 +150,7 @@ describe('RegistrationContactSection: review round 3, focus from the preview dia
     await user.click(screen.getAllByRole('button', { name: 'Message on WhatsApp' })[0]);
     const dialog = await screen.findByRole('dialog', { name: 'Preview your message' });
     await user.click(within(dialog).getByRole('button', { name: 'Show number' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Preview your message' })).toBeNull());
     const list = screen.getByRole('list');
     const remaining = within(list).getAllByRole('listitem');
     expect(remaining).toHaveLength(1);
@@ -152,24 +190,16 @@ describe('RegistrationContactSection: review round 3, focus from the preview dia
 
   it('a refetch that settles WITHOUT removing the tile clears the flags: a later empty list for another reason shows no false notice', async () => {
     const user = userEvent.setup();
+    let setOptionsOutside: (next: RegistrationContactOption[]) => void = () => undefined;
     function Probe() {
       const [options, setOptions] = React.useState([phoneOption]);
-      return (
-        <div>
-          <button type="button" onClick={() => setOptions([{ ...phoneOption }])}>
-            refetch same
-          </button>
-          <button type="button" onClick={() => setOptions([])}>
-            empty
-          </button>
-          <ContactSectionHarness options={options} reveal={async () => ({ outcome: 'UNAVAILABLE' })} />
-        </div>
-      );
+      setOptionsOutside = setOptions;
+      return <ContactSectionHarness options={options} reveal={async () => ({ outcome: 'UNAVAILABLE' })} />;
     }
     render(<Probe />);
     await user.click(screen.getByRole('button', { name: 'Show number' }));
-    await user.click(screen.getByRole('button', { name: 'refetch same' }));
-    await user.click(screen.getByRole('button', { name: 'empty' }));
+    act(() => setOptionsOutside([{ ...phoneOption }]));
+    act(() => setOptionsOutside([]));
     expect(screen.queryByText('This contact is no longer available.')).toBeNull();
     expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
   });

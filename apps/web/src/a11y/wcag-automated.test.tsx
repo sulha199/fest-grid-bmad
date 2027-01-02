@@ -5,10 +5,11 @@
  * See project-context.md "Accessibility" for what this cannot see (contrast, target size, focus order, screen readers).
  */
 import React from 'react';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { EventCard } from '@festgrid/ui';
+import { buildMonthDateCardLabels } from '@/features/events/month-date-card-label';
 import { buildDummyDateCardLabel } from '../features/events/dummy-date-card-label';
 import { ReportDialog } from '../features/events/report-dialog';
 import { EventActionPanel, EventActionPanelSkeleton, EventDetailView, type EventActionPanelLabels } from '@festgrid/ui';
@@ -71,7 +72,8 @@ vi.mock('next-intl/server', () => ({
 let realMessagesLocale: 'en' | 'id' | null = null;
 vi.mock('next-intl', () => ({
   useLocale: () => 'en',
-  useTranslations: (namespace: string) => (key: string, values?: Record<string, string | number>) => {
+  useTranslations: (namespace: string) => {
+    const translate = (key: string, values?: Record<string, string | number>) => {
     if (!realMessagesLocale) return `${namespace}.${key}`;
     const messages = ({ en: enMessages, id: idMessages } as const)[realMessagesLocale] as unknown as Record<string, Record<string, string>>;
     let text = messages[namespace][key];
@@ -81,6 +83,14 @@ vi.mock('next-intl', () => ({
       text = (match ? match[1] : text).replace('#', String(count));
     }
     return text.replace(/\{(\w+)\}/g, (whole, name) => (values && name in values ? String(values[name]) : whole));
+    };
+    // `raw`: the message with its placeholders, for the views that fill them themselves.
+    return Object.assign(translate, {
+      raw: (key: string) =>
+        realMessagesLocale
+          ? (({ en: enMessages, id: idMessages } as const)[realMessagesLocale] as unknown as Record<string, Record<string, string>>)[namespace][key]
+          : `${namespace}.${key}`,
+    });
   },
 }));
 
@@ -157,6 +167,34 @@ describe('WCAG automated ratchet (apps/web popups)', () => {
     const pill = container.querySelector('[data-event-card-status-badge]');
     expect(pill?.textContent).toBe(messages.statusUpcoming);
     expect(pill).not.toHaveTextContent(countdown);
+    expect(describeViolations(await wcagViolations(container))).toBe('');
+  });
+
+  // Story 11.33 part B: the grid card's month-date line with the shipped EN and ID strings: the short line, the pill word, and no axe violation.
+  it.each([
+    ['en', 'en-US', 'May 2999 · date TBC', 'This month'],
+    ['id', 'id-ID', 'Mei 2999 · tgl menyusul', 'Bulan ini'],
+  ] as const)('grid card with the month-date line (Story 11.33 part B), real %s strings: zero axe violations', async (locale, intlLocale, label, pillText) => {
+    const messages = (locale === 'en' ? enMessages : idMessages).EventCard as Record<string, string>;
+    const monthLabels = buildMonthDateCardLabels((key, values) => messages[key].replace('{month}', values?.month ?? ''));
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2999-05-10T05:00:00Z'));
+    const { container } = render(
+      <EventCard
+        eventName="Fictional Fest"
+        startDate="2999-05-01"
+        endDate="2999-05-31"
+        locale={intlLocale}
+        timezone="UTC"
+        monthDate={{ stage: 'event', month: '2999-05-01', lastDay: '2999-05-31' }}
+        labels={{ ...monthLabels, statusUpcoming: messages.statusUpcoming }}
+        distanceKm={2.4}
+        onFavoriteToggle={vi.fn()}
+        href="/events/fictional"
+      />
+    );
+    expect(container.querySelector('[data-event-card-meta] [aria-hidden="true"]')).toHaveTextContent(label);
+    expect(container.querySelector('[data-event-card-status-badge]')?.textContent).toBe(pillText);
     expect(describeViolations(await wcagViolations(container))).toBe('');
   });
 
@@ -261,6 +299,17 @@ describe('WCAG automated ratchet (apps/web popups)', () => {
     expect(violations, '\n' + describeViolations(violations)).toEqual([]);
   });
 
+  // Story 15.8 AC 15, AC 18 (review 2026-12-27): the new "Not interested" item in the detail page's menu.
+  it('event page header kebab with the Not interested item: zero axe violations open, the item is third, named once, its icon hidden', async () => {
+    render(<PageHeaderHarness listContext withKebab withNotInterested />);
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    const items = screen.getAllByRole('menuitem');
+    expect(items.map((i) => i.textContent)).toEqual(['Correct Data', 'Report', 'Not interested']);
+    expect(items[2]!.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    const violations = await wcagViolations(document.body);
+    expect(violations, '\n' + describeViolations(violations)).toEqual([]);
+  });
+
   // Review patch 3 (slice C6a): the event page route's sticky header (Back, Previous, Next as round icon buttons).
   it.each([true, false])('event page header, list context %s: zero axe violations, every control named, decorative icons hidden', async (listContext) => {
     const { container } = render(<PageHeaderHarness listContext={listContext} />);
@@ -289,12 +338,16 @@ describe('WCAG automated ratchet (apps/web popups)', () => {
         <RegistrationContacts eventId="e1" />
       </QueryClientProvider>
     );
+    await screen.findByRole('button', { name: /^Contacts \(\d+\)$/ });
     expect(describeViolations(await wcagViolations(container))).toBe('');
-    fireEvent.click(screen.getAllByRole('button', { name: 'Show number' })[0]);
+    fireEvent.click(await screen.findByRole('button', { name: /^Contacts \(\d+\)$/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Contact the organizer' });
+    expect(describeViolations(await wcagViolations(document.body))).toBe('');
+    fireEvent.click(within(sheet).getAllByRole('button', { name: 'Show number' })[0]);
     await screen.findAllByRole('group', { name: /phone number/i });
-    expect(describeViolations(await wcagViolations(container))).toBe('');
+    expect(describeViolations(await wcagViolations(document.body))).toBe('');
     fireEvent.click(screen.getByRole('button', { name: 'Message on WhatsApp' }));
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: /preview your message/i });
     expect(describeViolations(await wcagViolations(dialog))).toBe('');
     realMessagesLocale = null;
   });

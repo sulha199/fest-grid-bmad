@@ -175,12 +175,14 @@ test('AI Gateway Adapter - callGemini orchestration', async (t) => {
 
   await t.test('5 (Story 0.i2c): VendorCallTimeoutError propagates unretried/unexcluded, never caught by the key-retry loop', async () => {
     const originalTimeoutMs = process.env.GEMINI_EXTRACTION_TIMEOUT_MS;
-    process.env.GEMINI_EXTRACTION_TIMEOUT_MS = '50';
+    // 1 s, not a few ms (FIND-261224-tm2): the overall budget (twice this) also covers the lease claim in the database, so on a loaded runner a
+    // 100 ms budget ran out before the vendor was ever called (`callCount` 0).
+    process.env.GEMINI_EXTRACTION_TIMEOUT_MS = '1000';
 
     let callCount = 0;
     setCallGeminiGenerateContent(async () => {
       callCount++;
-      // Never resolves -- callVendor's own wrapper-level timeout (50ms above) is what fires.
+      // Never resolves -- callVendor's own wrapper-level timeout (set above) is what fires.
       return new Promise(() => {});
     });
 

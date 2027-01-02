@@ -1,6 +1,6 @@
 import type { EventLink, RegistrationOptionSource, RegistrationOptionType } from '@festgrid/shared-types';
 import { sanitizeEventLinks } from './sanitize-event-links.js';
-import { normalizeEventLinkUrl } from './match-scoring.js';
+import { normalizeEventLinkUrl } from './match-signals.js';
 import { maskPhoneE164 } from './registration-phone-mask.js';
 import { carriesPhoneNumber, decodeUrlPart, isHostOrSubdomain } from './phone-number-link.js';
 
@@ -16,8 +16,8 @@ export interface LinkRegistrationOptionDraft {
   /** A sanitized http(s) URL, as stored in `events.links`. */
   url: string;
   label: string | null;
-  source: Extract<RegistrationOptionSource, 'CAPTION' | 'IMAGE'>;
-  /** True exactly when `source` is `IMAGE` (the value was read from a picture, AD-55 Rule 1). */
+  source: Extract<RegistrationOptionSource, 'CAPTION' | 'IMAGE' | 'QR'>;
+  /** True exactly when `source` is `IMAGE` or `QR` (the value was read from a picture, AD-55 Rule 1). */
   lowConfidence: boolean;
 }
 

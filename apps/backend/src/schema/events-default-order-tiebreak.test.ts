@@ -121,3 +121,48 @@ test('Query.events default order is total: ties on the next date end with the ev
     }
   });
 });
+
+// Story 16.2 (AC 5): the default order is now date, then start time, then id. Events with equal date AND equal time are still told apart
+// only by `events.id`, so paging over them repeats and skips none.
+test('Query.events default order is total: ties on date and start time end with the event id', async (t) => {
+  const createdEventIds: string[] = [];
+  const TIE_PREFIX = 'default-order-tiebreak-time ';
+  const DAY = '2033-02-14';
+  const NEXT_DAY = '2033-02-15';
+  const TIE_WINDOW = { field: 'scheduleDateRange', operator: 'overlaps', value: { from: DAY, to: NEXT_DAY } };
+
+  await db.delete(events).where(like(events.eventName, `${TIE_PREFIX}%`));
+
+  async function createTimedEvent(name: string, day: string, time: string | null) {
+    const [event] = await db.insert(events).values({ eventName: name, location: 'Test City' }).returning();
+    createdEventIds.push(event.id);
+    await db.insert(schedules).values({ eventId: event.id, eventStartDate: day, eventStartTime: time, isMainSchedule: true });
+  }
+
+  // Eight events at 19:00 and four at 08:00 on the same day, and three with no time: three groups of equal keys.
+  for (let i = 0; i < 8; i++) await createTimedEvent(`${TIE_PREFIX}evening ${i}`, DAY, '19:00:00');
+  for (let i = 0; i < 4; i++) await createTimedEvent(`${TIE_PREFIX}morning ${i}`, DAY, '08:00:00');
+  for (let i = 0; i < 3; i++) await createTimedEvent(`${TIE_PREFIX}untimed ${i}`, DAY, null);
+
+  t.after(async () => {
+    await db.delete(events).where(inArray(events.id, createdEventIds));
+  });
+
+  const mine = (items: Item[]) => items.filter((item) => createdEventIds.includes(item.id)).map((item) => item.id);
+
+  const whole = mine((await queryEvents({ query: TIE_WINDOW, limit: 100 })).items);
+  assert.strictEqual(whole.length, 15, 'every seeded event must be returned');
+  // morning (4, by id), then evening (8, by id), then untimed (3, by id)
+  const idsOf = (label: string) => createdEventIds.filter((_, index) => (label === 'evening' ? index < 8 : label === 'morning' ? index >= 8 && index < 12 : index >= 12));
+  assert.deepStrictEqual(whole, [...idsOf('morning').sort(), ...idsOf('evening').sort(), ...idsOf('untimed').sort()]);
+
+  for (const pageSize of [1, 3, 5, 7]) {
+    const seen: string[] = [];
+    for (let offset = 0; ; offset += pageSize) {
+      const page = await queryEvents({ query: TIE_WINDOW, limit: pageSize, offset });
+      seen.push(...mine(page.items));
+      if (!page.hasMore) break;
+    }
+    assert.deepStrictEqual(seen, whole, `page size ${pageSize} must walk the same sequence as one full fetch`);
+  }
+});

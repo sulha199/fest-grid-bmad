@@ -118,9 +118,12 @@ test.describe('plain user', () => {
 test.describe('signed out', () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  test('goes to the login page and never sees the form', async ({ page }) => {
+  test('gets the sign-in popup on the same page and never sees the form; closing it goes home', async ({ page }) => {
     await page.goto(TAB_URL);
-    await expect(page).toHaveURL(/\/login/);
+    await expect(page.getByTestId('login-prompt')).toBeVisible();
+    await expect(page).not.toHaveURL(/\/login/);
     await expect(page.getByTestId('link-block-form')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(/\/en$/);
   });
 });

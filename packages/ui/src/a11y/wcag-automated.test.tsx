@@ -8,6 +8,11 @@
  * the DOM", not "WCAG compliant".
  */
 import React from 'react';
+import { DiscoveryTitleRow } from '../features/events/DiscoveryTitleRow';
+import { PullToRefreshIndicator } from '../features/events/PullToRefreshIndicator';
+import { EventActionsMenu as ListOptionsMenu, PLAIN_OVERFLOW_TRIGGER_CLASS } from '../features/events/EventActionsMenu';
+import { comingSoonProps } from './coming-soon-support';
+import { ComingSoonDialog } from '../core/coming-soon-dialog';
 import { ContactSectionHarness, contactLabelsId, phoneOption, whatsAppOption, FIXTURE_NUMBER } from './registration-contact-support';
 import { render, screen, cleanup, fireEvent, within, waitFor } from '@testing-library/react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
@@ -22,12 +27,20 @@ import { EventTitleBlock } from '../features/events/EventTitleBlock';
 import { EventHeaderActions } from '../features/events/EventHeaderActions';
 import { EventActionsMenu } from '../features/events/EventActionsMenu';
 import { DestinationCaution } from '../features/events/DestinationCaution';
-import { EventWithCalendarControl, panelLabels, actionsFor, registerActions, registrations, multiRegistration, RegistrationSheetHarness, sheetRows } from './event-action-support';
+import { EventTiersSection } from '../features/events/EventTiersSection';
+import { EventWithCalendarControl, panelLabels, actionsFor, registerActions, registrations, multiRegistration, RegistrationSheetHarness, sheetRows, tiersSectionProps } from './event-action-support';
 import { LocationNotSpecifiedLabelProvider } from '../features/events/LocationNotSpecifiedLabel';
 import { SearchBar } from '../features/events/SearchBar';
 import { TemporalFilterToggle } from '../features/events/TemporalFilterToggle';
 import { CalendarRangeFilterToggle } from '../features/events/CalendarRangeFilterToggle';
 import { LocationFilterDialog } from '../features/events/LocationFilterDialog';
+import { ScoutLocationDialog } from '../features/scout/ScoutLocationDialog';
+import type { ScoutLocationDialogProps } from '../features/scout/ScoutLocationDialog.types';
+import { scoutLocationLabels, exampleSaved } from '../features/scout/test-labels';
+import { ScoutFilterEditor } from '../features/scout/ScoutFilterEditor';
+import { ScoutFilterRow } from '../features/scout/ScoutFilterRow';
+import { ChoiceChips } from '../core/choice-chips';
+import { editorProps, editorStates, rowProps, rowStates } from './scout-editor-support';
 import { FilterHub } from '../features/events/FilterHub';
 import { AIFilterOverlay } from '../features/events/AIFilterOverlay';
 import { describeViolations, wcagViolations } from './axe-helper';
@@ -54,7 +67,7 @@ function TestLink({ href, children, className, ...rest }: { href: string; classN
     </a>
   );
 }
-const navLabels = { discover: 'Discover', feed: 'Feed', favorites: 'Favorites', calendar: 'Calendar', login: 'Login' };
+const navLabels = { discover: 'Discover', scout: 'Scout', favorites: 'Favorites', calendar: 'Calendar', login: 'Login', menu: 'Menu' };
 
 const detailLabels = {
   ...bodyTestLabels,
@@ -104,6 +117,25 @@ describe('WCAG automated ratchet', () => {
     it('signed out', async () => {
       const { container } = render(<AppShell isAuthenticated={false} currentPath="/" renderLink={TestLink} labels={navLabels}><h1>Page</h1></AppShell>);
       await expectNoViolations(container);
+    });
+    it('on /scout: Scout is the current page (Story 16.12)', async () => {
+      const { container } = render(<AppShell isAuthenticated={false} currentPath="/scout" renderLink={TestLink} labels={navLabels}><h1>Page</h1></AppShell>);
+      for (const link of screen.getAllByRole('link', { name: 'Scout' })) expect(link).toHaveAttribute('aria-current', 'page');
+      expect(screen.queryByRole('link', { name: 'Feed' })).toBeNull();
+      await expectNoViolations(container);
+    });
+    it('signed out with the menu open: log in, language and the legal pages', async () => {
+      render(
+        <AppShell
+          isAuthenticated={false} currentPath="/" renderLink={TestLink} labels={navLabels}
+          userMenuLabels={{ language: 'Language', terms: 'Terms of Service', privacy: 'Privacy Policy', close: 'Close' }}
+          languageOptions={[{ code: 'en', label: 'English' }, { code: 'id', label: 'Bahasa Indonesia' }]} currentLanguage="id"
+        >
+          <h1>Page</h1>
+        </AppShell>,
+      );
+      fireEvent.click(screen.getAllByRole('button', { name: 'Menu' })[0]);
+      await expectNoViolations(document.body);
     });
     it('signed in with the profile menu open and pending moderator items', async () => {
       render(<AppShell isAuthenticated displayName="Shulha" avatarUrl="https://example.com/a.png" currentPath="/" renderLink={TestLink} labels={navLabels} moderatorPendingItemCount={3}><h1>Page</h1></AppShell>);
@@ -159,6 +191,18 @@ describe('WCAG automated ratchet', () => {
       expect(pill).toHaveTextContent(/^Upcoming$/);
       expect(pill).not.toHaveTextContent(weekday);
       await expectNoViolations(container);
+    });
+    it('card: the month-date state (month and text marker, "This month" pill, full sentence for readers, link, favorite, distance) (Story 11.33 part B)', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2999-05-10T05:00:00Z'));
+      try {
+        const { container } = render(<EventCard {...base} startDate="2999-05-01" endDate="2999-05-31" timezone="UTC" locale="en-US" monthDate={{ stage: 'event', month: '2999-05-01', lastDay: '2999-05-31' }} labels={{ monthDateLabel: (_stage, m) => `${m} · date TBC`, monthDateSentence: (m) => `The exact date has not been announced; planned for ${m}.`, statusThisMonth: 'This month' }} distanceKm={2.4} prominentPoster imageUrl="https://example.com/p.jpg" onFavoriteToggle={vi.fn()} href="/en/events/summer" locationName="Navy Pier" />);
+        expect(container.querySelector('[data-event-card-meta]')).toHaveTextContent('May 2999 · date TBC');
+        expect(container.querySelector('[data-event-card-status-badge]')).toHaveTextContent(/^This month$/);
+        await expectNoViolations(container);
+      } finally {
+        vi.useRealTimers();
+      }
     });
     it('card: pending removal, loading, greyed out', async () => {
       for (const el of [<EventCard key="a" {...base} pendingRemoval onClick={vi.fn()} />, <EventCard key="b" {...base} loading />, <EventCard key="c" {...base} isGreyedOut onClick={vi.fn()} />]) {
@@ -228,6 +272,33 @@ describe('WCAG automated ratchet', () => {
       expect(screen.getByRole('dialog', { name: 'Choose event location' })).toBeInTheDocument();
       await expectNoViolations(document.body);
     });
+    describe('Scout location dialog (Story 16.7): every state', () => {
+      const scoutProps = (over: Partial<ScoutLocationDialogProps> = {}): ScoutLocationDialogProps => ({
+        open: true, onOpenChange: vi.fn(), value: null, onConfirm: vi.fn(), savedLocations: exampleSaved, savedLocationsStatus: 'ready',
+        devicePositionStatus: 'ready', onRequestDevicePosition: vi.fn(), onRetrySavedLocations: vi.fn(),
+        placePicker: <div><label htmlFor="scout-a11y-address">Address</label><input id="scout-a11y-address" type="text" /></div>,
+        pickedPlace: null, labels: scoutLocationLabels, ...over,
+      });
+      const states: Array<[string, Partial<ScoutLocationDialogProps>]> = [
+        ['ready', {}],
+        ['device capturing', { value: { kind: 'CURRENT_POSITION', radiusMeters: 3000 }, devicePositionStatus: 'capturing' }],
+        ['device denied', { value: { kind: 'CURRENT_POSITION', radiusMeters: 3000 }, devicePositionStatus: 'denied' }],
+        ['device unavailable', { value: { kind: 'CURRENT_POSITION', radiusMeters: 3000 }, devicePositionStatus: 'unavailable' }],
+        ['saved loading', { savedLocations: [], savedLocationsStatus: 'loading' }],
+        ['saved error', { savedLocations: [], savedLocationsStatus: 'error' }],
+        ['saved empty', { savedLocations: [] }],
+        ['saved place unverified (list loading)', { savedLocations: [], savedLocationsStatus: 'loading', value: { kind: 'SAVED_LOCATION', locationPreferenceId: 'loc-home', radiusMeters: 3000 } }],
+        ['saved place gone', { value: { kind: 'SAVED_LOCATION', locationPreferenceId: 'loc-gone', radiusMeters: 3000 } }],
+        ['picked place', { value: { kind: 'PICKED_PLACE', label: 'Example Hall', coordinates: { latitude: -6.25, longitude: 106.85 }, radiusMeters: 3000 }, pickedPlace: { label: 'Example Hall', coordinates: { latitude: -6.25, longitude: 106.85 } } }],
+        ['picked place failed', { value: { kind: 'PICKED_PLACE', label: 'Example Hall', coordinates: { latitude: -6.25, longitude: 106.85 }, radiusMeters: 3000 }, pickedPlaceStatus: 'failed' }],
+        ['disabled reason', { value: { kind: 'PICKED_PLACE', label: 'Example Hall', coordinates: { latitude: -6.25, longitude: 106.85 }, radiusMeters: 3000 }, pickedPlaceStatus: 'resolving' }],
+      ];
+      it.each(states)('%s', async (_name, over) => {
+        render(<ScoutLocationDialog {...scoutProps(over)} />);
+        expect(screen.getByRole('dialog', { name: 'Choose event location' })).toBeInTheDocument();
+        await expectNoViolations(document.body);
+      });
+    });
     it('filter hub: accordions collapsed, category open with a chosen chip, type open, and with the location popup', async () => {
       render(
         <FilterHub
@@ -246,8 +317,40 @@ describe('WCAG automated ratchet', () => {
       fireEvent.click(screen.getByRole('button', { name: 'All locations' }));
       await expectNoViolations(document.body);
     });
+    it('filter hub: the AI button with its coming-soon popover open (Story 11.28)', async () => {
+      render(
+        <FilterHub
+          labels={{ typeLabel: 'Types', categoryLabel: 'Categories', clearLabel: 'Clear all', locationFilterLabels: locationProps.labels }}
+          types={[{ value: 'festival', label: 'Festival' }]} categories={[{ value: 'MUSIC', label: 'Music' }]}
+          isAuthenticated isLoadingLocations={false} locationsError={false} savedLocations={[]} selectedValue="off" radiusKm={5}
+          isCapturingCurrentLocation={false} currentLocationError={null} onSelectLocation={vi.fn()} onRadiusChange={vi.fn()}
+          showAITrigger onAITriggerClick={vi.fn()} aiComingSoon={{ message: "AI filters are coming soon.", closeLabel: "Close" }}
+        />,
+      );
+      await expectNoViolations(document.body);
+      fireEvent.click(screen.getByRole('button', { name: 'Filter with AI' }));
+      expect(screen.getByRole('dialog', { name: 'Filter with AI' })).toBeInTheDocument();
+      await expectNoViolations(document.body);
+    });
     it('AI filter overlay (dialog)', async () => {
       render(<AIFilterOverlay isOpen onClose={vi.fn()} onSubmit={vi.fn()} labels={{ title: 'Search with AI', description: 'Describe what you are looking for', placeholder: 'e.g. music festivals this weekend', submit: 'Apply Filter', cancel: 'Cancel', errorTitle: 'Error occurred' }} />);
+      await expectNoViolations(document.body);
+    });
+  });
+
+  describe('coming-soon popup (Story 16.5): every state', () => {
+    const states: Array<[string, Parameters<typeof comingSoonProps>[0]]> = [
+      ['off', {}],
+      ['on', { interested: true }],
+      ['loading', { interestStatus: 'loading' }],
+      ['saving', { interestStatus: 'saving', interested: true }],
+      ['error', { interestStatus: 'error' }],
+      ['load error', { interestStatus: 'loadError' }],
+      ['without the PRO badge', { showProBadge: false }],
+    ];
+    it.each(states)('%s', async (_name, over) => {
+      render(<ComingSoonDialog {...comingSoonProps(over)} />);
+      expect(screen.getByRole('dialog', { name: 'More filters are coming soon' })).toBeInTheDocument();
       await expectNoViolations(document.body);
     });
   });
@@ -282,6 +385,21 @@ describe('WCAG automated ratchet', () => {
       const { container } = render(<EventDetailView {...(props as unknown as DetailProps)} />);
       const toggles = within(container).queryAllByRole('button', { name: 'Remind me: Add to Calendar' });
       expect(toggles.length).toBeGreaterThan(0);
+      await expectNoViolations(container);
+    });
+    it('the schedule rail with a month row (Story 11.33 part B): sentence instead of a date, badge in words, no calendar toggle for it', async () => {
+      const props = {
+        ...detailFull,
+        onAddToCalendar: vi.fn(),
+        labels: { ...detailFull.labels, scheduleRemindLabel: 'Remind me', scheduleStatusUpcoming: 'Upcoming', scheduleStatusMonthUpcoming: 'Upcoming', scheduleStatusThisMonth: 'This month', scheduleStatusMonthEnded: 'Ended', monthDateSentence: (m: string) => `The exact date has not been announced; planned for ${m}.` },
+        schedules: [
+          detailFull.schedules[0],
+          { id: 'm1', title: 'Month plan', eventStartDate: '2999-05-01', eventEndDate: '2999-05-31', datePrecision: 'month', stage: 'event' },
+        ],
+      };
+      const { container } = render(<EventDetailView {...(props as unknown as DetailProps)} />);
+      expect(screen.getByText('The exact date has not been announced; planned for May 2999.')).toBeInTheDocument();
+      expect(within(container).getAllByRole('button', { name: 'Remind me: Add to Calendar' })).toHaveLength(1);
       await expectNoViolations(container);
     });
     it('event links through /go/ (Story 12.4 part B): a label with its host, the host alone, and the generic text', async () => {
@@ -335,6 +453,16 @@ describe('WCAG automated ratchet', () => {
       await expectNoViolations(container);
       fireEvent.click(screen.getByRole('button', { name: 'View poster' }));
       expect(screen.getByRole('button', { name: 'Hide poster' })).toHaveAttribute('aria-expanded', 'true');
+      await expectNoViolations(container);
+    });
+    it('page body: co-author rows for a viewer who may not follow, with and without an account link', async () => {
+      const coauthors = [
+        { accountId: 'a1', platform: 'instagram', username: 'followed', displayName: 'Followed Co', accountHref: '/ig/followed', isSubscribed: true },
+        { accountId: 'a2', platform: 'instagram', username: 'nolink', displayName: 'No Link Co', isSubscribed: true },
+        { accountId: 'a3', platform: 'instagram', username: 'other', displayName: 'Other Co', accountHref: '/ig/other', isSubscribed: false },
+      ];
+      const { container } = render(<EventDetailView {...({ ...detailFull, coauthors, onUnsubscribeFromCoauthor: vi.fn() } as unknown as DetailProps)} />);
+      expect(screen.getAllByTestId('subscribe-toggle')).toHaveLength(2);
       await expectNoViolations(container);
     });
     it('page body: account props passed (no organizer row) and an event with no optional block have no violations', async () => {
@@ -530,24 +658,31 @@ describe('axe: destination caution mark (Story 12.3a part B)', () => {
 describe('contact the organizer (Story 12.10 part B): axe, every state', () => {
   afterEach(cleanup);
   it('idle, both option types, both locales', async () => {
+    // The rows live in a modal sheet (a portal): the audit covers the whole document, not only the render container.
     const en = render(<ContactSectionHarness />);
-    await expectNoViolations(en.container);
+    await screen.findByRole('dialog', { name: 'Contact the organizer' });
+    await expectNoViolations(document.body);
     en.unmount();
-    const id = render(<ContactSectionHarness labels={contactLabelsId} messageLang="id" />);
-    await expectNoViolations(id.container);
+    render(<ContactSectionHarness labels={contactLabelsId} messageLang="id" />);
+    await screen.findByRole('dialog', { name: 'Hubungi penyelenggara' });
+    await expectNoViolations(document.body);
+  });
+  it('closed: the "Contacts (N)" button with its dialog state', async () => {
+    const { container } = render(<ContactSectionHarness open={false} />);
+    await expectNoViolations(container);
   });
   it('idle on a coarse pointer', async () => {
-    const { container } = render(<ContactSectionHarness isCoarsePointer />);
-    await expectNoViolations(container);
+    render(<ContactSectionHarness isCoarsePointer />);
+    await expectNoViolations(document.body);
   });
   it.each([
     ['revealed on a fine pointer', false],
     ['revealed on a coarse pointer', true],
   ])('%s', async (_name, coarse) => {
-    const { container } = render(<ContactSectionHarness options={[phoneOption]} isCoarsePointer={coarse} />);
+    render(<ContactSectionHarness options={[phoneOption]} isCoarsePointer={coarse} />);
     fireEvent.click(screen.getByRole('button', { name: 'Show number' }));
     await screen.findByText(FIXTURE_NUMBER);
-    await expectNoViolations(container);
+    await expectNoViolations(document.body);
   });
   it.each([
     ['rate limited with a wait', { outcome: 'RATE_LIMITED', retryAfterSeconds: 30 }],
@@ -555,18 +690,101 @@ describe('contact the organizer (Story 12.10 part B): axe, every state', () => {
     ['unavailable', { outcome: 'UNAVAILABLE' }],
     ['error with Try again', { outcome: 'ERROR' }],
   ] as const)('%s notice', async (_name, result) => {
-    const { container } = render(<ContactSectionHarness options={[phoneOption]} reveal={async () => result} />);
+    render(<ContactSectionHarness options={[phoneOption]} reveal={async () => result} />);
     fireEvent.click(screen.getByRole('button', { name: 'Show number' }));
-    await waitFor(() => expect(container.querySelector('[role="status"]:not(:empty), [role="alert"]')).not.toBeNull());
-    await expectNoViolations(container);
+    await waitFor(() => expect(document.body.querySelector('[role="status"]:not(:empty), [role="alert"]')).not.toBeNull());
+    await expectNoViolations(document.body);
   });
   it('the open preview dialog, with and without the revealed number', async () => {
     render(<ContactSectionHarness options={[whatsAppOption]} />);
     fireEvent.click(screen.getByRole('button', { name: 'Message on WhatsApp' }));
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: 'Preview your message' });
     await expectNoViolations(dialog);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Show number' }));
     await within(dialog).findByText(FIXTURE_NUMBER);
     await expectNoViolations(dialog);
+  });
+});
+
+describe('axe: the price section (Story 12.6 Part B)', () => {
+  it('collapsed and expanded, with every kind of row, has no violations', async () => {
+    const { container } = render(<EventTiersSection {...tiersSectionProps} />);
+    await expectNoViolations(container);
+    fireEvent.click(screen.getByRole('button', { name: 'Show all prices (5)' }));
+    await expectNoViolations(container);
+  });
+  it('the side card with the "from" line has no violations', async () => {
+    const { container } = render(<EventActionPanel variant="aside" actions={registerActions} favorite={{ isFavorited: false, onToggle: vi.fn() }} onShare={vi.fn()} labels={panelLabels} fromPriceText="From Rp50.000" registration={registrations.plain} />);
+    await expectNoViolations(container);
+  });
+});
+
+const pullLabels = { pullStart: 'Keep pulling to refresh', pullArmed: 'Release to refresh', pullCancelHint: 'Slide up to cancel', building: 'Building your list…' };
+const listOptions = <ListOptionsMenu items={[{ label: 'Refresh', onClick: () => undefined, brand: true }]} triggerLabel="List options" triggerClassName={PLAIN_OVERFLOW_TRIGGER_CLASS} />;
+
+describe('Discovery list options and pull indicator (Story 15.7)', () => {
+  it('the title row with its actions slot (the plain three dots), closed and with the menu open', async () => {
+    render(<DiscoveryTitleRow title="Discover Events" count={6} countLabel="6 events" summary="All events" actions={listOptions} />);
+    await expectNoViolations(document.body);
+    fireEvent.click(screen.getByRole('button', { name: 'List options' }));
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    await expectNoViolations(document.body);
+  });
+  it('the title row without actions still has no violations', async () => {
+    const { container } = render(<DiscoveryTitleRow title="Discover Events" summary="All events" />);
+    await expectNoViolations(container);
+  });
+  it.each(['idle', 'pulling', 'armed', 'building'] as const)('the pull indicator in the %s state', async (phase) => {
+    const { container } = render(<PullToRefreshIndicator phase={phase} progress={0.5} offsetPx={40} labels={pullLabels} />);
+    await expectNoViolations(container);
+  });
+});
+
+describe('Not interested: the card three dots and its menu item (Story 15.8)', () => {
+  const card = (onNotInterested = vi.fn()) => (
+    <EventCard eventName="Summer Music Festival" startDate="2999-08-15" prominentPoster imageUrl="https://example.com/p.jpg" onFavoriteToggle={vi.fn()} href="/en/events/summer" categories={['MUSIC']} locationName="Navy Pier" onNotInterested={onNotInterested} />
+  );
+  it('the card with the three dots (a sibling of the link), closed and with the menu open', async () => {
+    const { container } = render(card());
+    await expectNoViolations(container);
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for this event' }));
+    expect(screen.getByRole('menuitem', { name: 'Not interested' })).toBeInTheDocument();
+    await expectNoViolations(document.body);
+  });
+});
+
+describe('Scout filter editor (Story 16.8): axe, every state', () => {
+  it.each(editorStates)('%s', async (_name, over) => {
+    render(<ScoutFilterEditor {...editorProps(over)} />);
+    expect(screen.getByRole('dialog', { name: 'Filter 1' })).toBeInTheDocument();
+    await expectNoViolations(document.body);
+  });
+  it('ChoiceChips: multi (none, some chosen) and single', async () => {
+    const options = [{ value: 'a', label: 'Alpha' }, { value: 'b', label: 'Beta' }];
+    const { container } = render(
+      <div>
+        <ChoiceChips mode="multi" legend="Multi" options={options} value={[]} onChange={vi.fn()} />
+        <ChoiceChips mode="multi" legend="Multi chosen" options={options} value={['b']} onChange={vi.fn()} />
+        <ChoiceChips mode="single" legend="Single" options={options} value="a" onChange={vi.fn()} />
+      </div>,
+    );
+    await expectNoViolations(container);
+  });
+});
+
+describe('Scout filter row (Story 16.10): axe, every state', () => {
+  it.each(rowStates)('%s', async (_name, over) => {
+    const { container } = render(<ScoutFilterRow {...rowProps(over)} />);
+    await expectNoViolations(container);
+  });
+  it('a list of rows with the word or between them', async () => {
+    const { container } = render(
+      <ul>
+        <li><ScoutFilterRow {...rowProps()} /></li>
+        <li><ScoutFilterRow {...rowProps({ number: 2, showOr: true, problem: 'Turn on your location to use this filter.' })} /></li>
+        <li><ScoutFilterRow {...rowProps({ number: 3, showOr: true, variant: 'unreadable' })} /></li>
+      </ul>,
+    );
+    await expectNoViolations(container);
   });
 });

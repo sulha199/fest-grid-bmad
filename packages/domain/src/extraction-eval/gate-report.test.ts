@@ -118,3 +118,10 @@ test('the private report adds the post id and URL beside each index', () => {
   assert.match(text, /PRIVATE/);
   assert.match(buildPrivateReport(input(), [{ postId: 'p' }]), /\(no URL written\)/);
 });
+
+test('a cut-off shared main answer is said in the report, and only when there is one', () => {
+  const line = /Cut off \(MAX_TOKENS\) on the shared main answer: 2 run\(s\)/;
+  const base = scoreGate([], 1);
+  assert.match(buildPublicReport(input({ score: { ...base, sharedMainCaps: 2 } })).markdown, line);
+  assert.doesNotMatch(buildPublicReport(input({ score: base })).markdown, /shared main answer/);
+});

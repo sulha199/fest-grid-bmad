@@ -1,15 +1,30 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { useTranslations } from "next-intl";
-import { SwipeToReveal, useSoftDeleteWithUndo, PageContainer, PageHeader } from "@festgrid/ui";
+import { AppHeader, SwipeToReveal, useSoftDeleteWithUndo, PageContainer, PageHeader } from "@festgrid/ui";
 import { useAuthSession } from "@/components/providers/auth-session-provider";
+import { AI_FILTER_ENTRY_AVAILABLE } from "@/features/events/ai-filter-entry";
+import { useRequireSession } from "@/features/auth/use-require-session";
 import { useRouter } from "@/i18n/navigation";
 import { graphqlClient } from "@/lib/graphql-client";
 import { useGetMyAiEventFiltersQuery, useDeleteAiEventFilterMutation, SoftDeleteAction } from "@/generated/graphql";
 import { Sparkles, Trash2, ArrowRight } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { renderFilterExpressionSummary, resolveStoredFilter } from "@festgrid/domain/ai-event-filters";
+
+/** Story 11.28: static note under the page header while the AI entry is closed (no close button, no live region: present on load). */
+function ComingSoonNote({ message }: { message: string }) {
+  return (
+    <div
+      data-testid="ai-filters-coming-soon"
+      className="mb-4 flex items-start gap-2 rounded-md border-2 border-ink bg-card p-3 text-sm font-medium text-card-foreground"
+    >
+      <Sparkles className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+      <p className="min-w-0 break-words">{message}</p>
+    </div>
+  );
+}
 
 export function AiFiltersContent() {
   const t = useTranslations("MyAIFiltersPage");
@@ -18,12 +33,8 @@ export function AiFiltersContent() {
   const queryClient = useQueryClient();
   const { session, isLoading: authLoading } = useAuthSession();
 
-  // Redirect if unauthenticated
-  useEffect(() => {
-    if (!authLoading && !session) {
-      router.push("/login");
-    }
-  }, [authLoading, session, router]);
+  // A signed-out visitor gets the sign-in popup over the empty page; nothing is fetched until there is a session.
+  useRequireSession()
 
   // Query saved AI filters
   const { data, isLoading, error } = useGetMyAiEventFiltersQuery(
@@ -167,9 +178,13 @@ export function AiFiltersContent() {
     };
   }, [tSummary]);
 
+  // Signed out: the page stays empty behind the sign-in popup.
+  if (!authLoading && !session) return null
+
   if (authLoading || isLoading) {
     return (
       <PageContainer fullWidth={false}>
+        <AppHeader />
         <div className="space-y-4 animate-pulse">
           <div className="h-10 bg-muted rounded-md w-1/4" />
           <div className="h-32 bg-muted rounded-md w-full" />
@@ -182,7 +197,9 @@ export function AiFiltersContent() {
   if (error) {
     return (
       <PageContainer fullWidth={false}>
+        <AppHeader />
         <PageHeader title={t("title")} />
+        {!AI_FILTER_ENTRY_AVAILABLE && <ComingSoonNote message={t("comingSoonMessage")} />}
         <div className="flex flex-col items-center justify-center p-12 border rounded-lg text-center space-y-4 bg-card text-card-foreground">
           <p className="text-destructive dark:text-red-400 font-medium">{t("errorState")}</p>
         </div>
@@ -192,7 +209,9 @@ export function AiFiltersContent() {
 
   return (
     <PageContainer fullWidth={false}>
+      <AppHeader />
       <PageHeader title={t("title")} />
+      {!AI_FILTER_ENTRY_AVAILABLE && <ComingSoonNote message={t("comingSoonMessage")} />}
 
       {cleanedFilters.length === 0 ? (
         <div className="flex flex-col items-center justify-center border-2 border-dashed rounded-lg p-12 text-center space-y-4 bg-card text-card-foreground">
@@ -200,13 +219,15 @@ export function AiFiltersContent() {
             <Sparkles className="w-8 h-8" />
           </div>
           <p className="text-muted-foreground font-medium">{t("emptyState")}</p>
-          <button
-            onClick={() => router.push("/")}
-            className="inline-flex items-center justify-center gap-2 rounded-md text-sm font-medium transition-colors bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2"
-          >
-            <Sparkles className="h-4 w-4" />
-            {t("ctaLabel")}
-          </button>
+          {AI_FILTER_ENTRY_AVAILABLE && (
+            <button
+              onClick={() => router.push("/")}
+              className="inline-flex items-center justify-center gap-2 rounded-md text-sm font-medium transition-colors bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2"
+            >
+              <Sparkles className="h-4 w-4" />
+              {t("ctaLabel")}
+            </button>
+          )}
         </div>
       ) : (
         <div className="divide-y border rounded-lg overflow-hidden bg-card text-card-foreground shadow-sm">

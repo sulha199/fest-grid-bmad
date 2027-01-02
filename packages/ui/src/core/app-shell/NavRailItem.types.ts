@@ -31,6 +31,8 @@ export type NavRailItemProps =
       collapsed?: boolean;
       /** The spoken name when it must say more than the visible `label` (it must start with it, WCAG 2.5.3). */
       accessibleLabel?: string;
+      /** Lets a browser test tell the signed-in profile trigger from the signed-out "Menu" one. */
+      testId?: string;
       onActivate: () => void;
       ariaExpanded?: boolean;
       buttonRef?: React.RefObject<HTMLButtonElement | null>;

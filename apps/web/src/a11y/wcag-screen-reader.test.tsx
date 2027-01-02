@@ -9,6 +9,9 @@ import React from 'react';
 import { render, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { virtual } from '@guidepup/virtual-screen-reader';
+import { KeepHistoryHarness } from './keep-history-support';
+import userEvent from '@testing-library/user-event';
+import { screen } from '@testing-library/react';
 import { ModalHeaderHarness, PageHeaderHarness } from './event-page-header-support';
 
 class MockResizeObserver {
@@ -47,6 +50,16 @@ describe('event page header (screen reader)', () => {
     const buttons = [...new Set(log.filter((p) => p.startsWith('button')))];
     expect(buttons.map((p) => ['Back to Events', 'Previous event', 'Next event', 'More actions'].find((n) => p.includes(n)))).toEqual(['Back to Events', 'Previous event', 'Next event', 'More actions']);
     expect(buttons[3]).toContain('has popup menu');
+    expect(log.filter((p) => p.includes('graphics-document') || p.includes('img'))).toEqual([]);
+  });
+
+  it('Not interested item (Story 15.8 AC 15): spoken once, as a menu item by name, after Report, with no icon spoken as a graphic', async () => {
+    const user = userEvent.setup();
+    render(<PageHeaderHarness listContext={false} withKebab withNotInterested />);
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    const log = await spoken(document.body);
+    const items = log.filter((p) => p.startsWith('menuitem'));
+    expect(items.map((p) => ['Correct Data', 'Report', 'Not interested'].find((n) => p.includes(n)))).toEqual(['Correct Data', 'Report', 'Not interested']);
     expect(log.filter((p) => p.includes('graphics-document') || p.includes('img'))).toEqual([]);
   });
 
@@ -89,5 +102,25 @@ describe('event modal header (screen reader, layout fix L10)', () => {
     const buttons = log.filter((p) => p.includes('button'));
     expect(buttons.map((p) => ['Back to Events', 'Previous event', 'Next event', 'More actions', 'Close modal'].find((n) => p.includes(n)))).toEqual(['Back to Events', 'Previous event', 'Next event', 'More actions', 'Close modal']);
     expect(log.some((p) => /separator/i.test(p))).toBe(false);
+  });
+});
+
+describe('keep-history dialog (screen reader, Story 15.3)', () => {
+  it('speaks the switch with its name and state, then the dialog with its title and the three buttons by name', async () => {
+    const { container } = render(<KeepHistoryHarness />);
+    const closed = (await spoken(container)).join(' | ');
+    expect(closed).toContain('switch');
+    expect(closed).toContain('Keep viewing history');
+    expect(closed).toContain('checked');
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('switch', { name: 'Keep viewing history' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Also delete the saved history?' });
+    await virtual.start({ container: dialog });
+    for (let i = 0; i < 12; i++) await virtual.next();
+    const log = ((await virtual.spokenPhraseLog()) as string[]).join(' | ');
+    await virtual.stop();
+    for (const name of ['Cancel', 'Turn off, keep history', 'Turn off and delete']) expect(log).toContain(name);
+    expect(log).not.toContain('graphics-document');
   });
 });

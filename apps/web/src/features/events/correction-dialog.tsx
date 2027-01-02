@@ -7,16 +7,20 @@ import { BlockingLoader, CorrectionForm, type CorrectionFormLabels, type Validat
 import { graphqlClient } from "@/lib/graphql-client";
 import { useSubmitCorrectionMutation, EventCategory, EventType, CorrectionSource } from "@/generated/graphql";
 import { toast } from "sonner";
+import { ClientError } from "graphql-request";
 import { useQueryClient } from "@tanstack/react-query";
 import { usePostHog } from "@festgrid/analytics";
+import { withoutHeldInputValues } from "@festgrid/shared-types";
 import { validateProposedEventCorrection } from "@/lib/validation/proposed-event-correction.schema";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { AiAssistedCorrectionTrigger } from "./ai-assisted-correction-trigger";
 import { useEventLinksForCorrection } from "./use-event-links-for-correction";
 
 interface CorrectionDialogProps {
   isOpen: boolean;
   onClose: () => void;
+  /** Only a moderator can hold an API key, so only a moderator is pointed to the key settings. */
+  isModerator?: boolean;
   event: {
     id: string;
     eventName: string;
@@ -47,7 +51,7 @@ interface CorrectionDialogProps {
   };
 }
 
-export function CorrectionDialog({ isOpen, onClose, event }: CorrectionDialogProps) {
+export function CorrectionDialog({ isOpen, onClose, isModerator = false, event }: CorrectionDialogProps) {
   const t = useTranslations("EventCorrectionForm");
   const tAi = useTranslations("AiAssistedCorrection");
   const tType = useTranslations("EventType");
@@ -59,13 +63,14 @@ export function CorrectionDialog({ isOpen, onClose, event }: CorrectionDialogPro
 
   const { mutateAsync: submitCorrection, isPending } = useSubmitCorrectionMutation(graphqlClient);
 
-  // Map option list
-  const typeOptions = Object.values(EventType).map((val) => ({
+  // Map option list. Story 11.28: HELD_INPUT_ENUM_VALUES is empty, so nothing is held and every enum value is offered; the second
+  // argument (a value the event already carries) is a no-op while nothing is held, kept so a held value could come back (AC 1).
+  const typeOptions = withoutHeldInputValues(Object.values(EventType), event.types ?? []).map((val) => ({
     value: val,
     label: tType(val) || val,
   }));
 
-  const categoryOptions = Object.values(EventCategory).map((val) => ({
+  const categoryOptions = withoutHeldInputValues(Object.values(EventCategory), event.categories ?? []).map((val) => ({
     value: val,
     label: tCategory(val) || val,
   }));
@@ -171,14 +176,20 @@ export function CorrectionDialog({ isOpen, onClose, event }: CorrectionDialogPro
     stillProcessing: tAi("stillProcessing") || "Still working on it...",
     errorNotFound: tAi("errorNotFound") || "Not found",
     errorUnsupportedPlatform: tAi("errorUnsupportedPlatform") || "Unsupported platform",
-    errorNoApiKey: tAi.rich("errorNoApiKey", {
-      link: (chunks) => <Link href="/settings/api-keys" className="underline font-semibold">{chunks}</Link>
-    }) || "No API key",
+    // Reading a new post link runs on the viewer's own key; everyone else is told it is not available to them.
+    errorNoApiKey: isModerator
+      ? tAi.rich("errorNoApiKey", {
+          link: (chunks) => <Link href="/settings/account?tab=api-keys" className="underline font-semibold">{chunks}</Link>
+        })
+      : tAi("errorNewPostUnavailable"),
     errorScrapeFailed: tAi("errorScrapeFailed") || "Scrape failed",
     errorExtractionFailed: tAi("errorExtractionFailed") || "Extraction failed",
-    errorQuotaExhausted: tAi("errorQuotaExhausted") || "Quota exhausted",
+    // A viewer who is not a moderator has no key of their own, so "your quota" would be wrong for them.
+    errorQuotaExhausted: tAi(isModerator ? "errorQuotaExhausted" : "errorAiUnavailable"),
     errorAccountNotScrapable: tAi("errorAccountNotScrapable") || "This post cannot be fetched",
     errorScrapeInProgress: tAi("errorScrapeInProgress") || "This post is being fetched right now. Try again in a moment.",
+    // Story 17.3: the per-user daily cap on reading new post links.
+    errorRateLimited: tAi("errorRateLimited"),
   };
 
   const labels: CorrectionFormLabels = {
@@ -397,6 +408,11 @@ export function CorrectionDialog({ isOpen, onClose, event }: CorrectionDialogPro
         }
       }
     } catch (err) {
+      // Story 17.3: over the per-user daily cap. The dialog stays open, so what was typed is not lost.
+      if (err instanceof ClientError && err.response?.errors?.[0]?.extensions?.code === "RATE_LIMITED") {
+        toast.error(t("rateLimitedToast"));
+        return;
+      }
       toast.error(t("errorToast") || "An unexpected error occurred. Please try again.");
     }
   };

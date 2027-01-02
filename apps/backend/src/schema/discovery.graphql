@@ -1,0 +1,75 @@
+# Story 15.4 (AD-64, AD-65): Personalized Discovery read path. `Query.discovery` serves the list from a stored order (or the date order)
+# through ONE pipeline; `Query.events` stays for search and gets no discovery argument.
+
+enum DiscoveryList {
+  ANYTIME
+  TODAY
+  NEXT_7_DAYS
+}
+
+# OWN, ANONYMOUS (Story 15.6) and DATE are returned; MERGED (Story 15.12) adds no schema change.
+enum DiscoverySource {
+  OWN
+  MERGED
+  ANONYMOUS
+  DATE
+}
+
+# Limits (AD-65 rule 2), all checked before any database read: `ids` at most 50, `excludeIds` at most 1,000, all UUIDs; latitude in -90..90
+# and longitude in -180..180, both or neither. The coordinates are used by Stories 15.5 and 15.6 only (15.6: the location order of the shared list); never stored or logged here.
+# `seen` (FR154) at most 2,000 keys, each the first 8 hex characters of a shown event's id, oldest first: it orders the shared list on the first
+# call (events this device has not shown come first); never stored or logged.
+input DiscoveryInput {
+  list: DiscoveryList!
+  ids: [ID!]
+  excludeIds: [ID!]
+  latitude: Float
+  longitude: Float
+  personalized: Boolean = true
+  seen: [String!]
+}
+
+type DiscoveryInfo {
+  # The surviving ordered ids of the stored list (at most 600), on the first call only; empty for every other call and for DATE.
+  ids: [ID!]!
+  generatedAt: String
+  stale: Boolean!
+  source: DiscoverySource!
+}
+
+extend type Query {
+  # `limit` at most 50 (default 50); above it is BAD_USER_INPUT. Public with an optional session, like `Query.events` (AD-65 rule 7).
+  discovery(input: DiscoveryInput!, limit: Int, offset: Int, timezone: String): EventConnection!
+}
+
+# Story 15.5 (AD-66 rule 5, contracts section 3): the refresh. It rechecks the stored row and builds once only when it is stale or missing
+# (`built_by` ON_DEMAND). `bucket` answers as a first read with no build: after a refused or failed build it returns the old list, still
+# stale; with the switch or personalization off it is `DATE` with no ids. The client calls it at most once per visit on `stale`.
+type DiscoveryRefresh {
+  bucket(list: DiscoveryList!): DiscoveryInfo!
+}
+
+extend type Mutation {
+  refreshDiscoveryBucket(timezone: String, latitude: Float, longitude: Float): DiscoveryRefresh!
+}
+
+# Story 15.8 (AD-68 rule 2, AD-69 rule 1, contracts section 3): mark or unmark an event as Not interested for the signed-in caller. `true` means the
+# event is live and marked (for `value: true`) or the mark is gone (for `value: false`); `false` only for `value: true` on an event that does not exist or is deleted. `value: true` is FORBIDDEN while
+# the server switch is off; `value: false` (Undo) is never blocked. A mark touches no bucket, no `inputs_changed_at`, no `discovered_ids`.
+extend type Mutation {
+  setNotInterested(eventId: ID!, value: Boolean!): Boolean!
+}
+
+# Story 15.9 (AD-66 rule 8, contracts section 3): the next batch of one list, for the signed-in caller. Up to 200 further ids, ranked for the user, with
+# `excludeIds` (at most 1,000) and their merge winners left out before ranking; returned, never stored. It takes one slot of the on-demand budget
+# (30 minutes, 6 per day, no exemption). An empty list means refused, used up, failed or not available (switch or personalization off); never an error.
+extend type Mutation {
+  nextDiscoveryBatch(list: DiscoveryList!, timezone: String, excludeIds: [ID!], latitude: Float, longitude: Float): [ID!]!
+}
+
+# Story 15.10 (AD-68 rule 2, FR153, contracts section 3): the reset, for the signed-in caller. In one transaction it deletes the stored list and every
+# Not interested mark, empties the discovered record and sets `reset_at` and `inputs_changed_at`. It keeps history, favorites, the calendar, saved
+# locations, the setting and the on-demand budget. It works whatever the server switch and the user's setting say. Always `true` when signed in.
+extend type Mutation {
+  resetPersonalization: Boolean!
+}

@@ -42,6 +42,12 @@ export interface EventCardCompactProps {
   eventEndTime?: string | null;
   /** Status badge label overrides, forwarded verbatim to `formatEventStatus`. */
   statusLabels?: EventStatusLabels;
+  /**
+   * Story 11.33 part B: set for a `month` row (`month` is its first day `YYYY-MM-01`, `lastDay` its last). The pill then reads
+   * "upcoming" before the month, "this month" during it (`statusLabels.statusThisMonth`) and "ended" after its last day, never live;
+   * the caller gives the date box the month and year (`computeMonthDateBox`). Absent or not a whole real month: the normal pill.
+   */
+  monthDate?: { month: string; lastDay: string } | null;
 
   // Media
   /** Optional URL for the event image. Absent/errored renders the no-reserved-space fallback. */

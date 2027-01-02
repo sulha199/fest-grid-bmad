@@ -1,6 +1,6 @@
 import { db } from "../../db/client.js";
 import { posts } from "@festgrid/database";
-import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
+import { and, eq, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import { loadBackendEnv } from "../../env.js";
 import { CLEAN_EXTRACTION_LEDGER } from "./extraction-ledger.js";
 import { sendSqsMessage } from "../aws/send-sqs-message.js";
@@ -24,7 +24,8 @@ const CLAIM_WATCHDOG_GRACE_MS = 5 * 60 * 1000;
 
 export async function enqueuePostForProcessing(
   postId: string,
-  options: { resetLedger?: boolean } = {}
+  /** `onlyIf` is re-checked inside the atomic claim, for a caller that picked the post by a condition that may have stopped holding. */
+  options: { resetLedger?: boolean; onlyIf?: SQL } = {}
 ): Promise<void> {
   const env = loadBackendEnv();
   const now = new Date();
@@ -53,7 +54,8 @@ export async function enqueuePostForProcessing(
         // pass may continue it, so a fresh chain never starts on a post whose chain is alive.
         isNull(posts.extractionCursor),
         // Unclaimed, or claimed but past its TTL (reclaimable).
-        or(isNull(posts.queuedForExtractionAt), lt(posts.queuedForExtractionAt, cutoff))
+        or(isNull(posts.queuedForExtractionAt), lt(posts.queuedForExtractionAt, cutoff)),
+        options.onlyIf
       )
     )
     .returning();

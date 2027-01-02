@@ -8,10 +8,15 @@ test('renderEmailTemplate tests', async (t) => {
       userName: 'Maria',
       queuedPostCount: 3,
       queuedDays: 5,
+      windowDays: 14,
       apiKeyManagementUrl: 'https://festdaily.app/api-keys',
     });
 
     assert.ok(result.subject.includes('FestDaily'));
+    // It must only claim what is true for every counted post: a missing key or a key limit, never "quota exhausted".
+    for (const body of [result.subject, result.html, result.text]) assert.doesNotMatch(body, /exhausted|paused/i);
+    assert.ok(result.text.includes('last 14 days'));
+    assert.ok(result.text.includes('request limits (per minute or per day)'));
     assert.ok(result.html.includes('Maria'));
     assert.ok(result.html.includes('3'));
     assert.ok(result.html.includes('5'));
@@ -136,6 +141,7 @@ test('renderEmailTemplate tests', async (t) => {
         userName: 'Maria',
         queuedPostCount: 3,
         // queuedDays is missing
+        windowDays: 14,
         apiKeyManagementUrl: 'https://festdaily.app/api-keys',
       });
     }, /Missing required template variables for "QUOTA_EXHAUSTION_WARNING": queuedDays/);

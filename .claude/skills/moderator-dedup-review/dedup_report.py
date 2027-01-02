@@ -59,13 +59,17 @@ EXIT_REFUSED = 8
 EXIT_BAD_INPUT = 9
 EXIT_POSTED_DIFFERS = 10
 
+# Story 11.35: the closed lists of the evidence (codes, never text).
+DATE_PRECISIONS = ('day', 'month')
+MONTH_RULES = ('m1', 'm2', 'm3')
+
 # DESIGN.md section 6: the fixed set of pattern tags.
 PATTERNS = ('name-language', 'venue-alias', 'deadline-vs-race-day', 'date-drift', 'link-only', 'other')
 # Floor refusals (packages/domain/src/events/dedup-review-apply.ts) plus the reviewer's own "unsure".
-FLOOR_REASONS = ('already-high', 'low-tier', 'core-name-only', 'undone-before', 'no-anchor', 'venue-conflict',
+FLOOR_REASONS = ('already-high', 'low-tier', 'core-name-only', 'month-rule-only', 'undone-before', 'no-anchor', 'venue-conflict',
                  'outside-window', 'schedule-uncovered', 'name-mismatch')
 ESCALATION_REASONS = FLOOR_REASONS + ('unsure',)
-OTHER_REASONS = ('stale-evidence', 'not-pending', 'stale-pair', 'unknown-suggestion', 'per-run-cap',
+OTHER_REASONS = ('stale-evidence', 'not-pending', 'stale-pair', 'both-over', 'unknown-suggestion', 'per-run-cap',
                  'per-day-cap', 'event-already-in-run', 'concurrent-change', 'merge-failed')
 ALL_REASONS = ESCALATION_REASONS + OTHER_REASONS
 DECISIONS = ('escalated', 'shadow-eligible', 'merged', 'rejected', 'deferred', 'dropped')
@@ -98,7 +102,7 @@ OPTION_DESCRIPTIONS = {
     LABEL_REJECT: REJECT_COST,
     LABEL_OVERRIDE: OVERRIDE_COST,
     LABEL_SKIP: 'Leave this pair as it is.',
-    LABEL_YES: 'Dispatch the live apply for exactly the pairs listed above. The owner still approves the run in the Actions tab.',
+    LABEL_YES: 'Dispatch the live apply for exactly the pairs listed above. The run starts at once: no approval step follows.',
     LABEL_NO: 'Dispatch nothing.',
 }
 OFFER_TOKENS = ('accept', 'reject', 'override')
@@ -428,6 +432,8 @@ def validate_event(event, side):
     require(isinstance(schedules, list), '%s has bad schedules' % side)
     for schedule in schedules:
         require(isinstance(schedule, dict) and is_text(schedule.get('startDate')), '%s has a bad schedule' % side)
+        # Story 11.35: a `month` row stands for the whole month, its startDate is only the first day of it.
+        require(schedule.get('datePrecision') in DATE_PRECISIONS, '%s has a bad schedule datePrecision (day or month)' % side)
         for key in ('startTime', 'title', 'location'):
             require(schedule.get(key) is None or is_text(schedule[key]), '%s has a bad schedule %s' % (side, key))
     posts = event.get('sourcePosts')
@@ -443,6 +449,9 @@ def validate_signals(signals):
         require(isinstance(signals.get(key), bool), 'a pair has a bad signal %s' % key)
     for key in ('score', 'nameSimilarity', 'coreNameSimilarity'):
         require(is_number(signals.get(key)), 'a pair has a bad signal %s' % key)
+    # Story 11.35: the rule-M case code when rule M lifted the pair, else null; and whether it did so on a strong name alone.
+    require('monthRule' in signals and signals['monthRule'] in (None,) + MONTH_RULES, 'a pair has a bad signal monthRule (m1, m2, m3 or null)')
+    require(isinstance(signals.get('monthNameOnly'), bool), 'a pair has a bad signal monthNameOnly')
     require('minDayDiff' in signals and (signals['minDayDiff'] is None or is_number(signals['minDayDiff'])), 'a pair needs the signal minDayDiff (a number or null)')
     require(signals['minDayDiff'] is None or 0 <= signals['minDayDiff'] <= 100000, 'the signal minDayDiff must be between 0 and 100000 days (or null)')
 
@@ -484,11 +493,11 @@ def validate_skip_resolved(rows, pair_ids):
 
 
 def validate_export(payload, expected_tag):
-    for key in ('skipIdCount', 'skipResolved', 'recentlyExpiredCount', 'oldestPendingAt', 'oldestUnskippedPendingAt'):
+    for key in ('skipIdCount', 'skipResolved', 'finishedPendingCount', 'finishedSkippedCount', 'recentlyExpiredCount', 'oldestPendingAt', 'oldestUnskippedPendingAt'):
         need(payload, key)
     require(real_time(payload.get('generatedAt')), 'generatedAt must be an ISO timestamp')
     require(payload.get('runTag') is None or full(RUN_TAG, payload['runTag']), 'runTag must be a run tag or null')
-    for key in ('limit', 'totalPending', 'staleCount', 'skippedCount'):
+    for key in ('limit', 'totalPending', 'staleCount', 'skippedCount', 'finishedPendingCount', 'finishedSkippedCount'):
         require(is_int(payload.get(key)) and payload[key] >= 0, '%s must be a non-negative integer' % key)
     for key in ('scanLimited', 'recentlyResolvedTruncated'):
         require(isinstance(payload.get(key), bool), '%s must be a boolean' % key)
@@ -517,12 +526,14 @@ def validate_export(payload, expected_tag):
     validate_skip_resolved(payload['skipResolved'], seen)
     require(payload['skippedCount'] + len(payload['skipResolved']) == payload['skipIdCount'],
             'the accounting is off: skippedCount (%d) + skipResolved (%d) is not skipIdCount (%d)' % (payload['skippedCount'], len(payload['skipResolved']), payload['skipIdCount']))
-    require(payload['skippedCount'] + len(pairs) <= payload['totalPending'], 'the pairs (%d) and the skipped ids (%d) are more than totalPending (%d)' % (len(pairs), payload['skippedCount'], payload['totalPending']))
+    require(payload['finishedSkippedCount'] <= payload['skippedCount'], 'finishedSkippedCount (%d) is more than skippedCount (%d)' % (payload['finishedSkippedCount'], payload['skippedCount']))
+    set_aside = payload['skippedCount'] + payload['finishedPendingCount']  # disjoint: a finished pair that was sent counts as skipped only
+    require(set_aside + len(pairs) <= payload['totalPending'], 'the pairs (%d), the skipped ids (%d) and the finished pairs (%d) are more than totalPending (%d)' % (len(pairs), payload['skippedCount'], payload['finishedPendingCount'], payload['totalPending']))
     optional_time(payload['oldestPendingAt'], 'oldestPendingAt')
     optional_time(payload['oldestUnskippedPendingAt'], 'oldestUnskippedPendingAt')
     require((payload['oldestPendingAt'] is None) == (payload['totalPending'] == 0), 'oldestPendingAt must be null exactly when nothing is pending')
-    require((payload['oldestUnskippedPendingAt'] is None) == (payload['totalPending'] == payload['skippedCount']),
-            'oldestUnskippedPendingAt must be null exactly when every pending suggestion was sent as a skip id')
+    require((payload['oldestUnskippedPendingAt'] is None) == (payload['totalPending'] == set_aside),
+            'oldestUnskippedPendingAt must be null exactly when every pending suggestion was sent as a skip id or is finished')
     check_run_tag(payload, expected_tag)
     return payload
 
@@ -624,12 +635,20 @@ def pair_index(payload):
     return {pair['suggestionId']: pair for pair in payload['pairs']}
 
 
+def only_escalated_left(payload):
+    """Nothing to decide because of escalations: no pair exported, every pending suggestion that is not finished was
+    sent as a skip id, and at least one of the sent ones is not finished. A queue of finished pairs only, escalated or
+    not, is empty of work, not blocked."""
+    return (not payload['pairs'] and payload['skippedCount'] > payload['finishedSkippedCount']
+            and payload['skippedCount'] + payload['finishedPendingCount'] >= payload['totalPending'])
+
+
 def export_alerts(payload):
     alerts = []
     pairs = payload['pairs']
     if payload['scanLimited'] and not pairs:
         alerts.append('scan-limited-no-pairs')  # the oldest rows are all stale: close them with the expiry tool
-    if not pairs and payload['totalPending'] > 0 and payload['skippedCount'] >= payload['totalPending']:
+    if only_escalated_left(payload):
         alerts.append('everything-pending-is-already-escalated')
     if any(row['status'] == 'missing' for row in payload['skipResolved']):
         alerts.append('sent-ids-missing')  # an issue names a suggestion that no longer exists: tell the owner
@@ -670,6 +689,7 @@ def cmd_export_header(args):
         'generatedAt': payload['generatedAt'], 'runTag': payload['runTag'], 'limit': payload['limit'],
         'totalPending': payload['totalPending'], 'staleCount': payload['staleCount'],
         'skippedCount': payload['skippedCount'], 'skipIdCount': payload['skipIdCount'], 'skipResolvedByStatus': skipped,
+        'finishedPendingCount': payload['finishedPendingCount'], 'finishedSkippedCount': payload['finishedSkippedCount'],
         'scanLimited': payload['scanLimited'], 'pairCount': len(pairs), 'tiers': tiers, 'alerts': export_alerts(payload),
         'recentlyResolvedCount': len(resolved), 'recentlyResolvedTruncated': payload['recentlyResolvedTruncated'],
         'recentlyResolvedByStatus': decisions, 'recentlyExpiredCount': payload['recentlyExpiredCount'],
@@ -1025,6 +1045,8 @@ def brief_event(label, event, cuts, limit, schedules=4, kinds=5):
     when = []
     for schedule in event['schedules'][:schedules]:
         start = text(schedule['startDate'], min(limit, 40))
+        if schedule['datePrecision'] == 'month':
+            start += ' (whole month, no day given)'
         if schedule.get('startTime'):
             start += ' ' + text(schedule['startTime'], 8)[:5]
         if schedule.get('endDate') and schedule['endDate'] != schedule['startDate']:
@@ -1060,6 +1082,8 @@ def build_brief(pair, issue_numbers, offer=('accept',)):
                  'yes' if flag else 'no' for flag in (signals['venueMatch'], signals['organizerMatch'], signals['sharedLink'], pair['sameAccount']))]
     if signals['coreLift']:
         clues.append('the mid tier came only from the core-name clue (core-name similarity %s)' % round(signals['coreNameSimilarity'], 2))
+    if signals['monthRule']:
+        clues.append('the mid tier came only from rule M, the month-placeholder match (%s%s)' % (signals['monthRule'], ', strong name only, no place anchor' if signals['monthNameOnly'] else ''))
     if pair['undoneMergeCount']:
         clues.append('a merge of this pair was undone %d time(s) before' % pair['undoneMergeCount'])
     clues += name_clues(pair['candidate']['name'], pair['newEvent']['name'])  # the short, fixed clues come first: a cut would reach the word lists
@@ -1223,7 +1247,7 @@ def cmd_confirm(args):
     if clues:
         ordered = [i for i in accepts + rejects + overrides if i in clues]
         lines.append('Clues recorded (codes only, public): %s.' % '; '.join('%s (id %s): %s' % (', '.join('#%d' % n for n in numbers[i]), i[:8], ', '.join(clues[i])) for i in ordered))
-    lines.append('The owner still approves the run in the Actions tab.')
+    lines.append('The run starts at once: no approval step follows.')
     print(json.dumps({'header': 'Dispatch?', 'question': '\n'.join(lines), 'options': [{'label': label, 'description': OPTION_DESCRIPTIONS[label]} for label in (LABEL_YES, LABEL_NO)],
                       'accept': accepts, 'reject': rejects, 'override': overrides, 'decisions': decisions_text(index, accepts, rejects, overrides, clues)}, ensure_ascii=False))
     return 0
@@ -1365,7 +1389,7 @@ def cmd_triage(args):
     pairs = payload['pairs']
     nothing_new = not new and not reconsider
     # Nothing new moved: every exported pair is covered, or every pending suggestion is already escalated.
-    blocked = (bool(pairs) and nothing_new) or (not pairs and payload['totalPending'] > 0 and payload['skippedCount'] >= payload['totalPending'])
+    blocked = (bool(pairs) and nothing_new) or only_escalated_left(payload)
     frozen = []
     if labelled_ignored:
         frozen.append('labelled-issue-not-understood')
@@ -1382,7 +1406,7 @@ def cmd_triage(args):
 def resolved_comment(status, by):
     if status not in RESOLVED_STATUSES or by not in RESOLVED_BY:
         raise ReportError(EXIT_BAD_INPUT, '--status and --by are required for a resolved comment')
-    who = {'human': 'by a moderator', 'system': 'by the system (an event was deleted or merged away)',
+    who = {'human': 'by a moderator', 'system': 'by the system (an event was deleted or merged away, or both events are over)',
            'reviewer': 'by the reviewer', 'unknown': 'by an unknown actor (before the flag existed)'}[by]
     return 'Resolved: the suggestion was %s %s. Closing this issue.' % (status, who)
 
@@ -1488,7 +1512,7 @@ def format_event(event):
     lines.append('detail: %s' % event['detailLevel'])
     schedules, more = listed(event['schedules'])
     for schedule in schedules:
-        when = ' '.join(part for part in (text(schedule['startDate'], mask=False), text(schedule.get('startTime'), mask=False) if schedule.get('startTime') else '') if part and part != '-')
+        when = ' '.join(part for part in (text(schedule['startDate'], mask=False), '(month)' if schedule['datePrecision'] == 'month' else '', text(schedule.get('startTime'), mask=False) if schedule.get('startTime') else '') if part and part != '-')
         lines.append('schedule: %s | %s | %s' % (when or '-', text(schedule.get('title')), text(schedule.get('location'))))
     lines += ['schedule: %s' % more] if more else []
     posts, more = listed(event['sourcePosts'])
@@ -1545,6 +1569,7 @@ def build_issue(payload, args):
         '- **Tier:** `%s`, score %s, name similarity %s, day gap %s' % (signals['tier'], signals['score'], signals['nameSimilarity'], gap),
         '- **Organizer match:** %s, **shared link:** %s, **venue match:** %s' % tuple('yes' if signals[key] else 'no' for key in ('organizerMatch', 'sharedLink', 'venueMatch')),
         '- **Core-name clue:** similarity %s, lifted the tier: %s' % (round(signals['coreNameSimilarity'], 2), 'yes' if signals['coreLift'] else 'no'),
+        '- **Month rule (rule M):** lifted the tier: %s' % (('yes (%s%s)' % (signals['monthRule'], ', name only' if signals['monthNameOnly'] else '')) if signals['monthRule'] else 'no'),
         '- **Earlier undone merges:** %d' % pair['undoneMergeCount'],
         '- **Texts or lists cut for length:** %d' % (cut_a + cut_b),
         '- **Evidence hash:** `%s`' % pair['evidenceHash'],
@@ -1688,8 +1713,8 @@ def cmd_insight_comment(args):
     lines = [
         '### Run `%s`, %s mode, %s' % (data.get('exportTag') or 'untagged', data['mode'], payload['generatedAt']),
         '',
-        '- Pending in the queue: %d. Exported: %d. Skipped (already escalated): %d. Stale: %d. Scan limit reached: %s.' % (
-            payload['totalPending'], len(payload['pairs']), payload['skippedCount'], payload['staleCount'], payload['scanLimited']),
+        '- Pending in the queue: %d. Exported: %d. Skipped (already escalated): %d. Finished: %d left out, %d among the skipped. Stale: %d. Scan limit reached: %s.' % (
+            payload['totalPending'], len(payload['pairs']), payload['skippedCount'], payload['finishedPendingCount'], payload['finishedSkippedCount'], payload['staleCount'], payload['scanLimited']),
         '- Shadow-eligible: %(shadow-eligible)d. Escalated: %(escalated)d. Merged: %(merged)d. Rejected: %(rejected)d. Deferred: %(deferred)d. Dropped: %(dropped)d.' % counts,
         '- Workflow runs: validate `%s`, apply `%s`.' % (data.get('validateTag') or 'none', data.get('applyTag') or 'none'),
         '- Issues closed this run: %s.' % (', '.join('#%d' % n for n in data.get('closedIssues', [])) or 'none'),
@@ -1728,6 +1753,9 @@ def cmd_insight_body(args):
         payload = load_export(args)
         stamp, generated = payload['generatedAt'], parse_time(payload['generatedAt'])
         backlog = str(payload['totalPending'])
+        finished = payload['finishedPendingCount'] + payload['finishedSkippedCount']
+        if finished:
+            backlog += ' (%d of them finished, not reviewed)' % finished
 
         def age(value):
             return 'none' if value is None else '%s days (since %s)' % (days_between(generated, parse_time(value)), value)

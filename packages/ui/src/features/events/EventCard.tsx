@@ -9,13 +9,15 @@
 // direct repro this is based on.
 import React, { useState, useEffect } from 'react';
 import { SolidIcon, LOCATION_DOT_ICON } from './SolidIcon';
+import { EventActionsMenu, PLAIN_OVERFLOW_TRIGGER_CLASS } from './EventActionsMenu';
 import { useScopedLocale, useEventTimezone, useHoverFocusTooltip } from '../../hooks';
 import { useLocationDisplayText } from './LocationNotSpecifiedLabel';
 import type { EventCardProps } from './EventCard.types';
-import { isDummyDateLabelActive, isRealCalendarDay } from '@festgrid/domain/events';
+import { isDummyDateLabelActive, isRealCalendarDay, getMonthRowStatus } from '@festgrid/domain/events';
 import {
   formatEventCardDateBoxLine,
   formatEventStatus,
+  formatEventTime,
   combineDateTime,
   getLocalDateInTimezone,
   getCalendarDayDifference,
@@ -39,6 +41,16 @@ function formatDummyDay(locale: string, day: string | undefined): string | null 
   const date = new Date(`${day}T00:00:00Z`);
   try {
     return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(date);
+  } catch {
+    return null;
+  }
+}
+
+/** Story 11.33 part B: "May 2027" / "Mei 2027" from the first day of a month (`YYYY-MM-01`), short or long month name; `null` for a bad value. */
+function formatMonthYear(locale: string, month: string | undefined, style: 'short' | 'long'): string | null {
+  if (!isRealCalendarDay(month)) return null;
+  try {
+    return new Intl.DateTimeFormat(locale, { month: style, year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}T00:00:00Z`));
   } catch {
     return null;
   }
@@ -92,11 +104,15 @@ export function EventCard({
   endDate,
   endTime,
   distanceKm,
+  startTimeOnly = false,
+  now: nowProp,
   categories,
   highlight,
   highlightKind,
   applicableDaysOfWeek,
   dummyDate,
+  monthDate,
+  onNotInterested,
 }: EventCardProps) {
   const defaultLabels = {
     loading: 'Loading event details',
@@ -110,7 +126,10 @@ export function EventCard({
     statusInHours: 'In {n} hour(s)',
     statusInDays: 'In {n} days',
     statusUpcoming: 'Upcoming',
+    statusThisMonth: 'This month',
     tillLabel: 'till',
+    notInterestedMenuItem: 'Not interested',
+    notInterestedCardMenuLabel: 'More actions for this event',
     ...labels,
     // BUG-049 review finding: set after the spread with `??`, not spread-after-default, so an
     // explicit `labels={{ nearbyBadge: undefined }}` still falls back to the formatter instead
@@ -215,7 +234,7 @@ export function EventCard({
   // Case Hunter independently flagged separate `new Date()`/`Date.now()` reads for the date-box,
   // TILL badge, and status badge as a theoretical millisecond-boundary disagreement risk between
   // the three) — every "current instant" use below shares this one value instead.
-  const now = new Date();
+  const now = nowProp ?? new Date();
 
   // AC14's TILL badge and BUG-047's date-box content both need the same effective-end-date
   // computation — hoisted here and computed unconditionally (previously only derived inside the
@@ -285,9 +304,23 @@ export function EventCard({
     dummyDate && dummyDayText && isDummyDateLabelActive(dummyDate.lastDay, now, activeTimezone)
       ? (labels.dummyDateLabel?.(dummyDate.stage, dummyDayText) ?? null)
       : null;
-  const { text: statusText, variant: statusVariant } = dummyDateLabelText
-    ? { text: defaultLabels.statusUpcoming, variant: 'default' as const }
-    : eventStatus;
+  // Story 11.33 part B: a `month` row (the date is only a month) has priority over the dummy-date label. The line says the month and a
+  // text marker ("May 2027 · date TBC"), the accessible text is the full sentence. Pill (owner Q-f, 2026-12-24): before the month "Upcoming",
+  // during it (first to last day) "This month", after its last day "Ended"; never a countdown, never "Today", never live.
+  // A `lastDay` that is not a real day (like a bad `month`) gives the normal line and pill: a string compare against it would read "This month" for ever.
+  const monthShort = monthDate && labels.monthDateLabel && isRealCalendarDay(monthDate.lastDay) ? formatMonthYear(activeLocale, monthDate.month, 'short') : null;
+  const monthDateLabelText = monthShort ? (labels.monthDateLabel?.(monthDate?.stage ?? 'event', monthShort) ?? null) : null;
+  const monthLong = monthDateLabelText && monthDate ? formatMonthYear(activeLocale, monthDate.month, 'long') : null;
+  const monthSentence = monthLong ? (labels.monthDateSentence?.(monthLong) ?? null) : null;
+  const monthStatus = monthDateLabelText && monthDate ? getMonthRowStatus(monthDate, now, activeTimezone) : null;
+  const { text: statusText, variant: statusVariant } = monthStatus
+    ? {
+        text: { UPCOMING: defaultLabels.statusUpcoming, THIS_MONTH: defaultLabels.statusThisMonth, ENDED: defaultLabels.statusEnded }[monthStatus],
+        variant: 'default' as const,
+      }
+    : dummyDateLabelText
+      ? { text: defaultLabels.statusUpcoming, variant: 'default' as const }
+      : eventStatus;
 
   // AC5 (Story 1.i1f) / AC2 (Story 1.i1i) — the nearby badge's `< nearbyBadgeThreshold` gate
   // now lives inside `EventCardNearbyBadge` itself (Architecture Spine AD-24 Rule 2), so this
@@ -305,7 +338,33 @@ export function EventCard({
   const primaryCategoryLabel = primaryCategory ? (labels.categoryLabels?.[primaryCategory] ?? primaryCategory) : undefined;
   const distanceKnown = distanceKm != null && Number.isFinite(distanceKm) && distanceKm >= 0;
   const dateLine = [tillBadgeText, dateBoxLine].filter(Boolean).join(' ');
-  const metaLine = [dummyDateLabelText ?? dateLine, distanceKnown ? defaultLabels.nearbyBadge(distanceKm as number) : ''].filter(Boolean).join(' • ');
+  const nearbyText = distanceKnown ? defaultLabels.nearbyBadge(distanceKm as number) : '';
+  // Story 16.10 (`startTimeOnly`, owner 2026-12-30): under a day heading the date part is the start time in the schedule's zone (or empty without
+  // one). A flagged dummy row (or a month row) never falls back to a time: its label shows while it is active, else nothing.
+  const startTimeText =
+    startTimeOnly && !dummyDate && !monthDate && startTime && dateIsValid
+      ? formatEventTime(activeLocale, activeTimezone, dateObj) // retries without the zone, then without the locale, when the scraped zone is invalid
+      : '';
+  // Owner, 2026-12-30: an event that is already happening and ends on a later day shows the same "till <end date>" line as the other lists
+  // (`tillBadgeText` is set only then), in place of the start time. Every other card keeps the start time; an upcoming multi-day event shows no end.
+  const happeningTillLater = Boolean(tillBadgeText) && !dummyDate && !monthDate && dateIsValid
+  // Owner, 2026-12-30 (third review): an event that started on an EARLIER day and ends TODAY shows "till <end time>" in place of the old start
+  // time (which would read as if it starts today); with no known end time it shows no time. An event that starts today keeps its start time.
+  const runningEndsToday =
+    startTimeOnly &&
+    started &&
+    dateIsValid &&
+    !dummyDate &&
+    !monthDate &&
+    getCalendarDayDifference(getLocalDateInTimezone(now, activeTimezone), getLocalDateInTimezone(dateObj, activeTimezone)) < 0 &&
+    getCalendarDayDifference(getLocalDateInTimezone(now, activeTimezone), getLocalDateInTimezone(endDateTime, activeTimezone)) === 0
+  const endTimeLine = runningEndsToday && endTime ? `${defaultLabels.tillLabel} ${formatEventTime(activeLocale, activeTimezone, endDateTime)}` : ''
+  const datePart = startTimeOnly
+    ? (monthDateLabelText ?? dummyDateLabelText ?? (happeningTillLater ? dateLine : runningEndsToday ? endTimeLine : startTimeText))
+    : (monthDateLabelText ?? dummyDateLabelText ?? dateLine);
+  const metaLine = [datePart, nearbyText].filter(Boolean).join(' • ');
+  // A month row's line is read as the full sentence, not as the short label.
+  const metaLineSpoken = monthSentence ? [monthSentence, nearbyText].filter(Boolean).join(' • ') : null;
 
   // Neobrutalist grid card (owner prototype 2026-12-20, `prototypes/neobrutalism/frames/grid-mobile-2col.html`;
   // supersedes the date-box layout of Stories 1.3b/1.i1k, see EVENT-CARD-DESIGN.md). One layout for every card: the
@@ -338,6 +397,7 @@ export function EventCard({
 
       <RootTag
         {...interactiveProps}
+        data-event-card-link=""
         className="flex-1 flex flex-col text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         onPointerEnter={repeatBadgeTooltipHandlers.onPointerEnter}
         onPointerLeave={repeatBadgeTooltipHandlers.onPointerLeave}
@@ -363,7 +423,8 @@ export function EventCard({
           {statusBadge && <div className="absolute bottom-2 right-2 z-10">{statusBadge}</div>}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-1.5 px-2.5 pt-2.5 pb-1">
+        {/* A reserved end gap (pe-11 = 44 px, the full width of the dots' hit area) keeps the meta line clear of the three dots, which are drawn over this row as a sibling of the link (below). */}
+        <div className={`flex flex-wrap items-center justify-between gap-1.5 ps-2.5 pt-2.5 pb-1 ${onNotInterested ? 'pe-11' : 'pe-2.5'}`}>
           <div className="flex items-center gap-1.5 flex-wrap">
             <EventCardStatusBadge text={statusText} variant={statusVariant} textSizeClassName={EVENT_CARD_META_TEXT_SIZE_CLASS} />
             {/* Story 1.3k (AC6) — order: status, then repeat. */}
@@ -375,8 +436,20 @@ export function EventCard({
             />
           </div>
           {metaLine && (
-            <span data-event-card-meta="" className={`min-w-0 truncate font-mono font-bold text-muted-foreground ${EVENT_CARD_META_TEXT_SIZE_CLASS}`}>
-              {metaLine}
+            // `relative` only for a spoken month line: its `sr-only` span is absolutely positioned and would otherwise sit at the end of the cut
+            // line, outside the card, and give the card a horizontal scroll width (found by the 140 px width check, Story 11.33 part B).
+            <span
+              data-event-card-meta=""
+              className={`min-w-0 truncate font-mono font-bold text-muted-foreground ${metaLineSpoken ? 'relative ' : ''}${EVENT_CARD_META_TEXT_SIZE_CLASS}`}
+            >
+              {metaLineSpoken ? (
+                <>
+                  <span aria-hidden="true">{metaLine}</span>
+                  <span className="sr-only">{metaLineSpoken}</span>
+                </>
+              ) : (
+                metaLine
+              )}
             </span>
           )}
         </div>
@@ -397,6 +470,23 @@ export function EventCard({
           <EventCardHighlightFooter highlight={highlight} highlightKind={highlightKind} />
         </div>
       </RootTag>
+
+      {onNotInterested && (
+        // Story 15.8 AC 13: the three dots at the right of the status-pill row, a SIBLING of the card link (never inside it: axe `nested-interactive`).
+        // The row starts where the media ends (`aspect-[4/3]`, `16/10` from a 300 px card, both in container units). The plain trigger is 44 px tall
+        // and the row's pill sits 10 px below its top, so the dots are drawn from the row's top and centre on the pill (mockup `kartu-titik-tiga`, A).
+        <div
+          data-event-card-not-interested=""
+          className="absolute end-0 z-30 top-[75cqw] [@container(min-width:300px)]:top-[62.5cqw]"
+        >
+          <EventActionsMenu
+            items={[{ label: defaultLabels.notInterestedMenuItem, onClick: onNotInterested }]}
+            triggerLabel={defaultLabels.notInterestedCardMenuLabel}
+            triggerClassName={PLAIN_OVERFLOW_TRIGGER_CLASS}
+            horizontal
+          />
+        </div>
+      )}
     </article>
   );
 }

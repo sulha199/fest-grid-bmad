@@ -5,6 +5,7 @@ import { getTranslations } from 'next-intl/server';
 export const dynamic = 'force-dynamic';
 import { buildPageMetadata } from '@/lib/metadata';
 import { FeedContent } from './feed-content';
+import { ModeratorGate } from '@/features/auth/moderator-gate';
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
   const resolvedParams = await params;
@@ -19,7 +20,10 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 export default function FeedPage() {
   return (
     <Suspense fallback={<RouteLoader />}>
-      <FeedContent />
+      {/* Story 16.12 (AD-75 rule 2): a gate on the page. FeedContent mounts, and so fetches, for a moderator only. */}
+      <ModeratorGate>
+        <FeedContent />
+      </ModeratorGate>
     </Suspense>
   );
 }

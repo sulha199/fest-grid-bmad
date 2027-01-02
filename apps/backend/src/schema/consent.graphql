@@ -1,0 +1,32 @@
+# Story 17.1 (AD-76, AD-68, AD-69 rules 1 and 5): the consent record, decided by the API. The web only shows what `myConsentStatus` says.
+# Neither field carries a user identifier, a timestamp or a version history: the answer is two booleans and the current version.
+# Error codes (extensions.code): UNAUTHENTICATED (no session), LEGAL_VERSION_MISMATCH (`acceptConsent` got a version that is not the current
+# one; nothing was written, reload the status), CONSENT_REQUIRED (personalization on without `adultConfirmed: true` and without an active consent;
+# nothing changed; also returned by `updateUserSettings`).
+
+type ConsentStatus {
+  # The current version of the legal documents (an integer, separate from the documents' `lastUpdated`).
+  legalVersion: Int!
+  # An active TERMS record whose version is at least the current one.
+  termsAccepted: Boolean!
+  # An active PERSONALIZATION record (any version).
+  personalizationConsented: Boolean!
+}
+
+input AcceptConsentInput {
+  # Echoed from `myConsentStatus`: it must equal the current version.
+  legalVersion: Int!
+  # null changes nothing (accepting a new version never turns the choice on or off); true turns personalization on (needs adultConfirmed: true
+  # or an active consent); false turns it off.
+  personalization: Boolean
+  # The 18+ confirmation of this call. A check at the moment of the call: never stored on its own.
+  adultConfirmed: Boolean
+}
+
+extend type Query {
+  myConsentStatus: ConsentStatus!
+}
+
+extend type Mutation {
+  acceptConsent(input: AcceptConsentInput!): ConsentStatus!
+}

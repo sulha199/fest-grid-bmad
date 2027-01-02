@@ -32,6 +32,11 @@ vi.mock('@/components/providers/auth-session-provider', () => ({
   }),
 }));
 
+const mockRequestLogin = vi.fn((): Promise<boolean> => new Promise<boolean>(() => undefined));
+vi.mock('@/components/providers/login-prompt-provider', () => ({
+  useLoginPrompt: () => ({ requestLogin: mockRequestLogin }),
+}));
+
 vi.mock('@/lib/graphql-client', async () => {
   const { GraphQLClient } = await import('graphql-request');
   return {
@@ -145,10 +150,10 @@ describe('NotificationsContent', () => {
     delete (global as any).Notification;
   });
 
-  it('redirects unauthenticated users to /login', async () => {
+  it('asks signed-out visitors to sign in, without leaving the page', async () => {
     mockSession = null;
     renderWithProviders(<NotificationsContent />);
-    expect(mockRouterPush).toHaveBeenCalledWith('/login');
+    expect(mockRequestLogin).toHaveBeenCalled();
   });
 
   it('renders with initial toggle value reflecting settings (checked=false)', async () => {

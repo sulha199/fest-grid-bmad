@@ -34,7 +34,11 @@ const READ_ONLY_ALLOWLIST: readonly string[] = [
   // subqueries s2..s4, the pinned-date keys s5..s7, the weekly-calendar windowed mode (`dayRank`), `isPastEvent`, `isExpiredForCurrentUser`
   // and `Schedule.displayIsDummy`. The other readers (graphql-mappers.ts, the batched `Event.highlightItems` read) select by field name
   // and need no mention of a display column.
-  'apps/backend/src/schema/resolvers.ts',
+  'apps/backend/src/schema/resolver-modules/events.ts',
+  // Query.events filter and sort conditions (date range, ended boundary, weekly window): read-only SQL fragments over the display columns.
+  'apps/backend/src/lib/events/event-list-conditions.ts',
+  // Story 15.4: the discovery candidate loader picks each event's displayed schedule row with the list's three-step pick (read-only SELECT).
+  'apps/backend/src/lib/discovery/load-candidates.ts',
 ];
 
 const REPO_ROOT = resolve(process.cwd(), '..', '..');

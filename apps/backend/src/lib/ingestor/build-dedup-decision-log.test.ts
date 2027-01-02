@@ -57,6 +57,13 @@ test('buildDedupDecisionLog', async (t) => {
       coreAdmitted: false,
       coreLift: false,
       coreGate: null,
+      monthRule: null,
+      monthShadowTier: 'none',
+      monthCandidateEventId: null,
+      monthGate: null,
+      monthNameOnly: false,
+      monthPlaceAnchor: false,
+      monthRuleSwitch: 'off',
     });
   });
 
@@ -177,5 +184,39 @@ test('buildDedupDecisionLog', async (t) => {
     assert.strictEqual(log.coreNameClue, 'off');
     assert.strictEqual(log.shadowTier, 'mid');
     assert.strictEqual(buildDedupDecisionLog(null, null, 'p').shadowTier, 'none');
+  });
+
+  await t.test('Story 11.35 (AC 5): the seven month fields come from the rule-M data, with the exact key set, in both the match and the no-match line', () => {
+    const month = {
+      monthRule: 'm1',
+      monthShadowTier: 'mid',
+      monthCandidateEventId: 'month-candidate-id',
+      monthGate: null,
+      monthNameOnly: true,
+      monthPlaceAnchor: false,
+      monthRuleSwitch: 'place',
+    } as const;
+    const keys = ['monthRule', 'monthShadowTier', 'monthCandidateEventId', 'monthGate', 'monthNameOnly', 'monthPlaceAnchor', 'monthRuleSwitch'];
+    for (const log of [buildDedupDecisionLog(matchResult(), 'new-id', 'p', false, undefined, month), buildDedupDecisionLog(null, 'new-id', 'p', false, undefined, month)]) {
+      assert.deepStrictEqual(Object.keys(log).filter((key) => key.startsWith('month')), keys);
+      assert.deepStrictEqual(Object.fromEntries(keys.map((key) => [key, (log as unknown as Record<string, unknown>)[key]])), month);
+    }
+    for (const gate of ['short-core', 'contradiction', 'activity-mismatch', 'venue-conflict', 'country-conflict', 'no-containment', 'name-weak', 'shadow-error'] as const) {
+      assert.strictEqual(buildDedupDecisionLog(null, null, 'p', false, undefined, { ...month, monthGate: gate }).monthGate, gate);
+    }
+  });
+
+  await t.test('Story 11.35 (AD-60 Rule 5): the month fields carry no name, core name or account id', () => {
+    const match = matchResult();
+    (match.candidate as unknown as Record<string, unknown>).coreEventName = 'Unmistakable Core Name Zeta';
+    (match.candidate as unknown as Record<string, unknown>).sourceSocialMediaAccountId = 'acct-unmistakable-9f3';
+    const line = JSON.stringify(
+      buildDedupDecisionLog(match, 'new-id', 'p', false, undefined, { monthRule: 'm2', monthShadowTier: 'mid', monthCandidateEventId: 'event-id-3', monthGate: 'name-weak', monthNameOnly: false, monthPlaceAnchor: true, monthRuleSwitch: 'all' })
+    );
+    for (const forbidden of ['A Private Event Name', 'Unmistakable Core Name Zeta', 'acct-unmistakable-9f3']) assert.ok(!line.includes(forbidden), forbidden);
+    const parsed = JSON.parse(line) as Record<string, unknown>;
+    for (const key of Object.keys(parsed).filter((k) => k.startsWith('month'))) {
+      assert.ok(['string', 'boolean'].includes(typeof parsed[key]) || parsed[key] === null, key);
+    }
   });
 });

@@ -87,6 +87,9 @@ const Carousel = React.forwardRef<
 
     const handleKeyDown = React.useCallback(
       (event: React.KeyboardEvent<HTMLDivElement>) => {
+        // React also sends a portal's keys through here: a menu or dialog opened from a slide is not the carousel.
+        if (!event.currentTarget.contains(event.target as Node)) return
+
         if (event.key === "ArrowLeft") {
           event.preventDefault()
           scrollPrev()

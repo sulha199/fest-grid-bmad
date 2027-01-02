@@ -36,7 +36,7 @@ def event(name='Example Run 10K', **over):
     base = {
         'name': name, 'slug': 'ig_p_Example1', 'location': 'Example Hall', 'links': ['example.org/run'],
         'detailLevel': 'full', 'categories': ['SPORTS_AND_FITNESS'], 'types': ['RACE'],
-        'schedules': [{'isMain': True, 'startDate': '2026-11-20', 'endDate': None, 'startTime': '06:00:00',
+        'schedules': [{'isMain': True, 'startDate': '2026-11-20', 'datePrecision': 'day', 'endDate': None, 'startTime': '06:00:00',
                        'endTime': None, 'timezone': None, 'title': 'Race day', 'location': 'Example Hall'}],
         'sourcePosts': [{'isPrimary': True, 'accountType': 'ORGANIZER_VENUE_EVENT', 'publishedAt': '2026-11-01T03:00:00.000Z'}],
     }
@@ -50,21 +50,21 @@ def pair(suggestion_id=A, tier='mid', candidate=None, new=None, undone=0):
         'signals': {'tier': tier, 'scoredTier': tier, 'score': 0.5, 'promotedByRule': False, 'promotionRule': None,
                     'stubRepeat': False, 'venueMatch': True, 'nameSimilarity': 0.6, 'minDayDiff': 0,
                     'organizerMatch': True, 'sharedLink': False,
-                    'coreNameSimilarity': 0.4, 'coreLift': False},
+                    'coreNameSimilarity': 0.4, 'coreLift': False, 'monthRule': None, 'monthNameOnly': False},
         'sameAccount': True, 'undoneMergeCount': undone,
         'candidate': candidate or event(), 'newEvent': new or event('Example Run 10 K'), 'evidenceHash': HASH,
     }
 
 
-def export_payload(pairs=None, resolved=None, run_tag=TAG, skip_resolved=None, total_pending=160, skipped=1, expired=0):
+def export_payload(pairs=None, resolved=None, run_tag=TAG, skip_resolved=None, total_pending=160, skipped=1, expired=0, finished=0, finished_skipped=0):
     """A consistent new-shape report: the accounting adds up and the two ages are null exactly when they must be."""
     skip_resolved = skip_resolved or []
     return {
         'schemaVersion': 1, 'generatedAt': '2026-11-03T02:59:06.586Z', 'runTag': run_tag, 'limit': 10,
         'totalPending': total_pending, 'staleCount': 0, 'skippedCount': skipped, 'skipIdCount': skipped + len(skip_resolved),
-        'skipResolved': skip_resolved, 'scanLimited': False,
+        'skipResolved': skip_resolved, 'finishedPendingCount': finished, 'finishedSkippedCount': finished_skipped, 'scanLimited': False,
         'oldestPendingAt': None if total_pending == 0 else '2026-10-01T00:00:00.000Z',
-        'oldestUnskippedPendingAt': None if total_pending == skipped else '2026-10-20T00:00:00.000Z',
+        'oldestUnskippedPendingAt': None if total_pending == skipped + finished else '2026-10-20T00:00:00.000Z',
         'pairs': [pair()] if pairs is None else pairs,
         'recentlyResolved': resolved or [], 'recentlyResolvedTruncated': False, 'recentlyExpiredCount': expired,
     }
@@ -695,6 +695,38 @@ class PatchRoundTests(Base):
         self.assertIn('sent-ids-missing', json.loads(self.cli('export-header', self.write(export_log(missing)))[1])['alerts'])
         self.assertEqual(json.loads(self.cli('export-header', self.write(export_log()))[1])['alerts'], [])
 
+    def test_finished_pairs_are_counted_and_are_not_a_block(self):
+        finished_only = self.write(export_log(export_payload([], total_pending=4, skipped=0, finished=4)))
+        header = json.loads(self.cli('export-header', finished_only)[1])
+        self.assertEqual((header['finishedPendingCount'], header['alerts']), (4, []))
+        self.assertFalse(json.loads(self.cli('triage', finished_only, self.write('{"issues":[]}', 'e.json'))[1])['blocked'])
+        # What is not finished is all escalated: that is still a block.
+        rest_escalated = self.write(export_log(export_payload([], total_pending=4, skipped=1, finished=3)), 'rest.log')
+        self.assertIn('everything-pending-is-already-escalated', json.loads(self.cli('export-header', rest_escalated)[1])['alerts'])
+        self.assertTrue(json.loads(self.cli('triage', rest_escalated, self.write('{"issues":[]}', 'e.json'))[1])['blocked'])
+        _, body, _ = self.cli('insight-body', finished_only, '--status', 'ok')
+        self.assertIn('Backlog (pending suggestions):** 4 (4 of them finished, not reviewed)', body)
+        # Escalated pairs that have since finished wait on nobody: not a block, and they count as finished.
+        escalated_done = self.write(export_log(export_payload([], total_pending=4, skipped=2, finished=2, finished_skipped=2)), 'done.log')
+        self.assertEqual(json.loads(self.cli('export-header', escalated_done)[1])['alerts'], [])
+        self.assertFalse(json.loads(self.cli('triage', escalated_done, self.write('{"issues":[]}', 'e.json'))[1])['blocked'])
+        _, body, _ = self.cli('insight-body', escalated_done, '--status', 'ok')
+        self.assertIn('Backlog (pending suggestions):** 4 (4 of them finished, not reviewed)', body)
+
+    def test_more_finished_skipped_than_skipped_is_refused(self):
+        code, _, err = self.cli('export-header', self.write(export_log(export_payload(skipped=1, finished_skipped=2))))
+        self.assertEqual(code, dr.EXIT_BAD_REPORT)
+        self.assertIn('is more than skippedCount', err)
+
+    def test_the_finished_reason_of_apply_is_known_to_the_reader(self):
+        self.assertIn('both-over', dr.ALL_REASONS)
+        self.assertNotIn('both-over', dr.ESCALATION_REASONS, 'a finished pair gets no issue')
+
+    def test_finished_pairs_are_part_of_the_queue_total(self):
+        code, _, err = self.cli('export-header', self.write(export_log(export_payload(total_pending=3, skipped=1, finished=2))))
+        self.assertEqual(code, dr.EXIT_BAD_REPORT)
+        self.assertIn('are more than totalPending', err)
+
     def test_a_huge_range_is_a_usage_error(self):
         self.assertEqual(self.cli('export-pairs', self.write(export_log()), '0:' + '9' * 5000)[0], dr.EXIT_USAGE)
 
@@ -1283,7 +1315,7 @@ class LoopOverrideTests(Base):
         question = result['question']
         names = '"%s" and "%s"' % (pair(A)['candidate']['name'], pair(A)['newEvent']['name'])
         self.assertIn('Merge regardless of the floor 2 pair(s): #147 (id %s) %s; #148 (id %s) %s.' % (B[:8], names, HEXY[:8], names), question)
-        for needle in ('skips the floor', 'undoEventMerge', 'DEDUP_REVIEW_FLOOR_OVERRIDE_ENABLED', 'whole run is refused', 'The owner still approves the run'):
+        for needle in ('skips the floor', 'undoEventMerge', 'DEDUP_REVIEW_FLOOR_OVERRIDE_ENABLED', 'whole run is refused', 'no approval step follows'):
             self.assertIn(needle, question)
         self.assertEqual((result['accept'], result['reject'], result['override']), ([A], [], [B, HEXY]))
         printed = self.cli('decisions', self.export(), A, '--override', '%s,%s' % (B, HEXY))[1].strip()
@@ -1456,7 +1488,7 @@ class LoopRejectTests(Base):
         self.assertIn('cannot be undone in the app', question)
         self.assertIn('recorded as AI-assisted under your moderator account', question)
         self.assertIn('whole run is refused, the accepts included', question)
-        self.assertIn('The owner still approves the run in the Actions tab.', question)
+        self.assertIn('The run starts at once: no approval step follows.', question)
         self.assertEqual([o['label'] for o in result['options']], [dr.LABEL_YES, dr.LABEL_NO])
         self.assertEqual((result['accept'], result['reject']), ([A], [B, HEXY]))
         # The decisions string is exactly what `decisions` prints for the same ids: rejects first, an accept without an action.
@@ -1733,7 +1765,7 @@ class ExportContractTests(Base):
         return self.cli('export-header', self.write(export_log(payload)))
 
     def test_an_export_without_a_new_key_is_refused_and_the_key_is_named(self):
-        for key in ('skipIdCount', 'skipResolved', 'recentlyExpiredCount', 'oldestPendingAt', 'oldestUnskippedPendingAt'):
+        for key in ('skipIdCount', 'skipResolved', 'finishedPendingCount', 'finishedSkippedCount', 'recentlyExpiredCount', 'oldestPendingAt', 'oldestUnskippedPendingAt'):
             payload = export_payload()
             del payload[key]
             code, _, err = self.load(payload)
@@ -1752,9 +1784,54 @@ class ExportContractTests(Base):
         wrong['signals']['coreLift'] = 'yes'
         self.assertEqual(self.load(export_payload([wrong]))[0], dr.EXIT_BAD_REPORT)
 
+    def test_a_pair_without_the_month_rule_signals_or_the_schedule_precision_is_refused(self):
+        for key in ('monthRule', 'monthNameOnly'):
+            bad = pair(A)
+            del bad['signals'][key]
+            code, _, err = self.load(export_payload([bad]))
+            self.assertEqual(code, dr.EXIT_BAD_REPORT, key)
+            self.assertIn(key, err)
+        for value in ('m4', 'M1', 1, True):
+            wrong = pair(A)
+            wrong['signals']['monthRule'] = value
+            self.assertEqual(self.load(export_payload([wrong]))[0], dr.EXIT_BAD_REPORT, value)
+        wrong = pair(A)
+        wrong['signals']['monthNameOnly'] = 'yes'
+        self.assertEqual(self.load(export_payload([wrong]))[0], dr.EXIT_BAD_REPORT)
+        for value in ('m1', 'm2', 'm3', None):
+            fine = pair(A)
+            fine['signals']['monthRule'] = value
+            self.assertEqual(self.load(export_payload([fine]))[0], 0, value)
+        for side in ('candidate', 'newEvent'):
+            for bad_value in (None, 'week', 'DAY'):
+                bad = pair(A)
+                bad[side]['schedules'][0]['datePrecision'] = bad_value
+                code, _, err = self.load(export_payload([bad]))
+                self.assertEqual(code, dr.EXIT_BAD_REPORT, (side, bad_value))
+                self.assertIn('datePrecision', err)
+            missing = pair(A)
+            del missing[side]['schedules'][0]['datePrecision']
+            self.assertEqual(self.load(export_payload([missing]))[0], dr.EXIT_BAD_REPORT)
+
+    def test_a_month_row_is_printed_as_a_whole_month_in_the_brief_and_the_rule_m_clue_is_stated(self):
+        month = pair(A, candidate=event(schedules=[{'isMain': True, 'startDate': '2026-11-01', 'datePrecision': 'month', 'endDate': '2026-11-30',
+                                                    'startTime': None, 'endTime': None, 'timezone': None, 'title': None, 'location': None}]))
+        month['signals']['monthRule'] = 'm1'
+        month['signals']['monthNameOnly'] = True
+        header, text, clues, cuts = dr.build_brief(month, {})
+        self.assertIn('whole month', text)
+        self.assertTrue(any('rule M' in clue and 'm1' in clue and 'name only' in clue for clue in clues))
+        day = dr.build_brief(pair(A), {})[2]
+        self.assertFalse(any('rule M' in clue for clue in day))
+
     def test_core_name_only_is_a_floor_reason(self):
         self.assertIn('core-name-only', dr.FLOOR_REASONS)
         self.assertIn('core-name-only', dr.ALL_REASONS)
+
+    def test_month_rule_only_is_a_floor_reason(self):
+        self.assertIn('month-rule-only', dr.FLOOR_REASONS)
+        self.assertIn('month-rule-only', dr.ESCALATION_REASONS)
+        self.assertIn('month-rule-only', dr.ALL_REASONS)
 
     def test_the_sum_of_pending_and_resolved_must_be_the_number_of_ids_sent(self):
         payload = export_payload(skip_resolved=[skip_row(B)])

@@ -1,6 +1,7 @@
 import { parseDedupDecisionClues, type DedupDecisionClue } from './dedup-decision-clues.js';
 import type { DedupReviewExportPair } from './dedup-review-evidence.js';
-import { MID_PROMOTION_MAX_DAY_DIFF, SHARED_LINK_DATE_WINDOW_DAYS, namesContradictForReview } from './match-scoring.js';
+import { MID_PROMOTION_MAX_DAY_DIFF, namesContradictForReview } from './match-scoring.js';
+import { SHARED_LINK_DATE_WINDOW_DAYS } from './match-signals.js';
 
 /**
  * AI-assisted dedup review, apply side (`_bmad-output/specs/ai-dedup-review/DESIGN.md`, Piece B2b-1).
@@ -227,10 +228,12 @@ export type DedupReviewSkipReason =
   | 'unknown-suggestion'
   | 'not-pending'
   | 'stale-pair'
+  | 'both-over'
   | 'stale-evidence'
   | 'already-high'
   | 'low-tier'
   | 'core-name-only'
+  | 'month-rule-only'
   | 'undone-before'
   | 'no-anchor'
   | 'venue-conflict'
@@ -252,7 +255,7 @@ export interface DedupReviewFreshPair {
   venueConflict: boolean;
 }
 
-export type DedupReviewFreshLookup = ({ kind: 'pair' } & DedupReviewFreshPair) | { kind: 'unknown-suggestion' | 'not-pending' | 'stale-pair' };
+export type DedupReviewFreshLookup = ({ kind: 'pair' } & DedupReviewFreshPair) | { kind: 'unknown-suggestion' | 'not-pending' | 'stale-pair' | 'both-over' };
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -267,7 +270,7 @@ function dayNumber(isoDate: string): number {
  * cannot match) and strict where an injected or mistaken reviewer could do damage. Returns the first
  * failing reason, or null.
  *
- * - tier `mid` only: `high` belongs to the drain, `low` was never queued; and not a `mid` that only the core-name clue made (`coreLift`).
+ * - tier `mid` only: `high` belongs to the drain, `low` was never queued, and not a `mid` that only the core-name clue made (`coreLift`) or that only rule M made (`monthRule`).
  * - an anchor a public post cannot fake on its own: the organizer, or a shared link together with a
  *   venue match. `sameAccount` is not used: it ignores the stub and curator discount.
  * - the day gap is 0 (the promotion rule's own limit) unless a link is shared (then up to 90 days),
@@ -281,6 +284,8 @@ export function checkDedupReviewFloor(fresh: DedupReviewFreshPair): DedupReviewS
   if (signals.tier === 'low') return 'low-tier';
   // Story 11.30 (AD-45 Rule 3, planned clause): a `mid` that only the core-name clue made is not enough for the AI reviewer yet (Story 11.31 lifts this).
   if (signals.coreLift) return 'core-name-only';
+  // Story 11.35 (AD-45 Rule 3, planned clause): a `mid` that only rule M (the month-placeholder match) made is refused until the owner has had the clause removed after moderators accepted `MONTH_RULE_FLOOR_MIN_MODERATOR_ACCEPTS` such pairs. No stored marker says a suggestion came from rule M, so code cannot count them and the floor refuses unconditionally.
+  if (signals.monthRule !== null) return 'month-rule-only';
   if (pair.undoneMergeCount > 0) return 'undone-before';
   if (!(signals.organizerMatch || (signals.sharedLink && signals.venueMatch))) return 'no-anchor';
   if (venueConflict) return 'venue-conflict';
@@ -345,7 +350,7 @@ export interface DedupReviewCapVariables {
 
 /**
  * The caps for a run: the owner's variables (`DEDUP_REVIEW_PER_RUN_CAP`, `DEDUP_REVIEW_PER_DAY_CAP`,
- * `DEDUP_REVIEW_PER_DAY_REJECT_CAP` of `dedup-review-live`, FIND-126) over the defaults. A variable is exactly a positive
+ * `DEDUP_REVIEW_PER_DAY_REJECT_CAP` of `moderation`, FIND-126) over the defaults. A variable is exactly a positive
  * whole number written in digits (no sign, no space, no leading zero) and not above the code's ceiling; anything else
  * throws, naming the variable and never echoing its value, so a typo stops the run instead of quietly widening or
  * narrowing it. A missing or empty variable keeps the default.

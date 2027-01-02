@@ -13,9 +13,12 @@ import type { EventCategory } from './index';
  * next-intl locale files (see `project-context.md`'s "Locale-Sensitive Data Rendering" rule);
  * this file has no relationship to that pipeline.
  *
- * Scope: the 23-value taxonomy AD-44 adopted (Story 0.52's 18-value interim set, plus Story 0.53's
+ * Scope: the 25-value taxonomy AD-44 adopted (Story 0.52's 18-value interim set, plus Story 0.53's
  * `HOME_AND_LIVING`, `FASHION_AND_BEAUTY`, `FINANCE_AND_INVESTMENT`, and `GADGETS_AND_DEVICES`,
- * plus Story 0.54's `SCIENCE_AND_ENGINEERING`). Story 0.54 (AD-44 Follow-up 4) also amended the
+ * plus Story 0.54's `SCIENCE_AND_ENGINEERING`, plus Story 11.27's `PARENTING` and
+ * `NATURE_AND_ADVENTURE`). This file also exports `EVENT_TYPE_BOUNDARIES` (Story 11.27): the one
+ * sentence that separates the `ACTIVITY` type from the `COMPETITION` type, rendered into the
+ * `types` line of both prompts. Story 0.54 (AD-44 Follow-up 4) also amended the
  * cardinality rule from cap-4/OTHER-exclusive to a safety cap of 6 real categories with
  * non-exclusive OTHER (kept and moved last, never dropped).
  * Only real `EventCategory`/`EventType` members may be named anywhere in this file -- not in a
@@ -59,7 +62,7 @@ export const EVENT_CATEGORY_DEFINITIONS: Readonly<Record<EventCategoryKey, Event
   },
   FAMILY_AND_KIDS: {
     definition:
-      "Activities and events for families and children, such as kids' play areas, parenting workshops, and family-friendly festivals.",
+      "Activities and events for families and children themselves, such as kids' play areas, kids' workshops and classes, and family-friendly festivals.",
     aliases: ['anak', 'keluarga']
   },
   HOBBIES_AND_INTERESTS: {
@@ -133,6 +136,16 @@ export const EVENT_CATEGORY_DEFINITIONS: Readonly<Record<EventCategoryKey, Event
     definition:
       'Engineering disciplines and hardware (civil, mechanical, electrical, robotics, IoT), scientific research seminars and conferences, science and maker expos, and invention or innovation showcases.',
     aliases: ['teknik', 'rekayasa', 'riset', 'inovasi', 'sains']
+  },
+  PARENTING: {
+    definition:
+      'Content for parents and parents-to-be: parenting seminars and classes, pregnancy, birth and baby-care classes, infant feeding (MPASI), child development (tumbuh kembang), and motherhood or fatherhood communities.',
+    aliases: ['parenting', 'pengasuhan', 'ibu hamil', 'MPASI', 'tumbuh kembang', 'ibu dan bayi']
+  },
+  NATURE_AND_ADVENTURE: {
+    definition:
+      'Outdoor nature and adventure experiences: hiking, camping, caving, bird watching, nature walks, stargazing, and nature or environment education.',
+    aliases: ['alam', 'petualangan', 'outdoor', 'pendakian', 'camping', 'wisata alam']
   },
   OTHER: {
     definition:
@@ -232,5 +245,35 @@ export const CATEGORY_BOUNDARIES: readonly CategoryBoundaryRule[] = [
     id: 'science-and-engineering',
     rule:
       'Engineering, research, maker, and invention content routes to SCIENCE_AND_ENGINEERING; software, AI, startups, developer events, tech conferences, and hackathons stay TECHNOLOGY; a science olympiad or school or university science competition carries both EDUCATION (it is an academic contest) and SCIENCE_AND_ENGINEERING (its subject is science), while non-science academic contests stay EDUCATION only; machinery sold to factories or production lines stays BUSINESS_AND_NETWORKING (see business-networking-machinery above).'
+  },
+  {
+    id: 'parenting-vs-family',
+    rule:
+      "Content aimed at parents or parents-to-be (parenting seminars, pregnancy, birth and baby-care classes, MPASI, tumbuh kembang, motherhood or fatherhood communities) routes to PARENTING; events for children themselves (play areas, kids' workshops, family festivals) stay FAMILY_AND_KIDS; a family event that also holds a talk for parents may carry both, headline first."
+  },
+  {
+    id: 'nature-and-adventure',
+    rule:
+      'Hiking, camping, caving, bird watching, nature walks, stargazing, and nature or environment education route to NATURE_AND_ADVENTURE. A competitive or scheduled sport event (a trail run race, an MTB race) keeps SPORTS_AND_FITNESS as the headline and may add NATURE_AND_ADVENTURE; a commercial tour or travel package stays TRAVEL_AND_TOURISM; a beach or river clean-up held as a cause may add CHARITY_AND_CAUSES.'
+  },
+  {
+    id: 'nature-vs-science',
+    rule:
+      'A scientific research seminar or conference, or a science expo, stays SCIENCE_AND_ENGINEERING even when its subject is ecology, biology or astronomy; a public nature walk, stargazing night, outdoor trip or environment class for the public is NATURE_AND_ADVENTURE and not SCIENCE_AND_ENGINEERING; an event that is both (a field research trip open to the public) may carry both, headline first.'
+  }
+];
+
+/**
+ * Story 11.27 (AD-44 Rule 11): the short text that separates the `ACTIVITY` event type from the
+ * `COMPETITION` type. Rendered into the `types` line of the main extraction prompt and of the
+ * AI-filter prompt by the one renderer `renderEventTypeBoundaries()`
+ * (apps/backend/src/lib/ai-gateway/). Names only real `EventType` members (ratchet Check B).
+ * The first wording was replaced on 2026-12-23: with NATURE_AND_ADVENTURE in the glossary it made a post of 8 separate competitions come back as one event (see the story file).
+ */
+export const EVENT_TYPE_BOUNDARIES: readonly CategoryBoundaryRule[] = [
+  {
+    id: 'activity-vs-competition',
+    rule:
+      'ACTIVITY is for an event people join to do something, with no ranked winners, such as a fun run, fun walk, fun bike, senam, hiking, camping or a clean-up. When winners are ranked, use COMPETITION.'
   }
 ];

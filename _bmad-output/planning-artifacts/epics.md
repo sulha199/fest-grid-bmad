@@ -7,6 +7,8 @@ inputDocuments: [
   "design-artifacts/UX-festgrid-run-1/EXPERIENCE.md",
   "design-artifacts/UX-wizard-page-run-1/DESIGN.md",
   "design-artifacts/UX-wizard-page-run-1/EXPERIENCE.md",
+  "_bmad-output/planning-artifacts/ux-designs/ux-festgrid-2026-12-30/DESIGN.md",
+  "_bmad-output/planning-artifacts/ux-designs/ux-festgrid-2026-12-30/EXPERIENCE.md",
   "_bmad-output/project-context.md",
   "docs/infrastructure/index.md"
 ]
@@ -123,8 +125,8 @@ This document provides the complete epic and story breakdown for festgrid, decom
 - **FR102 (added 2026-08-29):** A user can save a resolved AI Event Filter from a dedicated "My AI Filters" list page and reload it into Discovery later; adjusting a FilterHub manual control after loading a saved filter changes only that browsing session's query state and never mutates the saved filter itself.
 - **FR103 (added 2026-08-29):** The AI filter prompt entry point (an icon-only trigger inside FilterHub, opening a prompt overlay that reuses the existing blocking full-screen-overlay pattern while resolving) is not shown at all to a user with no BYOK Gemini key on file, including an unauthenticated Discovery visitor — they see only FilterHub's manual controls.
 - **FR112 (added 2026-09-03):** When a scraped post has multiple images (a carousel/Sidecar post), the system persists all of its image URLs and the AI extraction pipeline includes up to a configurable number of the additional images — alongside the cover image, in a single extraction call — so schedule information appearing on a later slide rather than the cover image or caption is not missed.
-- **FR113 (added 2026-10-01):** A single post may advertise one event or several distinct ones. The AI extraction pipeline decides the grouping within the same single extraction call per post (quota and carousel handling unchanged) using ordered rules (strong signals, two weak signals, a bounded window, dependent stages), records the outcome as the post's grouping reason and event count, and handles roundup posts with guardrails (readable date and location required, a per-post event cap, no push notifications for roundup-sourced events).
-- **FR114 (added 2026-10-01):** The same real-world event advertised by several posts is one event. After extraction and before insert the system matches against existing events (organizer account, shared registration link, overlapping dates, similar name, venue): high confidence auto-links, mid confidence goes to moderator review; the primary post prefers an organizer-authored post over a roundup; enrichment happens in place without overwriting corrected fields or deleting calendar-referenced schedules; a moderator can merge duplicates with redirects; the slug follows the primary post; related events appear on the event detail and a post collection page; account feeds match any linked post's account.
+- **FR113 (added 2026-10-01):** A single post may advertise one event or several distinct ones. The AI extraction pipeline decides the grouping within the same single extraction call per post (quota and carousel handling unchanged), records the outcome as the post's grouping reason and event count, and handles roundup posts with guardrails (a per-post event cap, no push notifications for roundup-sourced events).
+- **FR114 (added 2026-10-01):** The same real-world event advertised by several posts is one event. After extraction and before insert the system matches against existing events: a confident match auto-links and an uncertain one goes to moderator review; enrichment happens in place without overwriting corrected fields or deleting calendar-referenced schedules; a moderator can merge duplicates with redirects; the slug follows the primary post; related events appear on the event detail and a post collection page; account feeds match any linked post's account.
 - **FR115 (added 2026-10-04):** Faces are blurred before an image is sent to the AI vendor, unless the post's owner opted in. When the backend setting `BLUR_FACES_BEFORE_AI` is on (the default), every image of a post, including each carousel slide, has detected faces blurred before it is sent to the AI vendor; a post whose owner (the publisher, never a co-author) has `isImageStorageOptedIn = true` sends its originals unchanged. If the blur cannot be completed for an image, that image is not sent (caption-only extraction). The owner's opt-in also grants this permission. See PRD Section 3.16 and Architecture Spine AD-28 Rule 10.
 - **FR116 (added 2026-11-02):** A vendor-backed action that can exceed a few seconds runs as a job: starting it returns the job identifier in under one second, no blocking full-screen loader holds the screen for the wait, the user may leave the page and return to the same job, and the outcome stays available from the job afterwards (PRD 3.18).
 - **FR117 (added 2026-11-02; amended 2026-11-11):** A job is Queued, Running or Waiting (waiting for a later time or for a result from elsewhere) and ends in exactly one of Succeeded, Succeeded with limits, Failed or Expired; every job reaches an ending within a bounded time, and every ending other than Succeeded carries a reason in plain words (PRD 3.18).
@@ -360,6 +362,32 @@ This document provides the complete epic and story breakdown for festgrid, decom
 - FR144: Epic 13 - Event Groups (Stories 13.2, 13.4; PRD 3.20, added 2026-12-11, planned)
 - FR145: Epic 13 - Event Groups (Story 13.5; PRD 3.20, added 2026-12-11, planned)
 - FR146: Epic 13 - Event Groups (Stories 13.1, 13.3; PRD 3.20, added 2026-12-11, planned)
+- FR148: Epic 15 - Personalized Discovery (Stories 15.4, 15.5, 15.7, 15.9; PRD 3.21 and 3.22, added 2026-12-24, planned)
+- FR149: Epic 15 - Personalized Discovery (Stories 15.1, 15.3, 15.5; PRD 3.21 and 3.22, added 2026-12-24, planned)
+- FR150: Epic 15 - Personalized Discovery (Stories 15.1, 15.6, 15.12; PRD 3.21 and 3.22, added 2026-12-24, planned)
+- FR151: Epic 15 - Personalized Discovery (Stories 15.5, 15.7, 15.11, 15.12; PRD 3.21 and 3.22, added 2026-12-24, planned)
+- FR152: Epic 15 - Personalized Discovery (Stories 15.1, 15.8, 15.9; PRD 3.21 and 3.22, added 2026-12-24, planned)
+- FR153: Epic 15 - Personalized Discovery (Stories 15.2, 15.10; PRD 3.21 and 3.22, added 2026-12-24, planned)
+- FR154: Epic 15 - Personalized Discovery (Stories 15.6; PRD 3.21 and 3.22, added 2026-12-24, planned)
+- FR155: Epic 15 - Personalized Discovery (Stories 15.7, 15.10; PRD 3.21 and 3.22, added 2026-12-24, planned)
+- FR156: Epic 15 - Personalized Discovery (Stories 15.3; PRD 3.21 and 3.22, added 2026-12-24, planned)
+- FR157: Epic 16 - Scout (Stories 16.10, 16.12; PRD 3.23, added 2026-12-25, built)
+- FR158: Epic 16 - Scout (Stories 16.1, 16.4, 16.6, 16.8; PRD 3.23 and 4.25, added 2026-12-25, built)
+- FR159: Epic 16 - Scout (Stories 16.1, 16.4, 16.7, 16.8; PRD 3.23 and 4.25, added 2026-12-25, built)
+- FR160: Epic 16 - Scout (Stories 16.4, 16.6, 16.10; PRD 3.23 and 6, added 2026-12-25, built)
+- FR161: Epic 16 - Scout (Stories 16.9, 16.10; PRD 3.23, added 2026-12-25, built)
+- FR162: Epic 16 - Scout (Story 16.2; PRD 3.1 and 3.23, added 2026-12-25, built)
+- FR163: Epic 16 - Scout (Stories 16.3, 16.4, 16.9; PRD 3.23, added 2026-12-25, built)
+- FR164: Epic 16 - Scout (Stories 16.1, 16.11; PRD 3.23, added 2026-12-25, built)
+- FR165: Epic 16 - Scout (Stories 16.1, 16.5, 16.11; PRD 3.23 and 4.26, added 2026-12-25, built)
+- FR166: Epic 16 - Scout (Story 16.12; PRD 3.7, 3.11, 3.12 and 3.23, added 2026-12-25, built)
+- FR167: Epic 17 - Public Launch Readiness (Stories 17.1 and 17.1a; PRD 3.24, added 2026-12-27, planned)
+- FR168: Epic 17 - Public Launch Readiness (Stories 17.1 and 17.1a; PRD 3.21 and 3.24, added 2026-12-27, planned)
+- FR169: Epic 17 - Public Launch Readiness (Story 17.2; PRD 3.24, added 2026-12-27, planned)
+- FR170: Epic 18 - Search and Filter Redesign (Story 18.4; PRD 3.25, added 2026-12-30, planned)
+- FR171: Epic 18 - Search and Filter Redesign (Stories 18.2, 18.4, 18.5; PRD 3.25, added 2026-12-30, planned)
+- FR172: Epic 18 - Search and Filter Redesign (Stories 18.1, 18.2; PRD 3.25, added 2026-12-30, planned)
+- FR173: Epic 18 - Search and Filter Redesign (Story 18.5; PRD 3.25, added 2026-12-30, planned)
 
 ## Epic List
 
@@ -3182,7 +3210,7 @@ Users can subscribe to social media accounts to import events into their feed.
 
 **Depends on:** Story 3.2, Story 3.4, Story 3.4m (AI-inference trigger pattern).
 
-**Amendment (2026-10-01, `bmad-correct-course`, `sprint-change-proposal-2026-10-01-multi-event-posts.md`):** `accountType` also feeds multi-event handling (Story 3.6s/3.6v): an event extracted from a `CURATOR_GUIDE` post is created as `detail_level = 'stub'`, and a `CURATOR_GUIDE` post is demoted in primary-post selection against an `ORGANIZER_VENUE_EVENT` post. No change to this story's own ACs.
+**Amendment (2026-10-01, `bmad-correct-course`, `sprint-change-proposal-2026-10-01-multi-event-posts.md`):** `accountType` also feeds multi-event handling (Story 3.6s/3.6v): an event extracted from a `CURATOR_GUIDE` post is created as `detail_level = 'stub'`, and `accountType` is an input to primary-post selection (AD-30 Rule 7). No change to this story's own ACs.
 
 ### Story 3.4o: Minimize stored/displayed data for curator/guide-sourced posts
 
@@ -3506,7 +3534,7 @@ Users can subscribe to social media accounts to import events into their feed.
 **Acceptance Criteria:**
 
 *   **Given** a post has one or more `additionalImageUrls` (Story 3.3e), **when** `buildGeminiExtractionRequest` builds the request, **then** it fetches up to `MAX_CAROUSEL_IMAGES` (default 5, env-configurable) of those additional images — in slide order, stopping at the cap — and appends each as its own `inlineData` part in the same `contents` array alongside the existing cover-image part; a fetch failure on any one additional image is caught and that image is skipped (best-effort, matching the existing single-image fallback pattern already in this function) — it does not fail the whole request.
-*   **And** the system prompt is amended to instruct the model that when multiple images are provided, they are sequential slides of one social media post (in order), and schedule information may be split across them — extract and merge schedules from all provided images into one combined `schedules` array, rather than treating each image as a separate/competing event.
+*   **And** the system prompt is amended so that several images are read as the ordered slides of one post and their schedules return in one combined `schedules` array.
 *   **And** the response schema gains two optional self-reported fields, filled in by the model based on its own reading of the caption plus every provided image: `minScheduleCount` (number — how many distinct schedule/event dates the source content appears to describe, whether or not all were fully extractable) and `expectedScheduleNames` (string[] — names/titles of schedules the model can identify text for, even if other fields of that schedule couldn't be fully extracted).
 *   **And**, **when** the returned `schedules.length` is less than the returned `minScheduleCount`, **then** `process-ai-job.ts` logs a structured "incomplete extraction" warning (post ID, `minScheduleCount` vs actual count, `expectedScheduleNames`) for moderator visibility — a logging/flagging signal only in this story; no automatic re-trigger and no additional Gemini call beyond the single batched request above (see this story's Note on why a sequential re-trigger loop was rejected).
 *   **And** `rehostPostImageSeam` (Story 3.6e/3.6h) continues to rehost only the cover image's bytes (`message.imageUrl`'s already-returned `imageBytes`/`imageContentType`) — additional carousel images are never rehosted, matching Story 3.3e's "extraction-time-only, never durable" scope.
@@ -3698,7 +3726,7 @@ without paying for a separate detection call on every extracted image.
 **Acceptance Criteria:**
 
 *   **Given** PRD §3.7 "Multi-Event Posts", **when** extraction runs, **then** the Gemini response is `events[]` (each with its own `schedules[]`, `organizerHandle`, per-event `expectedScheduleNames`) plus post-level `groupingReason` (`single-event | program-lineup | dependent-stages | separate-events | roundup`), `minEventCount` and `skippedItems`; `hasFaceImage`/`faceImageCount` stay at the payload root; `groupingRationale` is requested but never persisted.
-*   **And** the prompt encodes the ordered grouping rules (strong signals; two weak signals; bounded window; dependent stages and registration windows are schedules) and the roundup rules (event per item only with a readable date **and** location — items missing either go to `skippedItems`; per-post cap, default 10, configurable; reduced confidence for a missing location applies only to non-roundup separate events, AD-30 Rule 5).
+*   **And** the prompt encodes the grouping and roundup rules of AD-30 Rule 5; roundup items the rules do not turn into events go to `skippedItems`; a per-post cap (default 10, configurable) bounds the events of one post.
 *   **And** the per-event schedule schema carries `applicableDaysOfWeek` (BUG-026) and any other schedule field shipped at that time; an output cap is set for the response.
 *   **And** timezone inference (3.6a), private-contact classification (3.6i) and performer-leakage guards (3.6j) run **per event**.
 *   **And** `poc-ingestion-preview.ts` handles N events, and the four reference posts (`DdV_7Jsk6pw`, `DdT1cgTlJ2k`, `DcntzF0mB7z`, `Ddi9wU6RCRQ`) are regression fixtures: each is run several times and the grouping decision must match on every run.
@@ -3770,8 +3798,8 @@ without paying for a separate detection call on every extracted image.
 
 **Acceptance Criteria:**
 
-*   **Given** an extracted event, **when** ingestion runs, **then** matching runs before insert: candidates by overlapping dates (±2 days) plus trigram name similarity; score by same organizer account (`organizerHandle` or a `PUBLISHER`/`COAUTHOR` association), shared registration/ticket link, date+name similarity and venue; **high** auto-links, **mid** is ingested as its own new event and a suggested-match record is queued for moderator review (approving it is a merge, Story 3.6w; no separate "pending" state), **low** creates a new event. An event absorbs at most one item per post.
-*   **And** primary selection (AD-30 Rule 7): organizer-authored (the shared AD-31 Rule 3 predicate, never re-implemented here) over roundup/aggregator/curator, then the post whose extraction has more schedules with a complete date and location, then earlier post, then lower post id.
+*   **Given** an extracted event, **when** ingestion runs, **then** matching against existing events runs before insert (AD-30 Rule 7): a confident match auto-links, an uncertain one is ingested as its own new event and a suggested-match record is queued for moderator review (approving it is a merge, Story 3.6w; no separate "pending" state), and otherwise a new event is created. An event absorbs at most one item per post.
+*   **And** the primary post is chosen by AD-30 Rule 7, using the shared AD-31 Rule 3 organizer-authored predicate (never re-implemented here).
 *   **And** this story ships the shared event-level account-match helper (AD-31 Rule 4) with its `posts.accountId` leg, and the account filter and `isFromSubscribedAccount` use it, so an event promoted from a roundup stays visible to the roundup account's subscribers; Story 3.18 later adds the association leg. A source-scan ratchet fails if either is built without the helper.
 *   **And** enrichment is in place: fields with an approved correction or moderator edit are never overwritten (changes queue for moderation); schedules match by date and are updated or added, never deleted while a `calendar_additions` row references them.
 *   **And** on promotion the event adopts the matched candidate's `extraction_ordinal`, is re-slugged to name the new primary post, and the old slug is recorded in `event_slug_aliases`; `eventBySlug` resolves aliases only on a miss and returns a permanent redirect to the canonical slug.
@@ -3781,9 +3809,9 @@ without paying for a separate detection call on every extracted image.
 
 **Depends on:** Story 3.6t, Stories 3.13–3.15 (roles), Story 3.4n, Stories 3.7g and 3.7h (slug builder and DB-free embed, which a re-slug must keep correct).
 
-**Amendment (2026-10-04, `bmad-create-story`, CC-024 Wave 4B):** The first AC's organizer-account scoring signal is narrowed: `organizerHandle` must be **discounted/ignored** when the new item's source post is roundup-sourced (`posts.grouping_reason = 'roundup'`) or curator-sourced (posting account `accountType = 'CURATOR_GUIDE'`). Story 3.6s's extraction prompt sets `organizerHandle` to the *posting* account when no handle is explicitly tagged on an item (by design, so the handle survives the curator caption being nulled by Story 3.4o) — for a roundup/curator-sourced item that is the curator/aggregator, not the real organizer, and must not be allowed to falsely inflate a match score. Both signals the discount needs (`posts.grouping_reason`, and the curator check underlying `isOrganizerAuthoredPost`) are already computed by `processIngestionJob` (Story 3.6t) and are reused, not re-derived. See `3-6v-match-new-posts-to-existing-events-and-enrich-them-in-place.md` for the full as-built design (candidate query/scoring, the AD-31 Rule 4 helper, promotion/enrichment, and the `eventBySlug`/Next.js redirect wiring).
+**Amendment (2026-10-04, `bmad-create-story`, CC-024 Wave 4B):** The first AC's organizer-account signal is narrowed for items whose source post is roundup-sourced (`posts.grouping_reason = 'roundup'`) or curator-sourced (posting account `accountType = 'CURATOR_GUIDE'`). Both inputs (`posts.grouping_reason`, and the curator check underlying `isOrganizerAuthoredPost`) are already computed by `processIngestionJob` (Story 3.6t) and are reused, not re-derived. See `3-6v-match-new-posts-to-existing-events-and-enrich-them-in-place.md` for the as-built design (the AD-31 Rule 4 helper, promotion/enrichment, and the `eventBySlug`/Next.js redirect wiring).
 
-**Note (CC-261124-vjh, approved 2026-11-27; planned, not yet built):** A new race-pack post is matched into its main event by the dedup scoring first, with `coreEventName` and `activityType` as inputs, never a name key (Story 11.10); registration options and tiers are unioned on enrich; flags recomputed.
+**Note (CC-261124-vjh, approved 2026-11-27; planned, not yet built):** A new race-pack post is matched into its main event first (Story 11.10); registration options and tiers are unioned on enrich; flags recomputed.
 
 ### Story 3.6w: Let moderators merge duplicate events, with slug redirects
 
@@ -4117,6 +4145,8 @@ Beyond the literal AC text above, this story's creation also added (per this wor
 **Depends on:** Story 3.1a, Story 1.3a, Story 1.3b, Story 1.3c, Story 1.5a, Story 2.6, Story 3.3c.
 
 ### Story 3.12: Consolidate Account Settings into a tabbed shell
+
+**Sync note 2026-12-25 (owner, quick-dev):** `/settings/account`, `/posts/select`, the onboarding wizard, following an account and adding a Gemini API key are for moderators only; the menu entries show to moderators and the API refuses the two writes from anyone else (PRD Section 3.7). Acceptance criteria below that say "a user" or "a subscriber" mean a moderator.
 
 **As a** subscriber,
 **I want** API Keys, Subscribed Accounts, Posts, and Notifications consolidated into one tabbed "Account Settings" page (`/settings/account`), with the queue-status page's API-key-health banner and pending-extraction counts absorbed into the relevant tabs,
@@ -6485,10 +6515,11 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **FRs covered:** FR135, FR136, FR137 (extraction side), FR138, FR139, FR140, FR141, FR142.
 **Order (resliced 2026-12-12):** (1) 11.4 (local) in parallel with 11.13 (cloud); (2) 11.25 (after 12.5 and 11.13) and 11.23 (after 11.4); (3) 11.11, then 11.15 and 11.14; (4) 11.10 after 11.4; 11.16 any time with the owner's go-ahead; (5) 11.2 before the next prompt or schema change or before 12.2; (6) 11.24 when the shadow sample is complete. Story 11.17 stays reserved. *Superseded order (2026-11-27):* (1) 11.9, 11.19, 11.20, then 11.16 and 11.21 (owner go-ahead); 11.22 any time; (2) 11.1 -> 11.2, 11.5 in parallel; (3) 11.3 -> 11.4 -> 11.13 -> 11.6 -> 11.7 -> 11.8 -> 11.10; (4) 11.11 -> 11.12 -> 11.14; (7) 11.15; (8) 11.z. Story 11.17 is reserved and not part of the epic (decision 4: backlog `IDEA-261124-8jo`); the ratchet keeps the key `11-18z`.
 **Readiness swept 2026-11-27** (`bmad-epic-readiness-check`, Gate 1 + Gate 3, `epic-readiness/epic-11-readiness.md`): one new prerequisite, Story 0.55 (active-event selector and data-script harness, `backlog`), needed before 11.7, 11.11, 11.12, 11.15, 11.16 and 11.21; no Epic 11 story split and no story order changed. AC corrections for `bmad-create-story` and three owner questions are in the report; applied here only the POC paths (11.5, 11.16) and the missing dependency of 11.11 on 11.8.
-**Resliced 2026-12-12** (`sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`, approved by the owner 2026-12-12): the POC froze the main prompt (RC) and the post-extraction call (v4 arms S and X, per-event tier call v3); stories now move those gated artifacts into production with a fingerprint ratchet instead of redesigning them. Merged: 11.6 and 11.8 into 11.4; 11.7 and 11.18z into 11.13; 11.12 into 11.11; 11.20 and 11.21 into 11.16. New: 11.23 (tier merge in shadow mode), 11.24 (shadow run and switch decision), 11.25 (event detail page body, owner answer Q1). 11.2 leaves the critical path (the first release is gated by the POC gates, findings 12.17 and 12.24). Every story carries a **Process tier** (Full, Light, Small; a Light or Small story escalates to Full when it writes to the database, changes the GraphQL schema or touches auth). Merged stories carry every AC of the stories they absorb plus the readiness corrections.
+**Resliced 2026-12-12** (`sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`, approved by the owner 2026-12-12): the POC froze the main prompt and the post-extraction calls; stories now move those gated artifacts into production with a fingerprint ratchet instead of redesigning them. Merged: 11.6 and 11.8 into 11.4; 11.7 and 11.18z into 11.13; 11.12 into 11.11; 11.20 and 11.21 into 11.16. New: 11.23 (tier merge in shadow mode), 11.24 (shadow run and switch decision), 11.25 (event detail page body, owner answer Q1). 11.2 leaves the critical path (the first release is gated by the POC gates, findings 12.17 and 12.24). Every story carries a **Process tier** (Full, Light, Small; a Light or Small story escalates to Full when it writes to the database, changes the GraphQL schema or touches auth). Merged stories carry every AC of the stories they absorb plus the readiness corrections.
 **Added 2026-12-21** (`sprint-change-proposal-2026-12-21-activity-type-and-parenting-nature-categories.md`, backlog `CC-261221-kjd`, owner decisions of 2026-12-21): Story 11.27 adds the `EventType` `ACTIVITY` and the `EventCategory` values `PARENTING` and `NATURE_AND_ADVENTURE` in one register change released through the replay gate (slice L8, after L2); Story 11.28 offers them in the web inputs after that deploy (slice C9); Story 11.29 backfills the type and categories of active events by a targeted re-read (slice L9, after L8 is deployed). Order step (7): 11.27 after 11.2, then 11.28 and 11.29. Story 11.26 stays unused (the number was named for Task 12 of Story 11.25 and never created).
-**Added 2026-12-23** (`sprint-change-proposal-2026-12-23-dedup-core-name-clue.md`, backlog `CC-261223-ed3`, owner decisions D1 and D2 of 2026-12-23): the core event name becomes a dedup name clue (planned AD-30 Rule 7 rule B), capped at `mid` (never an auto-link). Story 11.32 measures the core names and the registration and announcement pairs read-only and routes the merge-or-link decision (slice L11); Story 11.30 builds the clue in shadow mode behind `DEDUP_CORE_NAME_CLUE`, off (slice C10); Story 11.31 labels a sample before reading the log, decides the switch and scans old pairs (slice L10). Order step (8): 11.32 and 11.30 at once, in parallel; 11.31 after both and one to two weeks of shadow log; all of it before the duplicate sweep is measured and before or together with Story 13.1.
-**Added 2026-12-23** (`sprint-change-proposal-2026-12-23-month-only-event-dates.md`, backlog `CC-261223-j4n`, owner decision option A of 2026-12-23): a schedule whose date is only a month is stored as the whole month with `schedules.date_precision = 'month'` (planned AD-58 amendment, PRD FR147), kept out of day filters, day matching and notifications, and matched to the real post later by planned AD-30 Rule 7 rule M (capped at `mid`). Story 11.36 measures read-only and picks the name rule (slice L13); Story 11.33 adds the column and teaches every reader (slice C11, part A API, part B web); Story 11.34 releases the extraction change through the replay gate (slice L12, after L8 is deployed); Story 11.35 builds rule M in shadow mode behind `DEDUP_MONTH_PLACEHOLDER`, off (slice C12, after C10); Story 11.37 labels a sample before reading the log, decides the switch and scans stored pairs (slice L14, after C12, L12 and L10). Order step (9): 11.36 and 11.33 part A at once; 11.33 part B after part A's deploy and after Story 11.14; 11.35 after 11.30; 11.34 after 11.27 is deployed, 11.33 part A and 11.36; 11.37 last.
+**Added 2026-12-23** (`sprint-change-proposal-2026-12-23-dedup-core-name-clue.md`, backlog `CC-261223-ed3`, owner decisions D1 and D2 of 2026-12-23): the core event name becomes a dedup name clue (planned AD-30 Rule 7 rule B). Story 11.32 measures the core names and the registration and announcement pairs read-only and routes the merge-or-link decision (slice L11); Story 11.30 builds the clue in shadow mode behind `DEDUP_CORE_NAME_CLUE`, off (slice C10); Story 11.31 labels a sample before reading the log, decides the switch and scans old pairs (slice L10). Order step (8): 11.32 and 11.30 at once, in parallel; 11.31 after both and one to two weeks of shadow log; all of it before the duplicate sweep is measured and before or together with Story 13.1.
+**Added 2026-12-23** (`sprint-change-proposal-2026-12-23-month-only-event-dates.md`, backlog `CC-261223-j4n`, owner decision option A of 2026-12-23): a schedule whose date is only a month is stored as the whole month with `schedules.date_precision = 'month'` (planned AD-58 amendment, PRD FR147), kept out of day filters, day matching and notifications, and matched to the real post later by planned AD-30 Rule 7 rule M. Story 11.36 measures read-only (slice L13); Story 11.33 adds the column and teaches every reader (slice C11, part A API, part B web); Story 11.34 releases the extraction change through the replay gate (slice L12, after L8 is deployed); Story 11.35 builds rule M in shadow mode behind `DEDUP_MONTH_PLACEHOLDER`, off (slice C12, after C10); Story 11.37 labels a sample before reading the log, decides the switch and scans stored pairs (slice L14, after C12, L12 and L10). Order step (9): 11.36 and 11.33 part A at once; 11.33 part B after part A's deploy and after Story 11.14; 11.35 after 11.30; 11.34 after 11.27 is deployed, 11.33 part A and 11.36; 11.37 last.
+**Added 2026-12-25** (`sprint-change-proposal-2026-12-25-public-service-event-type.md`, backlog `CC-261225-sda`, owner decisions of 2026-12-25): the `EventType` `PUBLIC_SERVICE` for notices (a SIM service, a road closure, a vehicle-tax discount, a toll opening), code-derived like `ACTIVITY` and set from the post-extraction call by a new field; shown mixed with events; no new category (the `Youth & Student` category was dropped by the owner). Story 11.38 is a read-only POC of the second call, Story 11.39 builds the type through the replay gate, Story 11.40 offers it in the web inputs (slice L15, local). Slice L9 (Story 11.29) now waits for Story 11.39's deploy and gains a fourth target group G4 for `PUBLIC_SERVICE` (owner decision 2026-12-25: one backfill for all four values).
 
 ### Story 11.1: Add a prompt seam to the extraction request builder
 
@@ -6511,10 +6542,10 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Acceptance Criteria:**
 
-*   **Given** a candidate prompt or schema, **when** the gate runs, **then** it replays interleaved A/B on real posts with images, six or more runs, and counts events and schedules against production.
-*   **And** each release uses a fresh, never-read caption set whose labels are written before the composer output is read; output-cap hits must be zero.
-*   **And** the pass criteria are A4 (accepted by the owner 2026-11-26): the new arm loses events or schedules on no gate post more often than the production arm; first-look composer precision on the fresh set is not worse than the previous release on its own fresh set. The first release with the no-limit composer (11.7) sets a new composer precision baseline (0.86 was measured with the 40-character rule).
-*   **And** every release reports, not gated: (1) ticket prices visible on the images of 40 fresh posts, read by eye (Claude first, doubtful posts to the owner), that the main extraction did not return; two or more trigger option B (`IDEA-261124-ofm`), one is reported and watched, a price label on a single product is not a ticket price (first reading 2026-11-26: 0 of 40); (2) events with a missing or extra tier on multi-event posts; (3) for 11.8, `coreEventName` same-series pairs and `activityType` stability inside the merged call against the separate-call POC figures (88% pairs, precision 1.00, 29 of 30 repeats); (4) for 12.2, peak memory of the replay with and without QR decoding, measured as a pair on the developer machine with the existing measurement harness (`apps/backend/scripts/measure-ai-processor-runtime.cjs`), not on the dev stack, which is stale (owner answer 2026-11-28).
+*   **Given** a candidate prompt or schema, **when** the gate runs, **then** it replays the candidate against production on real posts with images and compares the events and schedules each returns.
+*   **And** each release uses a fresh, never-read caption set whose labels are written before the output is read.
+*   **And** the pass criteria are A4 (accepted by the owner 2026-11-26).
+*   **And** every release also reports figures that are not gated; for 12.2 that includes peak memory of the replay with and without QR decoding, measured as a pair on the developer machine with the existing measurement harness (`apps/backend/scripts/measure-ai-processor-runtime.cjs`), not on the dev stack, which is stale (owner answer 2026-11-28).
 
 **Depends on:** Story 11.1.
 
@@ -6530,7 +6561,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Acceptance Criteria:**
 
-*   **Given** the migration, **then** `schedules.stage` is NOT NULL default `event`; `schedules.stage_source` (`default | model | rule_v2 | moderator`, default `default`); `schedules.is_display boolean NOT NULL DEFAULT true`; generated `display_start_date`, `display_end_date`, `display_is_dummy` as AD-58 defines them (only a flagged `registration` row moves its end date into `display_start_date`; `display_is_dummy` = flagged and stage neither `event` nor `other`).
+*   **Given** the migration, **then** `schedules.stage` is NOT NULL default `event`; `schedules.stage_source` (`default | model | rule_v2 | moderator`, default `default`); `schedules.is_display boolean NOT NULL DEFAULT true`; generated `display_start_date`, `display_end_date`, `display_is_dummy` as AD-58 defines them.
 *   **And** the partial index `schedule_display_date_idx ON schedules (event_id, COALESCE(display_end_date, display_start_date), display_start_date) WHERE is_display` is hand-written SQL (like the 0055 expression index; drizzle-kit cannot express it).
 *   **And** on `events`: `prizes`, `promos`, `inclusions`, `is_free`, `highlight` (`text`, no length limit: no `varchar(n)` and no length CHECK), `highlight_rules_version`, `core_event_name`, `activity_type`, and the price tiers with `low_confidence` (`events.price_tiers` jsonb, AD-60). *(Amended 2026-12-12, owner decision: Story 11.4's migration changes `prizes` and `promos` from `text[]` to `jsonb` so the kind survives; `inclusions` stays `text[]`; the columns are empty and unread.)*
 *   **And** given the migration has run and nothing else, when `Query.events` runs, then every row has `is_display = true` and `display_*` equal the real dates (behaviour identical to today, checked by a test on a fixture with a registration row).
@@ -6547,11 +6578,11 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Acceptance Criteria (new):**
 
-*   **Main call:** `PRODUCTION_EXTRACTION_VARIANT` becomes RC (`_bmad-output/poc/registration-extraction/arms-rc.ts`; the full text is on the owner's machine under `private/prompts/RC.*`): six stage values, typed facts, the speaker item for `performers`, no `evidence` field, `maxOutputTokens` 8192, new instructions at the end; fingerprint `85f1129049f7bb5d+7df66da1030dea3f`. The request-lock fixtures change in this story with the gate reference (findings 12.17).
-*   **Post-extraction call:** arms S and X of v4 and the per-event tier call v3 replace the location-keywords call (AD-60 amendment): one-event post 2 requests, multi-event post 3; the stepped path is unchanged and gets no tier call. Fingerprints S `3bd6da4070ff18cb+159dd9255bc2d937`, X `fcab594fe65d8479+198d082ed20a5fa7`, tier v3 `b1c3e3ce67c8617f+bfacd2f54dd6ec37` (findings 12.24); the v2 fingerprints are superseded.
+*   **Main call:** `PRODUCTION_EXTRACTION_VARIANT` becomes RC (`_bmad-output/poc/registration-extraction/arms-rc.ts`; the full text is on the owner's machine under `private/prompts/RC.*`), with `maxOutputTokens` 8192 and the fingerprint recorded by the gate. The request-lock fixtures change in this story with the gate reference (findings 12.17).
+*   **Post-extraction call:** the gated post-extraction calls replace the location-keywords call (AD-60 amendment): one-event post 2 requests, multi-event post 3; the stepped path is unchanged and gets no tier call. Their fingerprints are recorded in findings 12.24; the v2 fingerprints are superseded.
 *   **Fingerprint ratchet (owner condition a):** a test fails when the system text, the response schema, the model ID (where production reads it: the `GEMINI_MODEL` default and the value the infrastructure sets) or `maxOutputTokens` of any of the four calls differs from the fingerprint recorded by the last passed gate (AD-61).
-*   **Writes:** `stage` with `stage_source = model` and the stage guard; facts into the Story 11.3 columns (`prizes` and `promos` as typed `jsonb` items `{kind, value, ...}` as the frozen RC schema returns them, written through Drizzle like `links`; `inclusions` as `text[]`); `core_event_name`, `activity_type`; `EventTier` tiers. **One migration:** change `events.prizes` and `events.promos` from `text[]` to `jsonb` (empty and unread, so nothing to convert; owner decision 2026-12-12: the composer needs the kind, which `text[]` cannot hold), rename `events.price_tiers` to `events.event_tiers` (empty, unread; owner decision 2026-12-12) and add nullable `events.registration_audience` (`PUBLIC | VENDOR | SPONSOR | MIXED`) and `events.participation_mode` (`compete | move | enjoy | learn | spend | other`) with CHECK constraints. For a merged event (Story 11.23) `participation_mode` holds the majority mode of its source events, a tie resolved to `move` (assumption, owner not yet decided).
-*   **Code rules (no prompt change):** a tier price text over 20 characters is rejected; a location item not in the input is ignored; options with a repeated label collapse to one; tiers are written when an event has two or more tiers (PRD 4.23); `fromPrice` = lowest positive PUBLIC amount; `lowConfidence` when the amount is not in the caption text; `MIXED` never decides a card date.
+*   **Writes:** `stage` with `stage_source = model` and the stage guard; facts into the Story 11.3 columns (`prizes` and `promos` as typed `jsonb` items, written through Drizzle like `links`; `inclusions` as `text[]`); `core_event_name`, `activity_type`; `EventTier` tiers. **One migration:** change `events.prizes` and `events.promos` from `text[]` to `jsonb` (empty and unread, so nothing to convert; owner decision 2026-12-12), rename `events.price_tiers` to `events.event_tiers` (empty, unread; owner decision 2026-12-12) and add nullable `events.registration_audience` (`PUBLIC | VENDOR | SPONSOR | MIXED`) and `events.participation_mode` (`compete | move | enjoy | learn | spend | other`) with CHECK constraints. For a merged event (Story 11.23) `participation_mode` is derived from its source events.
+*   **Code checks (no prompt change):** code validates and normalizes the call outputs before they are written, and computes `fromPrice` and `lowConfidence` (AD-60).
 *   The model's `isMainSchedule` is still read until Story 11.13 ships (11.13 removes it), so 11.4 and 11.13 are independent.
 *   **Live smoke** (not a gate): a handful of real posts through the production path on the owner's key; requests counted with `quota-budget.mjs`.
 *   `coreEventName`, `activityType`, `registrationAudience` and `participationMode` are never exposed (ratchet in 11.13).
@@ -6573,9 +6604,9 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Acceptance Criteria:**
 
-*   **Given** `_bmad-output/poc/registration-extraction/stage-classifier-v2.mjs`, **when** it is ported to `packages/domain`, **then** it carries the three fixes: (1) a ticket-sale row with one date is the event day, only when the event has no other `event` row (a pure `classifyEventStages(rowsOfOneEvent)` does this; `classifyStage(row)` keeps such a row `registration`); (2) "collection" or "launch" in a product post is an event, not a phase; (3) a title that mixes an announcement with a presentation or a prize-giving is the final day (counts).
+*   **Given** `_bmad-output/poc/registration-extraction/stage-classifier-v2.mjs`, **when** it is ported to `packages/domain`, **then** it carries the three fixes recorded by the POC, as the pure functions `classifyEventStages(rowsOfOneEvent)` and `classifyStage(row)`.
 *   **And** it is 100% unit tested, with the POC's cases as fixtures (sample ids only).
-*   **Open question (owner, not decided):** with several ticket-sale rows and no `event` row, all of them become `event` and the card shows the nearest date.
+*   **Open question (owner, not decided):** one case of the rule is still open.
 
 **Depends on:** AD-58.
 
@@ -6589,7 +6620,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Acceptance Criteria:**
 
-*   **Given** the extraction payload, **then** it gains `prizes[]`, `promos[]`, `inclusions[]` and `isFree` in bounded shapes, with no `evidence` copy field (decision 9) and a request-level `maxOutputTokens`; the new instructions sit at the end of the prompt; `performers` is also filled from "Bersama / Pembicara / Pemateri" lines.
+*   **Given** the extraction payload, **then** it gains `prizes[]`, `promos[]`, `inclusions[]` and `isFree` in bounded shapes, with no `evidence` copy field (decision 9) and a request-level `maxOutputTokens`; `performers` also covers speakers.
 *   **And** the performer-contact leakage guard (Story 3.6j) still runs on the wider performer rule; `ticketPrice` stays in the extraction output.
 *   **And** the prompt change passes the replay gate (Story 11.2) and the facts are stored in the Story 11.3 columns.
 
@@ -6605,8 +6636,8 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Acceptance Criteria:**
 
-*   **Given** a fact set, **then** `composeHighlight(facts, 'detail')` returns the ordered list from every ladder rung with content, and `'card'` is its first item, whole. The port removes the POC's length rule (no `MAX = 40`, no skip of a too-long candidate, no buy-get cut at the condition word); academic degrees after the first comma of a name are always removed (owner answer Q1). It also removes the POC's "+N" suffix and its two-names-then-one loop.
-*   **And** a list item of two or more values writes every value with the count in parentheses after the label (owner answer Q5), for every list label (performers, speakers, instructors, judges, prizes, take-home items, promos and the like). Tests (placeholder values, no real names): four performers give "Penampil (4): Band A, Band B, Band C, Band D"; one performer gives "Penampil: Band A" (same for one prize, one take-home item, one promo); two values equal after de-duplication or degree removal give one value and no count; a price hook ("Mulai dari Rp50.000") and free entry ("Gratis") never carry a count; one prize "Hadiah Rp5 juta" stays "Hadiah Rp5 juta" with no count, two such values give "Hadiah (2): Rp5 juta, Rp3 juta" (owner answer Q6), and a list where only some values start with the label drops the word only from those; no composed text contains "+" followed by a digit.
+*   **Given** a fact set, **then** `composeHighlight(facts, 'detail')` returns the ordered list of highlight items, and `'card'` is its first item, whole, with no length limit (owner answer Q1).
+*   **And** a list item of two or more values shows every value with the count in parentheses after the label (owner answer Q5); a single value carries no count; no composed text contains "+" followed by a digit. Tests use placeholder values, no real names.
 *   **And** extraction, manual correction, merge, re-extract apply and the backfill write `events.highlight` and `highlight_rules_version` through it; the re-extract preview shows the same output without writing (AD-40).
 *   **And** a recompute step (no LLM, a step of the 5-minute job-engine sweep, AD-59) rewrites every row of an **active** event whose version is older than the code's and logs the count; past events keep their stored text (owner answer Q7), tested on a past fixture event stored with an older version that stays unchanged; it rewrites a row stored in the POC format into the count format.
 *   **And** given a fact set, the card highlight equals the first detail item (property test); a first item longer than 40 characters is stored whole.
@@ -6625,7 +6656,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 *   **Given** a one-event post, **then** one merged call returns location keywords, priced options, `coreEventName` and `activityType`; for two or more events, the location call returns location keywords and `coreEventName` / `activityType` per event (AD-60, decided 2026-11-27) plus a separate per-event tier call.
 *   **And** the tier part reads the caption **and the `ticketPrice` string the main extraction returned for each event**; no images. `ticketPrice` stays in the extraction output and in `schedules.ticket_price`; tier options are stored beside it.
-*   **And** tiers only when two distinct amounts exist inside one event; `fromPrice` = lowest positive PUBLIC amount; an option whose amount does not appear in the caption text gets `lowConfidence = true` (code).
+*   **And** code sets `fromPrice` and `lowConfidence` on the tier options (AD-60).
 *   **And** parts are validated separately; a failed part leaves the others. Not run on the stepped path (decision 6).
 *   **And** before release, the gate (Story 11.2) measures the core name inside the merged call against the separate-call POC figures.
 
@@ -6652,9 +6683,9 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Acceptance Criteria:**
 
-*   **Given** a new event with `activityType = RACE_PACK_COLLECTION`, **then** it is first matched against stored main events through the AD-30 Rule 7 dedup scoring, with `coreEventName` as the name-similarity input and the dates; never an exact key. High tier merges, mid tier queues a suggestion; with no main event it is shown as it is with its dummy date (end of registration, else the pickup date) and label.
-*   **And** stored main events without a core name are matched on their raw name until 11.11 and 11.15 fill it.
-*   **And** the Rule 7 candidate window (2 days) may miss a pickup several days before the race: the story measures it and proposes a wider window for race-pack candidates only.
+*   **Given** a new event with `activityType = RACE_PACK_COLLECTION`, **then** it is first matched against stored main events through the AD-30 Rule 7 dedup path; a confident match joins the main event and an uncertain one queues a suggestion for moderators; with no main event it is shown as it is with its dummy date and label.
+*   **And** stored main events without a core name can still be matched until 11.11 and 11.15 fill it.
+*   **And** the story measures whether the Rule 7 candidate window misses race-pack posts and proposes a change for race-pack candidates only if it does.
 *   **And** `coreEventName` is never displayed (test: no UI or GraphQL list field exposes it).
 
 **Depends on:** Stories 11.4, 11.5, 11.8.
@@ -6672,14 +6703,14 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **Acceptance Criteria:**
 
 *   **Given** the backfill, **then** it selects active events (at least one schedule whose end date, else start date, is not past in its own time zone; the BUG-096 per-schedule cutoff gives that day); past events are not read or written, proved by a test with one past and one active fixture event.
-*   **And** on the active events it sets `stage` by title rule v2 (11.5), staging the rows of each event together with `classifyEventStages`, not row by row (a row that already has stage `event` from another source also blocks the ticket-sale promotion), with `stage_source = rule_v2` on every row whose source is still `default`; recomputes the flags through `computeDisplayFlags`; splits stored price strings into tiers (leaving `ticket_price` as it is); writes the stored card highlight; fills `core_event_name` and `activity_type` by the code rule (first fill, about 73% on the test set, optimistic) where empty; moderator edits are never overwritten.
+*   **And** on the active events it sets `stage` with `classifyEventStages` (title rule v2, 11.5), with `stage_source = rule_v2` on every row whose source is still `default`; recomputes the flags through `computeDisplayFlags`; splits stored price strings into tiers (leaving `ticket_price` as it is); writes the stored card highlight; fills `core_event_name` and `activity_type` by the code rule where empty; moderator edits are never overwritten.
 *   **And** the core-name / activity-type code rule and the splitter of stored price strings into tiers are `packages/domain` functions with 100% unit tests (AD-60); the story is not split (owner answer 2026-11-28).
 *   **And** `--dry-run`, `--apply`, rollback copy; apply only with the owner's go-ahead and the writer credential; the dry run prints the number of active events and rows it would change.
-*   **And** its race-pack step feeds the active ones among the 17 stored race-pack events through the 11.10 matcher (suggestions unless high tier).
+*   **And** its race-pack step feeds the active stored race-pack events through the 11.10 matcher.
 
 **Depends on:** Stories 11.5, 11.7, 11.8 (tier schema), 11.9 and 11.13 shipped and Story 0.55 (active selector, script harness); the race-pack step after 11.10.
 
-**Decided at creation (2026-12-18, story file `11-11-backfill-active-events-from-stored-data-with-the-healing-sweep.md`; no AC changes):** the race-pack step is a separate drain-style script run after the main apply (high tier: the journaled `mergeEvents`; mid tier: an `event_match_candidates` row; the harness is not changed); the backfill plans the derived columns itself with the same pure functions (`computeDisplayFlags`, `composeHighlight`) and writes them through the harness with the rollback copy; the code rule writes the readable name as `core_event_name` and sets `activity_type` only when a cue word matched (never `NONE`); the splitter turns only one string with two or more labelled rupiah amounts into `VARIANT` tiers; `classifyEventStages` gets an optional parameter for rows of other sources; the healing step goes live when the pull request merges (bounded, 100 repairs per run).
+**Decided at creation (2026-12-18, story file `11-11-backfill-active-events-from-stored-data-with-the-healing-sweep.md`; no AC changes):** the race-pack step is a separate drain-style script run after the main apply (a confident match: the journaled `mergeEvents`; an uncertain one: an `event_match_candidates` row; the harness is not changed); the backfill plans the derived columns itself with the same pure functions (`computeDisplayFlags`, `composeHighlight`) and writes them through the harness with the rollback copy; `activity_type` is never set to `NONE` by the backfill; `classifyEventStages` gets an optional parameter for rows of other sources; the healing step goes live when the pull request merges (bounded, 100 repairs per run).
 
 ### Story 11.12 (merged into Story 11.11): Recompute display flags of active events in the scheduled sweep and report drift
 
@@ -6704,8 +6735,8 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **New acceptance criteria (in addition to those below and those of 11.7 and 11.18z):**
 
 *   `computeDisplayFlags` is the only source of `is_main_schedule`; the model's value is ignored from this story on.
-*   **Registration-date rule (FR136 item 7, AD-58):** a pure domain function labels a registration row whose title names a tenant, vendor or sponsor registration (tenant, booth, vendor, sponsor, UMKM; whole words); such a row is never flagged and never makes a dummy date; with `registrationAudience` `VENDOR` or `SPONSOR` no registration row is flagged; `MIXED` never acts. A vendor-only event has no flagged row, so it drops out of every display-column reader through `buildDefaultEventVisibilityConditions`; moderators still see it; no separate expiry (normal active rule). Computed, not stored.
-*   **Composer additions (FR135, AD-59 Rule 1a):** the `VARIANT` tier list first, then programme item names (decision A), then the type ladder; `TIME_WINDOW`-only, `VENDOR` and `SPONSOR` tiers never in a highlight.
+*   **Registration-date rule (FR136 item 7, AD-58):** a pure domain function marks a registration row that is a tenant, vendor or sponsor registration; such a row is never flagged and never makes a dummy date. A vendor-only event has no flagged row, so it drops out of every display-column reader through `buildDefaultEventVisibilityConditions`; moderators still see it; no separate expiry (normal active rule). Computed, not stored.
+*   **Composer additions (FR135, AD-59 Rule 1a):** tiers and programme item names join the composer's input; `VENDOR` and `SPONSOR` tiers never appear in a highlight.
 *   **GraphQL (Epic 11 readiness G1-1):** `Schedule.stage`, `isDisplay`, `displayStartDate`, `displayEndDate`, `displayIsDummy`; `Event.highlight` and a read-time detail list field, through the AD-17 field map.
 *   The ratchet (old 11.18z) also fails when a UI or GraphQL list field exposes `activityType`, `registrationAudience` or `participationMode`.
 *   Infra docs updated for the highlight recompute step (CLAUDE.md Section 4).
@@ -6716,14 +6747,14 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Acceptance Criteria:**
 
-*   **Given** `computeDisplayFlags(rowsOfOneEvent)`, **then** it implements the six rules of C6 and the `other` rule (100% unit tested); rule 6 (a ticket-sale row with one date is the event day) is resolved when the stage is written (`classifyEventStages`, 11.5), so `computeDisplayFlags` does not promote rows; open: an `event` row added later, by merge or correction, does not undo an earlier promotion; it reads `activityType` when present (race-pack rule) and otherwise falls back to rule 5. Every schedule write path calls it: extraction ingestion, manual correction, merge, set primary post, re-extract apply, backfill, admin scripts.
+*   **Given** `computeDisplayFlags(rowsOfOneEvent)`, **then** it implements the display rules of AD-58 (100% unit tested); stages are written by `classifyEventStages` (11.5), so `computeDisplayFlags` does not promote rows. Every schedule write path calls it: extraction ingestion, manual correction, merge, set primary post, re-extract apply, backfill, admin scripts.
 *   **And** the AD-17 field-map descriptor's `startCol` / `endCol` point at `display_start_date` / `display_end_date` with the condition `is_display`; `overlaps`, `notEnded` and the three ORDER BY subqueries keep their shape; `selectDisplaySchedule` uses the same columns. Whether the time columns need display twins is checked against the BUG-096 cutoff (migration 0090, untouched).
-*   **And** tests, each on a fixture: (1) two `event` rows on different dates show the nearer upcoming one, then the next, and the event leaves the list after the last; (2) several main schedules stay flagged and the order key picks the nearest upcoming; (3) an `event` row and a registration window show the `event` row, never the window; (4) a competition with only a registration window shows the end of registration as a dummy date; (5) all rows `other` show like `event`; (6) a non-competition event with an announcement and a preparation row shows the nearest upcoming one and leaves the list after the last; (7) the BUG-096 timezone cutoff behaves as before; (8) `EXPLAIN` on the list query uses `schedule_display_date_idx`; (9) `display_is_dummy` is true for flagged `registration`, `submission`, `announcement` and `preparation` rows and false for `event` and `other` rows, and a competition `submission` row keeps its real dates (Q2).
+*   **And** tests on fixtures cover each display rule, the BUG-096 timezone cutoff (it behaves as before) and `EXPLAIN` on the list query using `schedule_display_date_idx`.
 *   **And** master note (PR #268): times reaching `computeDisplayFlags` and the BUG-096 cutoff are normalized `HH:MM:SS` or null; fixtures include a null time from a dropped value.
 *   **And** (owner decision 2026-11-30, from Story 11.3's review) the display-column write ratchet of Story 11.3 has an allowlist of read-only files, empty until this story: add the reader files here. `resolvers.ts` both reads and writes `schedules`, so allowlisting it leaves its writes covered only by the ratchet's limited check (it sees `insert(schedules)` / `update(schedules)` with the column named inside `.values()` / `.set()`) and by Postgres.
 *   **And** (owner decision 2026-12-01) the date-range filters keep an index after the move: `schedule_date_range_idx` (migration 0008) is built on `event_start_date` / `event_end_date` and no longer matches once `overlaps` reads the display columns, so a new migration adds a partial GiST index on `daterange(display_start_date, COALESCE(display_end_date, display_start_date), '[]') WHERE is_display` (hand-written SQL; the expression matches the `overlaps` SQL and the query states `is_display`). The default visibility filter ("Anytime": every upcoming event plus today's) uses the same index too: its exact lower bound is computed per row (`schedule_past_cutoff_date`) and cannot be searched, so `overlaps` with a `pastCutoff` also states a coarse constant bound, the UTC date of the captured instant minus 1 day minus `hidePastEventsAfterDays` (no IANA zone is more than a day behind UTC). The per-row check stays and alone decides the result; the SQL function is unchanged. Tests: a schedule in a zone far west of UTC, at an instant where its local date is one day behind the UTC date, stays listed, also with `hidePastEventsAfterDays` above 0. `EXPLAIN` on the list query, on a volume-seeded local database, shows all three filters (TODAY, Anytime, and `NEXT_7_DAYS` if 11.22 has landed) using the new index; where the planner prefers another plan at that volume, the story records the plan and its timing instead of forcing it. (Measured 2026-12-01, read-only on production, date part only, old index and columns: the coarse bound returned the same 1,235 schedules, replaced the sequential scan with the date-range index and took about 8 ms instead of 22 ms.) Whether the old index is dropped is decided in this story, after checking that no query still needs it.
 
-*   **And** (owner decisions 2026-12-12, while Story 11.13 was being created in slice C3) **(1) main flag:** `is_display` is true on every counting row; `is_main_schedule` is true on exactly one row, the counting row with the earliest real start date (ties by schedule id, never "nearest to now"); the one-main-per-event index stays; AD-58 rule 3's "several main schedules" and test (2) mean several flagged (`is_display`) rows and one main row. **(2) typed facts:** the composer takes typed facts defined in `packages/domain` from the frozen RC schema (`PrizeFact` kind `MONEY | ITEM | SCHOLARSHIP | DOORPRIZE | CERTIFICATE | OTHER`, `PromoFact` kind `PERCENT_OFF | AMOUNT_OFF | BUY_GET | FREE_ITEM | BUNDLE | CASHBACK | OTHER`); this story changes no database column (`prizes` and `promos` become `jsonb` in Story 11.4's migration); a NULL or empty facts row composes from the facts that exist (performers, ticket price). **(3) version sweep:** the recompute step touches only rows that already have a `highlight_rules_version`; a NULL version is not older, and the first fill of existing events is Story 11.11's backfill. **(4) rules 3 and 5:** rule 3 (registration end as a dummy date) applies to a competition or an open call for participants (PRD FR136 item 3); any other event with no counting row follows rule 5.
+*   **And** (owner decisions 2026-12-12, while Story 11.13 was being created in slice C3) **(1) main flag:** `is_display` marks every counting row; `is_main_schedule` is true on exactly one row; the one-main-per-event index stays. **(2) typed facts:** the composer takes typed facts defined in `packages/domain` from the frozen RC schema (`PrizeFact` kind `MONEY | ITEM | SCHOLARSHIP | DOORPRIZE | CERTIFICATE | OTHER`, `PromoFact` kind `PERCENT_OFF | AMOUNT_OFF | BUY_GET | FREE_ITEM | BUNDLE | CASHBACK | OTHER`); this story changes no database column (`prizes` and `promos` become `jsonb` in Story 11.4's migration); a NULL or empty facts row composes from the facts that exist. **(3) version sweep:** the recompute step touches only rows that already have a `highlight_rules_version`; a NULL version is not older, and the first fill of existing events is Story 11.11's backfill.
 
 **Depends on:** Story 11.3 (done). Soft: reads tiers, `activityType` and `registrationAudience` when present (Story 11.4); runs in parallel with 11.4.
 
@@ -6880,8 +6911,8 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Acceptance Criteria:**
 
-*   **Given** the events of one new post after the post-extraction call, **then** one domain function applies PRD Section 3.7 round 4 exactly: same umbrella, closed-class token in every variant part (with age and gender classes), same main dates, same place, half rule on `participationMode` (tie merges; a passing `compete` event joins), contest-word rule (AD-62 list, whole word), `VENDOR`/`SPONSOR` audience counted as `spend`, `MIXED` never.
-*   **And** the result is one event that keeps every schedule row, with tiers built in code (label = variant part, price = own option or `ticketPrice`, kind `VARIANT`, audience from `registrationAudience`); no extra model request; existing events are never merged.
+*   **Given** the events of one new post after the post-extraction call, **then** one domain function decides, per PRD Section 3.7 and AD-62, whether they are variants of one event.
+*   **And** the result is one event that keeps every schedule row, with tiers of kind `VARIANT` built in code; no extra model request; existing events are never merged.
 *   **And** the switch ships **off**: with it off, every decision (merge or not, and the failing condition) is logged per post and no data changes.
 *   **And** 100% unit tests with fictional fixtures, including every PRD example.
 
@@ -6895,7 +6926,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 *   **Given** the shadow log of Story 11.23, **then** a sample of at least **10** would-merge decisions is labelled **before** the log is read; the switch may go on only when the sample shows zero wrong merges and the owner gives the go-ahead; the result is recorded in the story file. Post URLs stay in chat and in `private/` folders.
 
-**Depends on:** Story 11.23 and the sample (about one tier-like post every 12 days in production, so months).
+**Depends on:** Story 11.23 and the sample (months in production).
 
 ### Story 11.25: Show the event detail page body: description, highlight list, dummy-date sentence and stage labels
 
@@ -6914,11 +6945,13 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Depends on:** Story 12.5 (task L8 builds first, in the same batch and pull request; its top row and kebab are not this story) and Story 11.13 (done); the registration-derived status chip is Story 12.5a, after this story. **(2026-12-18):** the icon part of the highlight callout (Task 10) builds after this story's API-only first task (Task 12) and is merged only after that commit is deployed; there is no separate story id.
 
+**Sync note 2026-12-24 (owner, quick-dev, no story row; acceptance criterion PB1 order and the hashtag criterion):** (1) the hashtag chips move out of the title block: they are the first content of the Sources section, one row directly under its header and above the first source row (the page order is now ... Schedule, Sources with the hashtags, related events); an event with hashtags and no source post still draws the section with the header and the chips only (owner answer). (2) Every place pill of the page (title block, schedule heading, a schedule item in another place) shows the distance from the viewer, `name • 1,2 km`, only when the viewer position (in-memory store) and that pill's own coordinate are both known; no new permission prompt, no API change (the schedule `locationDetails.coordinates` was already in the detail document). The prototype `event-detail-timeline.html` was revised by the owner's request the same day (README "Detail page revision 2026-12-24"). 
+
 **Sync note 2026-12-23 (owner, quick-dev; acceptance criterion PB4 and part of PB2):** **(PB4) is withdrawn**: the organizer row (avatar, name, `@username` and the labelled follow button) below the highlight is removed from the event page, the modal and their skeletons (owner: "no need to show the account bar below the highlight"); the page order of PB1 is now header row, ended notice, title block, hashtags, highlight callout, "About this event", "Information and files", "Schedule and stages", "Sources", related events. Following an account stays possible from the feed, the account pages and the coauthor rows under Sources; no replacement was added. **(PB2) amended**: the place chip in the badge row and the one in the schedule heading show a short form (`shortenPlaceLabel`, `packages/domain`: administrative tail dropped, then the longest prefix of comma-separated segments within 32 characters, the first always kept; owner correction of the same day replaced the first rule "cut at the first comma", which lost the mall in "Kedai Contoh, Plaza Contoh") and are links that open a Google Maps search of the full place text in a new tab (`MapSearchAnchor`, `buildLocationMapUrl`; first-party, not through `/go/`); an online-only or unspecified place is unchanged. The event modal fills the whole screen below `sm` (phone), a tablet keeps the centred card.
 
 **Task 12 of Story 11.25: send the kind of each highlight item with the detail list (the API part; NOT a separate story; approved 2026-12-18).** The owner chose "Di paket ini" (`decisions/p-12-5.md`, "Gate approval for the owner feedback round 2026-12-18"), so the story proposed here as 11.26 is **not created and has no id**: its text below is the spec of Task 12 of Story 11.25, built **first, as its own API-only commit** in the same batch (it touches only `apps/backend`, `packages/domain`, the regenerated `apps/web/src/generated/graphql.ts` and the ratchet tests). The root cherry-picks that commit into its own small pull request from a fresh `origin/master`; the owner merges it and the deploy runs; only then is the package's pull request merged (the web goes live 2.5 to 3 minutes before the API, so a web query that selects the field earlier breaks the event pages and fails `check:graphql-skew`, which is never fixed with an exception). **Process tier:** Full (a GraphQL schema change). **Where:** cloud.
 
-*   **Given** the detail list composed at read time (AD-59 Rule 1), **then** a pure function `composeHighlightEntries(facts)` in `packages/domain` returns `{ kind, text }[]` in the order of `composeHighlight(facts, 'detail')`, with each `text` equal to the corresponding item (a test pins texts and order) and `kind` one of `TIERS`, `PROGRAMME` (the ladder head: the tier list, the programme items), `PRIZE`, `PERFORMERS`, `PROMO`, `FREE`, `PRICE_HOOK`, `INCLUSIONS` (the six rungs of `TYPE_RULES`); 100% unit tested; `composeHighlight` and `HIGHLIGHT_RULES_VERSION` do not change, so the stored card text and its refresh are unchanged.
+*   **Given** the detail list composed at read time (AD-59 Rule 1), **then** a pure function `composeHighlightEntries(facts)` in `packages/domain` returns `{ kind, text }[]` in the order of `composeHighlight(facts, 'detail')`, with each `text` equal to the corresponding item (a test pins texts and order) and `kind` one of `TIERS`, `PROGRAMME`, `PRIZE`, `PERFORMERS`, `PROMO`, `FREE`, `PRICE_HOOK`, `INCLUSIONS`; 100% unit tested; `composeHighlight` and `HIGHLIGHT_RULES_VERSION` do not change, so the stored card text and its refresh are unchanged.
 *   **And** `Event.highlightEntries: [HighlightEntry!]!` is added to `events.graphql` (enum `HighlightKind`, type `HighlightEntry { kind, text }`), additive, resolved from the **same one batched read** as `Event.highlightItems` and only when requested (AD-17); `highlightItems` and the moderator preview's `ReextractionPreviewEvent.highlightItems` stay unchanged; the generated types of `apps/backend` and `apps/web` are regenerated and committed.
 *   **And** the ratchets cover the new field: `highlight-items-list-documents.ratchet.test.ts` also scans for `highlightEntries` (allowed document: `getEventBySlug` only) with its negative controls; `events-graphql-display-fields.test.ts` reads the entries on real Postgres and asserts their texts equal `highlightItems`; `schedule-display-columns-write-ratchet.test.ts` and `build-reextraction-preview.derived-fields.test.ts` still pass; the web documents are not changed by this task.
 *   **And** no extraction code, prompt or schema changes; no migration (the entries are composed from the stored rows).
@@ -6936,19 +6969,19 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **Acceptance Criteria:**
 
 *   **(Categories) Given** `EventCategory` (`packages/shared-types/src/index.ts`), **then** it gains `PARENTING` and `NATURE_AND_ADVENTURE`, in that order, after `SCIENCE_AND_ENGINEERING` and before `OTHER` (declaration order is facet order; `OTHER` stays last), 25 values in all. [AD-44 Rule 3]
-*   **And** `EVENT_CATEGORY_DEFINITIONS` gains both entries and the `FAMILY_AND_KIDS` definition loses "parenting workshops", with the exact text of the proposal's section 4.1 (each definition non-empty, at most 280 characters, single line; aliases `parenting`, `pengasuhan`, `ibu hamil`, `MPASI`, `tumbuh kembang`, `ibu dan bayi` and `alam`, `petualangan`, `outdoor`, `pendakian`, `camping`, `wisata alam`). Labels: EN "Parenting" / ID "Parenting"; EN "Nature & Adventure" / ID "Alam & Petualangan".
+*   **And** `EVENT_CATEGORY_DEFINITIONS` gains both entries and the `FAMILY_AND_KIDS` definition is adjusted, with the exact text of the proposal's section 4.1 (each definition non-empty, at most 280 characters, single line). Labels: EN "Parenting" / ID "Parenting"; EN "Nature & Adventure" / ID "Alam & Petualangan".
 *   **And** `CATEGORY_BOUNDARIES` gains `parenting-vs-family`, `nature-and-adventure` and `nature-vs-science` (section 4.1 text), appended after `science-and-engineering`; no existing rule changes. The file header comment describes the 25-value taxonomy. [AD-44 Rule 5]
-*   **(Type) And** `EventType` gains `ACTIVITY` before `OTHER` (13 values); the same file exports `EVENT_TYPE_BOUNDARIES` (the `ACTIVITY` versus `COMPETITION` text of section 4.1), and the definitions ratchet's Check B also scans it, with a negative control. [AD-44 Rule 11]
+*   **(Type) And** `EventType` gains `ACTIVITY` before `OTHER` (13 values); the same file exports `EVENT_TYPE_BOUNDARIES` (section 4.1 text), and the definitions ratchet's Check B also scans it, with a negative control. [AD-44 Rule 11]
 *   **And no migration:** `events.types` is `text[]` and the `event_type` Postgres type backs no column, so `eventTypeEnum` in `packages/database/schema.ts` is not edited (an edit would make `drizzle-kit generate` emit an `ALTER TYPE ... ADD VALUE`); the `types` column comment names `EventType` in `@festgrid/shared-types` as the source and the declaration gets a comment that it is unused and not the source of truth (retirement: backlog `IDEA-261221-4o1`). No file under `packages/database/migrations/` changes.
 *   **(Register) And** `apps/backend/src/schema/events.graphql` gains the three members in the same positions; `pnpm codegen` in `apps/backend`, then `apps/web`, regenerates and commits both generated files; `schema-consistency.test.ts` and `codegen-consistency.test.ts` pass unmodified; `extraction.graphql` and `corrections.graphql` change only if they list the members themselves. `apps/web/locales/en.json` and `id.json` gain `EventType.ACTIVITY` ("Activity" / "Aktivitas") and the two `EventCategory` keys, in enum order; `locales.test.ts` passes unmodified. [AD-44 Rule 6]
 *   **And** the PRD block of section 4.1 drops its `[PLANNED: Story 11.27]` marks; `_bmad-output/project-rules/backend-database.md`'s "Event categories" note states 25 values, the two new routings and the `ACTIVITY` rule; AD-44's `[PLANNED: Story 11.27]` marks become built.
-*   **(Readers of the type) And** `compose-highlight.ts` gains the `ACTIVITY` row (ladder `inclusions`, `prize`, `free`, `promo`, `performers`; people "Bersama"; free "Gratis"; includes "Peserta dapat"; prizeRank `DOORPRIZE` 4, `ITEM` 3, `MONEY` 2) and `TYPE_PRECEDENCE` places `ACTIVITY` after `COMPETITION` and before `PERFORMANCE`. A test pins every existing type's output as unchanged; new tests (fictional fixtures) cover an `ACTIVITY` event with inclusions, with only a doorprize, free, and typed both `ACTIVITY` and `COMPETITION` (the competition row wins). `HIGHLIGHT_RULES_VERSION` stays 1 (no stored event carries `ACTIVITY` before the deploy). `packages/domain` stays at 100% coverage.
-*   **And** `compute-display-flags.ts` is unchanged; a test pins that an `ACTIVITY` event (with and without a race-pack row) follows the default rule and that an event typed `ACTIVITY` and `COMPETITION` follows the competition rule.
+*   **(Readers of the type) And** `compose-highlight.ts` and `TYPE_PRECEDENCE` handle `ACTIVITY`. A test pins every existing type's output as unchanged; new tests (fictional fixtures) cover `ACTIVITY` events. `HIGHLIGHT_RULES_VERSION` stays 1 (no stored event carries `ACTIVITY` before the deploy). `packages/domain` stays at 100% coverage.
+*   **And** `compute-display-flags.ts` is unchanged; a test pins the display flags of `ACTIVITY` events.
 *   **And** the AI-filter prompt's `types` line renders `EVENT_TYPE_BOUNDARIES`; `build-filter-extraction-request.test.ts` passes with its ceiling of 345 unchanged and the story records the measured enum count (about 226 expected). If it is over 345, `types` leaves the `enum` the way `categories` did; the ceiling is never raised.
-*   **(The gate) And** the main prompt changes only through `production-extraction-variant.ts`: item 2 renders `EVENT_TYPE_BOUNDARIES` after the allowed list; nothing else in the frozen text changes (the enum values and the glossary change by derivation). The candidate passes the Story 11.2 replay gate (AD-61): interleaved A/B against production, six or more runs, a fresh never-read caption set with labels written first, including multi-event posts and posts of each new kind (fun run or fun bike, mass workout, hike or camp, parenting class, nature walk or stargazing) labelled with their expected types and categories. Gated: no lost events or schedules, zero output-cap hits, no Gemini 400. Reported, not gated: the new values on the new-kind posts against the labels, and false moves away from `COMPETITION`, `FAMILY_AND_KIDS` and `SCIENCE_AND_ENGINEERING` on other posts.
+*   **(The gate) And** the main prompt changes only through `production-extraction-variant.ts`, rendering `EVENT_TYPE_BOUNDARIES`; nothing else in the frozen text changes. The candidate passes the Story 11.2 replay gate (AD-61) on a fresh, never-read caption set labelled first, including multi-event posts and posts of each new kind.
 *   **And** if the combined candidate fails the gate, the story stops and asks the owner (fallback: gate the categories half and the type half separately); no text or schema is edited to make a hash fit.
-*   **And** in the same pull request, with the gate report attached: `EXTRACTION_FINGERPRINTS.main` and `EXTRACTION_FINGERPRINT_GATE_REFERENCE` in `extraction-fingerprints.ts`, the literal in `extraction-fingerprint.ratchet.test.ts`, the fingerprint quoted in the header comment of `production-extraction-variant.ts`, and the request-lock fixtures of `build-gemini-request.request-lock.test.ts` (`instruction-default.txt`, `instruction-L2.txt`, `response-schema.json`, and any `request-L*.json` that moves). The second-call (arms S and X) and tier-call fingerprints do not change; if one moves, stop and ask.
-*   **And** the golden category corpus gains fictional fixtures: a parenting seminar (`expected: [PARENTING]`, `mustNotInclude: [FAMILY_AND_KIDS, OTHER]`); a kids' play day with a parent talk (`expected: [FAMILY_AND_KIDS, PARENTING]`); a guided hike (`expected: [NATURE_AND_ADVENTURE]`, `mustNotInclude: [SCIENCE_AND_ENGINEERING]`); a trail run race (`expected: [SPORTS_AND_FITNESS]`, `NATURE_AND_ADVENTURE` optional); an ecology research seminar (`expected: [SCIENCE_AND_ENGINEERING]`, `mustNotInclude: [NATURE_AND_ADVENTURE]`). The ratchet gains a positive confirmation that the two new names appear unflagged. The live corpus run is reported in the story, never a CI gate (AD-44 Rule 10).
+*   **And** in the same pull request, with the gate report attached: `EXTRACTION_FINGERPRINTS.main` and `EXTRACTION_FINGERPRINT_GATE_REFERENCE` in `extraction-fingerprints.ts`, the literal in `extraction-fingerprint.ratchet.test.ts`, the fingerprint quoted in the header comment of `production-extraction-variant.ts`, and the request-lock fixtures of `build-gemini-request.request-lock.test.ts` (`instruction-default.txt`, `instruction-L2.txt`, `response-schema.json`, and any `request-L*.json` that moves). The post-extraction and tier-call fingerprints do not change; if one moves, stop and ask.
+*   **And** the golden category corpus gains fictional fixtures for the two new categories and their boundaries with existing ones. The ratchet gains a positive confirmation that the two new names appear unflagged. The live corpus run is reported in the story, never a CI gate (AD-44 Rule 10).
 *   **(Deploy order) And** the web does not offer the new values as inputs in this pull request: one exported constant (proposed `HELD_INPUT_ENUM_VALUES` in `packages/shared-types`: `ACTIVITY`, `PARENTING`, `NATURE_AND_ADVENTURE`) is read by every list that offers `EventType` or `EventCategory` values as an input in `apps/web` and `packages/ui` (found by a search for `Object.values(EventType)` and `Object.values(EventCategory)`: the filter lists of the home, feed, favorites, archive and account pages, the correction dialog, `CorrectionForm`, and any other hit), with a test that fails when such a list does not go through it. Labels and display are not held. The web deploys 2.5 to 3 minutes before the API, and `check:graphql-skew` does not check enum values in variables.
 *   **And** `pnpm --filter web build` passes (shared-types is consumed raw by Next; relative imports stay extensionless, Check E). No `docs/infrastructure` or architecture diagram change.
 
@@ -6972,7 +7005,11 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Sync 2026-12-23 (question: does the new category filter make this story unnecessary?):** no, it is still needed. The accordion drawer (`FilterHub`) is generic: it shows the list of categories and types it is given, and that list does not hold the three new values until this story adds them (Story 11.27 adds them to the enum and the web keeps them out of its inputs through the hold; this story lifts the hold). It also still has to add them to the correction form and cover them with tests. Size and tier are unchanged (Small, web only).
 
+**Sync 2026-12-24 (owner, scope addition; the acceptance criteria above are not changed):** the owner said, in chat, "tunda dulu filter AI. atau untuk saat ini, tombol itu jika di klik menampilkan fitur akan datang", and chose "Tombol AI jadi 'segera hadir'". The story therefore also makes the AI button of the filter drawer (`FilterHub`, home, feed and favorites) show a "coming soon" message instead of opening the AI flow (no mutation call; an AI filter already active still shows and can be cleared). **Revised the same day at the Pre-Coding Approval Gate (owner, "Termasuk menu/settings", "Pesan, daftar tetap"):** the "AI filters" user-menu entry stays, and the Settings > AI filters page shows the same message at the top, keeps its saved filters visible and deletable, and has no way to create a new one (nothing on it calls the AI). The AI-filter prompt keeps holding `ACTIVITY`, `PARENTING` and `NATURE_AND_ADVENTURE` until the Story 11.29 backfill has run (owner, 2026-12-23, confirmed 2026-12-24), so the single hold constant is split in two: the web one (emptied here) and one for the AI prompt (still the three values, no behaviour change). Re-enabling the button and the settings page, and offering the values to the AI prompt, is a separate story after Story 11.29 (backlog row `IDEA-261224-oac`). Tier re-assessed as Light (a visible UI behaviour and a rename across `packages/shared-types`, `packages/domain` and two backend tests; still no database, schema or auth).
+
 ### Story 11.29: Backfill the type and categories of active events by a targeted re-read
+
+**Amended 2026-12-30 (owner):** the targets are labelled by hand (by Claude in the owner's session, with the earlier labelled sets as the pattern) and no model re-reads a post. The cue lists, the targets mode of the reader, the answers folder and the cost steps below are **dropped**; the write rule, the active-only scope, the written columns, the harness and the production steps stay. The story file is the current contract.
 
 **Added 2026-12-21** (backlog `CC-261221-kjd`, owner decision 4: existing events are backfilled, not left to expire). **Process tier:** Full (database write). **Where:** local; slice L9.
 
@@ -6982,20 +7019,21 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Acceptance Criteria:**
 
-*   **Given** the active events (`selectActiveEventIds`, the Story 0.55 definition; past events are neither read nor written), **then** a pure function in `packages/domain` with one exported cue list picks a target event into one of three groups from its stored fields only (event name, description, schedule titles; no caption): **G1** `types` has `COMPETITION` and the text has a participatory cue (fun run, fun walk, fun bike, funbike, gowes, jalan sehat, senam, zumba, aerobik, yoga bersama, hiking, pendakian, trekking, camping, kemah, bersih pantai, clean up); **G2** `categories` has `FAMILY_AND_KIDS` and the text has a parenting cue (parenting, pengasuhan, ibu hamil, kehamilan, MPASI, tumbuh kembang, ibu dan bayi, menyusui, ayah bunda, prenatal, newborn); **G3** `categories` has `SCIENCE_AND_ENGINEERING` and the text has a nature cue (alam, hiking, pendakian, camping, kemah, gua, caving, pengamatan burung, bird watching, stargazing, mangrove, hutan, konservasi, lingkungan, outdoor). Whole word, case-insensitive; tests use fictional names. An event with an accepted moderator correction is excluded and counted.
+*   **Given** the active events (`selectActiveEventIds`, the Story 0.55 definition; past events are neither read nor written), **then** a pure function in `packages/domain` picks target events into four groups from their stored fields only (event name, description, schedule titles; no caption): **G1** candidates for `ACTIVITY`, **G2** for `PARENTING`, **G3** for `NATURE_AND_ADVENTURE`, **G4 (added 2026-12-25, owner, `CC-261225-sda`)** for `PUBLIC_SERVICE`; G4 is a plain addition and narrows no existing type. Tests use fictional names. An event with an accepted moderator correction is excluded and counted.
 *   **And** the read reuses Story 11.15's reader (`apps/backend/scripts/layer2-reread.ts`: local `claude -p`, the production request builder, blurred full-resolution images where a link still works, the curator-caption rule, `--max-total-usd`, resumable) in a new targets mode that reads only the source posts of the target events into a **new** answers folder. Each answer records the main-call fingerprint it was made with, and the definition refuses an answer with another fingerprint (closes that part of `FIND-261218-71x` for this script). The answers of Story 11.15 are never reused.
-*   **And** the write rule, per target event, from answers paired as Story 11.15 pairs them (`reuse` to an active event only): add `ACTIVITY`, `PARENTING` or `NATURE_AND_ADVENTURE` when the answer carries it; remove `COMPETITION` only for a G1 event whose answer has `ACTIVITY` and not `COMPETITION`; remove `FAMILY_AND_KIDS` only for a G2 event whose answer has `PARENTING` and not `FAMILY_AND_KIDS`; remove `SCIENCE_AND_ENGINEERING` only for a G3 event whose answer has `NATURE_AND_ADVENTURE` and not `SCIENCE_AND_ENGINEERING`. A replacement takes the removed value's place; an addition goes before `OTHER`; at most 6 real categories with `OTHER` last (an addition that would pass 6 is skipped and counted). No other value or column is written from the answer.
+*   **Note (2026-12-23, Story 11.27):** the main extraction answer no longer carries `ACTIVITY`; it is set from the post-extraction call through `applyParticipationModeToTypes`. The backfill must run that call and apply the same function before this write rule.
+*   **And** the write rule, per target event, from answers paired as Story 11.15 pairs them (`reuse` to an active event only): it adds `ACTIVITY`, `PARENTING`, `NATURE_AND_ADVENTURE` or `PUBLIC_SERVICE` when the answer carries it (a G4 event keeps every type it has) and replaces an older value only within the event's own target group, as recorded in the story file. A replacement takes the removed value's place; an addition goes before `OTHER`; at most 6 real categories with `OTHER` last (an addition that would pass 6 is skipped and counted). No other value or column is written from the answer.
 *   **And** derived columns as Story 11.15 computes them: the highlight from the planned `types` (the `ACTIVITY` row of Story 11.27); the schedule flags from the STORED values (its round 3 rule for separately guarded writes), so the 5-minute `healDisplayFlags` sweep brings a fun run that lost `COMPETITION` to the default rule; the story records the drift count after the apply and after one sweep cycle.
 *   **And** a new harness definition `apps/backend/src/lib/data-scripts/backfill-taxonomy-reread.ts` through the Story 0.55 harness: dry run by default, `--apply --expect-plan <fingerprint>`, a rollback file outside the repository, updates only, a guard over every column the plan read, both stored jsonb forms (BUG-063). It writes `events.types`, `events.categories`, `events.highlight` and `events.highlight_rules_version` only.
 *   **And** the reports hold counts only (never a URL, caption, name or phone): targets per group, excluded (corrected, past), source posts by kind, answers read, stale, malformed, wrong fingerprint; per group added, replaced, unchanged, skipped at the cap; planned, would-skip, fingerprint.
 *   **And** the owner-run steps are in the pull request description and the story's "Production run record" (the Story 11.15 pattern): precondition (Story 11.27 deployed, its fingerprint live); the target listing with counts; the cost estimate from it (about US$0.045 a post at Story 11.15's rate; above 450 posts the owner decides before reading); a canary of three posts; the full read with the owner's cap (proposed US$20); the dry run with `backup_ro`; the owner's go-ahead after the counts and fingerprint are shown; the apply with the writer credential from the Lambda environment; the drift count; a second dry run that plans 0.
 *   **And** `docs/infrastructure/3-database.md` lists the new data script and its columns, and `project-rules/backend-database.md`'s data-script note names it; merging deploys inertly (no Lambda imports the reader or the definition, proved by a search as in Story 11.15).
 
-**Depends on:** Story 11.27 merged **and deployed** (the reader builds the production request, which must carry the new taxonomy); Story 11.15 (the reader); Story 0.55 (done). Not Story 11.28.
+**Depends on:** Story 11.27 merged **and deployed** (the reader builds the production request, which must carry the new taxonomy); Story 11.15 (the reader); Story 0.55 (done); **Story 11.39 deployed (added 2026-12-25, `CC-261225-sda`: the second call carries the `publicService` field, so one reading serves all four groups)**. Not Story 11.28 and not Story 11.40.
 
 ### Story 11.30: Score the core event name as a dedup name clue, in shadow mode
 
-**Added 2026-12-23** (`sprint-change-proposal-2026-12-23-dedup-core-name-clue.md`, backlog `CC-261223-ed3`, owner decision D1: the core name lifts a pair at most to `mid`). **Process tier:** Full (ingestion write path). **Where:** cloud; slice C10.
+**Added 2026-12-23** (`sprint-change-proposal-2026-12-23-dedup-core-name-clue.md`, backlog `CC-261223-ed3`, owner decision D1). **Process tier:** Full (ingestion write path). **Where:** cloud; slice C10.
 
 **As a** visitor,
 **I want** two posts about one event to be suggested as the same event even when one post frames the name differently,
@@ -7003,16 +7041,16 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Acceptance Criteria:**
 
-*   **Given** one pure helper in `packages/domain` (proposed `decideMatchTierWithCoreName`), **then** it returns today's `decideMatchTier` decision unchanged and the with-clue decision of the proposal's section 4.1: core input `trim(core)` else the raw name; gates (a) at least two tokens in the normalised core on both sides, (b) `namesContradict` false on the raw pair and on the core pair, (c) activity types compatible (both null, blank or `NONE`, or equal after trim and upper case; `REGISTRATION` or `ANNOUNCEMENT` against a main event fails in stage 1), (d) `organizerMatch || sharedLink || venueMatch`, (e) inside `DATE_WINDOW_DAYS`, with the first failing gate as a code; name input `max(raw, core)` similarity; promotion and stub repeat on the raw names and the raw similarity; final tier `max(todayTier, min(withClueTier, mid))`. Weights, thresholds, `MID_PROMOTION_MAX_DAY_DIFF`, the stub repeat, both windows and the race-pack path are unchanged. [AD-30 Rule 7, planned rule B]
-*   **And** with `DEDUP_CORE_NAME_CLUE` off (the default), the decision used (tier, candidate, score, every signal and the write) is identical to today's: a ratchet test runs the fixture set through today's path and the new one and compares the used decision field by field; today's candidate query, including its row-based limit, is not edited.
+*   **Given** one pure helper in `packages/domain` (proposed `decideMatchTierWithCoreName`), **then** it returns today's `decideMatchTier` decision unchanged and the with-clue decision of the proposal's section 4.1, with the first failing condition as a code. [AD-30 Rule 7, planned rule B]
+*   **And** with `DEDUP_CORE_NAME_CLUE` off (the default), the decision used (tier, candidate, score, every signal and the write) is identical to today's: a ratchet test runs the fixture set through today's path and the new one and compares the used decision field by field; today's candidate query is not edited.
 *   **And** with the switch off the with-clue decision is still computed (a separate read-only core-leg query inside a savepoint) and logged; a failure there is caught, logged as `coreGate: 'shadow-error'`, and never aborts or changes the ingestion (a test forces the failure).
-*   **And** with the switch on, the candidate query has the raw leg and the core leg (`buildRacePackNameCondition`, moved to a shared name and reused; bare indexed columns left of `%`, proved by a test that reads the SQL), counts candidates per event before the limit of 20, and the with-clue decision is the one used.
-*   **And** the clue never produces `high`: a property test asserts `final tier <= max(todayTier, mid)`; named tests cover the D1 case (same account, day and place, same core, different raw names: `mid`) and the indirect case (the clue lifts `low` to `mid` and the raw names pass `areNamesAutoLinkable`: still `mid`).
+*   **And** with the switch on, the candidate query also reads the core name (`buildRacePackNameCondition`, moved to a shared name and reused; a test reads the SQL and proves it uses the indexed columns), and the with-clue decision is the one used.
+*   **And** a property test and named tests pin the cap of owner decision D1.
 *   **And** the `event_dedup_decision` line gains `shadowTier`, `shadowCandidateEventId`, `coreNameSimilarity`, `coreAdmitted`, `coreLift`, `coreGate` and `coreNameClue`: numbers, ids and codes only; a test fails if a name, a core name or an account id appears in the line. [AD-60 Rule 5]
-*   **And** the drain and `evaluateBacklogRow`, the AI review export and the moderator re-extract preview and Apply (through `evaluateIngestionMatch`) call the same helper; a source-scan test finds no second tier derivation. The export evidence gains `coreNameSimilarity` and `coreLift` (never the core text), so `evidenceHash` changes once (pending pairs read as `stale-evidence` once) and the skill's reader `dedup_report.py` changes in the same pull request. The AI floor refuses a pair whose `mid` came only from the clue until Story 11.31 lifts it (planned AD-45 Rule 3 clause).
+*   **And** the drain and `evaluateBacklogRow`, the AI review export and the moderator re-extract preview and Apply (through `evaluateIngestionMatch`) call the same helper; a source-scan test finds no second tier derivation. The export evidence gains `coreNameSimilarity` and `coreLift` (never the core text), so `evidenceHash` changes once (pending pairs read as `stale-evidence` once) and the skill's reader `dedup_report.py` changes in the same pull request. The AI review does not act on a suggestion that came only from the clue until Story 11.31 lifts this (planned AD-45 Rule 3 clause).
 *   **And** a read-only evaluation mode on the drain script (proposed `--core-name-shadow --evaluate-only`, SELECT only, refusing a role that cannot bypass row level security) re-scores active in-window pairs of existing events as ingestion would with the clue on and prints counts by `coreGate` and by tier change plus a list by event id only.
 *   **And** the switch is read in one place (`apps/backend/src/env.ts`, `=== 'true'`), set by the stack with the default `'false'` on every Lambda whose code runs the matcher (the Ingestor and the Lambdas that run the re-extract preview and Apply, found by a search and listed in the story; the `TIER_MERGE_ENABLED` pattern), and passed from the repository variable by the deploy job in `ci.yml`; an infrastructure test pins each default.
-*   **And** local-Postgres integration tests with fictional fixtures cover programme siblings (at most `mid`), a daily series ("Day 1" vs "Day 2": no lift), morning and evening sessions (bracket qualifiers: no lift), a generic one-word core, an activity mismatch (`REGISTRATION` vs `NONE`: no lift, code `activity-mismatch`), null and empty cores (raw fallback; identical to today when core equals raw on both sides), a shared-link candidate 30 days away (code `outside-window`) and a case-variant activity type (compatible).
+*   **And** local-Postgres integration tests with fictional fixtures cover the cases listed in the proposal's section 4.1.
 *   **And** `packages/domain` stays at 100% coverage; `docs/infrastructure/7-event-dedup.md` (the clue, the switch, the log fields, a Logs Insights query for `coreLift` and `coreGate`, the evaluation mode), `diagrams/event-dedup-flow.html` with its status section, and the dedup note of `project-rules/backend-database.md` are updated; AD-30's `[PLANNED: Story 11.30]` mark becomes "built, switch off". No prompt, schema or fingerprint change (AD-61: a code rule that leaves prompt text and schema identical needs no gate); no migration (`idx_events_core_event_name_trgm` exists).
 
 **Depends on:** nothing open (Stories 11.4, 11.10 and 11.11 are done). Independent of Stories 11.14, 11.27 and 11.32. **Deploy order:** one pull request; dark by default.
@@ -7023,11 +7061,11 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Acceptance Criteria:**
 
-*   **Given** the shadow log of Story 11.30 after one to two weeks and its evaluation-mode list, **then** up to **30** pairs with `coreLift: true` plus up to **10** controls (pairs the gates refused, programme- and series-shaped) are drawn with a fixed seed and labelled by the owner **before** any tier, score or gate code is read (SAME EVENT, DIFFERENT EVENT, UNSURE); the labels file with the post URLs stays in a gitignored `private/` folder and its sha256 is written in the story file before the scores are opened.
-*   **And** the switch may go on only when at least 2 of 3 labelled lifted pairs are SAME EVENT, no lifted pair reached `high` (by design; still checked in the log), the projected added `mid` suggestions average at most 5 a day over the shadow period, Story 11.32's fill-rate gate passed, and the owner gives the go-ahead; the result and the counts (never URLs, captions or names) are recorded in the story file.
-*   **And** the switch goes on by the owner setting the repository variable `DEDUP_CORE_NAME_CLUE=true` and redeploying (no code change; the `STAGE_WRITES_ENABLED` precedent), recorded by a status pull request; the AI floor clause of Story 11.30 stays until moderators have accepted at least 10 core-lifted pairs.
-*   **And** after the switch is on, a backlog scan of old pairs writes one `event_match_candidates` suggestion per newly `mid` pair, never a merge: dry run first, `--apply --expect-plan <fingerprint>`, the owner's go-ahead per step after the counts are shown, the writer credential from the Lambda environment, and a second dry run that plans 0. A plan of more than 50 suggestions becomes Story 11.31b.
-*   **And** if Story 11.32 routed registration and announcement pairs to merge (wholly or by class), the gate (c) change that route names is made in the shared helper with its tests before the switch goes on, or after it as a follow-up (owner's choice).
+*   **Given** the shadow log of Story 11.30 after one to two weeks and its evaluation-mode list, **then** a sample of lifted pairs plus controls is drawn with a fixed seed and labelled by the owner **before** any tier, score or gate code is read (SAME EVENT, DIFFERENT EVENT, UNSURE); the labels file with the post URLs stays in a gitignored `private/` folder and its sha256 is written in the story file before the scores are opened.
+*   **And** the switch may go on only when the labelled sample meets the criteria of the proposal, Story 11.32's fill-rate gate passed, and the owner gives the go-ahead; the result and the counts (never URLs, captions or names) are recorded in the story file.
+*   **And** the switch goes on by the owner setting the repository variable `DEDUP_CORE_NAME_CLUE=true` and redeploying (no code change; the `STAGE_WRITES_ENABLED` precedent), recorded by a status pull request; the AI floor clause of Story 11.30 stays until the owner has it removed.
+*   **And** after the switch is on, a backlog scan of old pairs writes one `event_match_candidates` suggestion per newly suggested pair, never a merge: dry run first, `--apply --expect-plan <fingerprint>`, the owner's go-ahead per step after the counts are shown, the writer credential from the Lambda environment, and a second dry run that plans 0. A plan of more than 50 suggestions becomes Story 11.31b.
+*   **And** if Story 11.32 routed registration and announcement pairs to merge (wholly or by class), the matching change that route names is made in the shared helper with its tests before the switch goes on, or after it as a follow-up (owner's choice).
 
 **Depends on:** Story 11.30 merged and deployed; Story 11.32 done (fill-rate gate and route); the shadow period. Labelling can share the owner's session with Story 11.24.
 
@@ -7037,9 +7075,9 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Acceptance Criteria:**
 
-*   **Given** a read-only script (proposed `apps/backend/scripts/measure-core-name-dedup.ts`) that runs in `runInReadOnlyTransaction`, refuses a role that cannot bypass row level security (`assertRoleBypassesRls`), selects active events with `buildActiveEventCondition` and compares names only through the domain functions (`normalizeEventNameForMatch`, `namesContradict`, `minScheduleDayDifference`, `hasVenueMatch`, `hasSharedEventLink`), **then** it prints, as counts only, the measurements of the proposal's section 7: M1 (active events; blank cores; core equal to the raw name, exact and normalised; cores under two tokens; events created since 2026-12-16 and in the last 7 days with their blank cores; the `activity_type` distribution, case variants and unknown values included; suggestions by status and `resolved_via` and merges over 30 and 90 days) and M2 (pairs of an active `REGISTRATION` or `ANNOUNCEMENT` event and a main event with null, blank or `NONE` activity and a schedule within 120 days, classed EXACT (same normalised core, two or more tokens) or NEAR, by account relation, same or different post, date gap and position, place, and whether the main event already holds that registration or announcement date; the other activity types counted only).
-*   **And** the sample step draws at least 10 eligible EXACT pairs (account relation not `NEITHER`, different posts; all when fewer; 20 when at least 20 exist) with a fixed recorded seed, and writes, outside the repository or in a gitignored `private/` folder, a labels file (index, both post URLs, both event names; no score, relation or tier) and a scores file; the owner labels SAME, ACTIVITY, UNRELATED or UNSURE first, the story records the labels file's sha256, then the scores file is opened.
-*   **And** the decision rule of section 7 is applied as written, in order: NOT MATERIAL (fewer than 5 eligible pairs), LEAVE SEPARATE (UNRELATED at least 30%), MERGE (SAME at least 80% and no UNRELATED), LINK (ACTIVITY at least 50%), else BOTH (split by one observable column); the story records the route, the counts and the fill-rate gate (core filled on at least 90% of events created in the last 7 days) and names the document changes the route requires (AD-30 Rules 7 and 9, AD-63 Rules 2 and 6 with Q1, PRD Sections 3.7 rule 4 and 3.20); it does not edit them.
+*   **Given** a read-only script (proposed `apps/backend/scripts/measure-core-name-dedup.ts`) that runs in `runInReadOnlyTransaction`, refuses a role that cannot bypass row level security (`assertRoleBypassesRls`), selects active events with `buildActiveEventCondition` and compares names only through the domain functions, **then** it prints, as counts only, the measurements of the proposal's section 7.
+*   **And** the sample step draws eligible pairs with a fixed recorded seed and writes, outside the repository or in a gitignored `private/` folder, a labels file (index, both post URLs, both event names; no score, relation or tier) and a scores file; the owner labels first, the story records the labels file's sha256, then the scores file is opened.
+*   **And** the decision rule of section 7 is applied as written; the story records the route, the counts and the fill-rate gate, and names the document changes the route requires (AD-30 Rules 7 and 9, AD-63 Rules 2 and 6 with Q1, PRD Sections 3.7 rule 4 and 3.20); it does not edit them.
 *   **And** the owner runs the script through the approved read-only route (`backup_ro` through the GitHub runner, or a local read-only role with BYPASSRLS) with a go-ahead per step; the pipeline session never connects to production. Local-Postgres tests with fictional fixtures cover every count and relation class; no other file under `apps/` changes.
 
 **Depends on:** nothing (Stories 11.4 and 11.11 are done). Independent of Story 11.30.
@@ -7056,10 +7094,10 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 *   **Given** the migration (generated by `drizzle-kit generate`, number = the next free one, journal `when` never hand-set; hand-edited for the CHECK like 0106), **then** `schedules.date_precision text NOT NULL DEFAULT 'day'` with `schedules_date_precision_check CHECK (date_precision IN ('day','month'))` exists; a header comment states that the three generated display columns, `schedule_display_date_idx` and `schedule_display_range_gist_idx` do not read it and are not dropped; `migrations-journal-order.ratchet.test.ts` passes; `schema.ts` declares the column with `$type<DatePrecision>()`. [AD-58 planned amendment (1)]
 *   **And** `packages/shared-types` exports `DATE_PRECISIONS = ['day', 'month'] as const` and `DatePrecision`; `packages/domain` exports `normalizeMonthSchedule(date)` (first and last day of that date's month, times null) and `isWholeMonthRange(start, end)`; a source-scan ratchet fails when code outside `normalizeMonthSchedule`'s callers writes `'month'`; corrections, moderator date edits and every insert that does not name the column write `day`; 100% domain coverage with fictional fixtures (leap February, December, 30- and 31-day months).
-*   **And** `computeDisplayFlags` applies display rule 0 before rules 1 to 5: a `month` row is not flagged when the event has a `day` row whose start date is in that month and whose stage is `event` or the month row's stage; a month-only event follows rules 1 to 5; tests pin both cases and that an event with no `month` row gets the same flags as today. [AD-58 planned amendment (2)]
+*   **And** `computeDisplayFlags` applies the new display rule for `month` rows (AD-58 planned amendment (2)); tests pin it and that an event with no `month` row gets the same flags as today.
 *   **And** the `scheduleDateRange` descriptor of the AD-17 field map gains `precisionCol: schedules.datePrecision`, and the `overlaps` case of `packages/graphql-select/drizzle-where.ts` lets a `month` row match only when `to` is null or the window contains the row's whole display range. Local-Postgres tests with a fictional month-only event (May of a fixed year) and a fixed `now`: excluded by `TODAY`, `NEXT_7_DAYS`, a `THIS_WEEK` range, a weekday filter, a 10-day custom range and the weekly calendar fetch; included by the default visibility (Anytime), `UPCOMING`, a `THIS_MONTH` range of that month and a range covering the month; excluded by hide-past after the month's last day (plus `hidePastEventsAfterDays`); the AI filter path reaches the same predicate (one test). [AD-58 planned amendment (3)]
 *   **And** in the next-date ordering of `Query.events` (subqueries `s2`, `s3`, `s4` in `resolvers.ts`) the sort date of a `month` row is `COALESCE(display_end_date, display_start_date)`, of any other row `display_start_date`; a test shows a month-only event of the current month sorts after an event dated later in the same month and never above today's events; the `events.id` tie-break stays; `EXPLAIN` on the volume-seeded local database is recorded in the story (hot endpoint).
-*   **And** the dedup safety rule: `minScheduleDayDifference` and the ±2-day admission legs of `buildDateAndLinkAdmission` (ordinary and race-pack windows) pair only rows of equal precision (two `month` rows: 0 when the same month, else none; `month` against `day`: none); `findScheduleByStartDate` keys on start date and precision; the stub repeat still links two `month` stubs of one month at a positively matching venue. A ratchet runs the existing dedup fixtures with every row `day` and asserts identical decisions; `_bmad-output/planning-artifacts/diagrams/event-dedup-flow.html` and its status section are updated. [AD-30 planned amendment (1)]
+*   **And** the dedup safety rule (AD-30 planned amendment (1)): day matching never treats a `month` row and a `day` row as the same day; `findScheduleByStartDate` keys on start date and precision. A ratchet runs the existing dedup fixtures with every row `day` and asserts identical decisions; `_bmad-output/planning-artifacts/diagrams/event-dedup-flow.html` and its status section are updated.
 *   **And** notifications: the ingestion eligibility sends none for an event with no `day` row; after an enrich or a merge, an organizer-authored event that has its first displayed `day` row and `notified_at` null is notified once through `notifyNewEvent`; roundup and curator stubs never notify; tests cover an organizer month teaser (no notification), its later dated post (one notification), and a roundup placeholder merged into a dated event (no second notification). [AD-30 planned amendment (5)]
 *   **And** `addToCalendar` refuses a `month` schedule id with a typed error; a test covers it.
 *   **And** `apps/backend/src/schema/events.graphql` gains `enum DatePrecision { day month }` and `Schedule.datePrecision: DatePrecision!` (additive); backend and web generated types are regenerated and committed; no web document selects the field in part A; a search lists every direct read of `display_start_date` or `event_start_date` outside `Query.events` and the field map (exports, widgets, moderator tools, related events) in the story with the rule each follows.
@@ -7068,7 +7106,9 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **Acceptance Criteria (part B, web; after part A's deploy is green, `check:graphql-skew` passes with no added exception, and Story 11.14 is merged):**
 
 *   **Given** a schedule with `datePrecision: month`, **then** the card's mono date line shows the month and year with a short marker (proposed ID "Mei 2027 · tgl menyusul", EN "May 2027 · date TBC"; a non-`event`, non-`other` stage puts its stage word first), in the slot and with the CSS cut of the Story 11.14 dummy-date label, with priority over it; the date is not repeated beside it.
-*   **And** the status pill never reads live or now for a month row; upcoming before and during its month; ended only after its last day (owner answer to the proposal's OPEN Q-f applies).
+*   **And** the status pill of a `month` row (owner answer to the proposal's Q-f, 2026-12-24): before its month it reads "Akan Datang" (EN: the existing upcoming label) with no countdown; during its month, first to last day inclusive, "Bulan ini" (EN "This month"); after its last day "Berakhir" (EN: the existing ended label). It never reads "Hari ini", now or live. Tests pin the day before the month, its first and last day and the day after.
+*   **And** the schedule badge on the detail page follows the same rule for a `month` row.
+*   **And** (owner, 2026-12-24, part B review) the event action panel and bar never read live for a `month` row, and the compact card of related events shows the month, not a day.
 *   **And** the detail page's "Schedule and stages" card shows the full sentence (proposed ID "Tanggal pastinya belum diumumkan; dijadwalkan Mei 2027.", EN "The exact date has not been announced; planned for May 2027.") and no calendar toggle.
 *   **And** EN and ID keys through next-intl with the locale parity ratchet; the marker is text, not colour; the date line's accessible text is the full sentence; axe, keyboard and screen-reader cases for the card and the rail card; `a11y-baseline.json` stays empty; entries in the grid-card parity ledger; `EVENT-CARD-DESIGN.md` and `EXPERIENCE.md` gain the month-date state.
 
@@ -7087,18 +7127,18 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **Acceptance Criteria:**
 
 *   **Given** the model-facing schema in `production-extraction-variant.ts`, **then** each schedule gains an optional `datePrecision` with `enum: ['day', 'month']` (not in `required`; absent means `day`); the AJV validator (`validation/extracted-event.schema.ts`) declares it; `extraction-variant-checks.ts` passes and the schema size is reported; `eventStartDate` stays required.
-*   **And** the prompt changes only by rule 4d and one ROUNDUP HANDLING clause, with the text of the proposal's section 4.1 (only one calendar month is `month`; early, mid or late in a month is still `month`; a span of months, a quarter, a season or "later this year" is not a readable date; the first day of the month as `eventStartDate`; no times); nothing else in the frozen text changes. The header comment records that this one optional field enters the main call by the owner's decision (proposal OPEN Q-h).
-*   **And** code, not the model, in the domain transform before the cursor's "new event" key is read: a `month` row becomes `normalizeMonthSchedule(eventStartDate)`; a time returned with `month` is dropped (counted `monthTimeDropped`); an end date in a later month drops the item (counted `monthSpanDropped`); a `month` item of a roundup- or curator-sourced post is stored only when it passes the name rule recorded by Story 11.36 (default R2: the normalised core, else raw, name has at least 2 meaningful tokens, or the item has its own location text), else dropped and counted (`monthNameDropped`); an organizer's own month post is not filtered. The counts are numbers on the existing extraction log line. 100% domain coverage with fictional fixtures.
-*   **And** (owner rule R, 2026-12-23: daily and weekly "regular events" are not stored, monthly ones are) ROUNDUP HANDLING gains the clause of the proposal's section 4.1: an item that is only a daily or weekly repeating pattern with no dates of its own ("every Sunday", "daily") is not a readable date, is not extracted, gets no chosen occurrence and goes to `skippedItems`; a pattern that repeats monthly or less often is extracted once for the first occurrence the post implies (a day if the post fixes it, else the month; no later occurrences generated; proposal Q-m); an item that lists its own dates (rule 4c) or a finite period with weekdays (rule 4a) is still extracted. The gate set holds roundup posts with a regular-events list and reports daily or weekly items that still come back (target 0); a code backstop is added only if the gate shows the clause is not enough.
+*   **And** the prompt changes only by a new rule and the ROUNDUP HANDLING clauses, with the text of the proposal's section 4.1; nothing else in the frozen text changes. The header comment records that this one optional field enters the main call by the owner's decision (proposal OPEN Q-h).
+*   **And** code, not the model, normalizes `month` rows in the domain transform (`normalizeMonthSchedule`) before the cursor's "new event" key is read, and counts the rows it changes as numbers on one new log line per post (the audit row needs a migration: out of scope). **There is no name rule** (owner, 2026-12-25, Story 11.36 record): every month-only item of a roundup or curator post is kept, whatever its name. 100% domain coverage with fictional fixtures.
+*   **And** (owner rule R, 2026-12-23: daily and weekly "regular events" are not stored, monthly ones are) ROUNDUP HANDLING gains the clause of the proposal's section 4.1; a monthly pattern is extracted once, for the first occurrence the post implies (proposal Q-m). The gate reports daily or weekly items that still come back; a code backstop is added only if the gate shows the clause is not enough.
 *   **And** the stepped path: the same schema and transform serve every step; a test proves one month item returned with two different invented days in two steps is one event.
-*   **And** the candidate passes the Story 11.2 replay gate (AD-61): interleaved A/B against production, six or more runs, a fresh never-read caption set with labels written first, including calendar and roundup posts with month-only items, posts with exact dates only, multi-event posts and single-event posts. **Gated:** no lost events or schedules on any gate post more often than production; zero output-cap hits; no Gemini 400; no item whose label has an exact day returned as `month` in a majority of runs. **Reported, not gated:** the share of month-only items returned as `month`, items moved to `skippedItems`, the three drop counts, the share of month-only items on the stepped path.
+*   **And** the candidate passes the Story 11.2 replay gate (AD-61) on a fresh, never-read caption set labelled first, including calendar and roundup posts with month-only items; what is gated and what is only reported is recorded in the gate report. The month figures come from a new read-only scorer (`score-month-from-gate-recording.ts`); the Story 11.2 gate tool is not edited.
 *   **And** if the candidate fails the gate, the story stops and asks the owner (fallback named in the proposal, OPEN Q-h); no text or schema is edited to make a hash fit.
-*   **And** in the same pull request, with the gate report attached: `EXTRACTION_FINGERPRINTS.main` and `EXTRACTION_FINGERPRINT_GATE_REFERENCE`, the ratchet literal, the fingerprint in the header comment, and the request-lock fixtures of `build-gemini-request.request-lock.test.ts`; the post-extraction call (arms S and X) and the tier call fingerprints do not change (if one moves, stop and ask). `docs/infrastructure/extraction-accuracy-eval.md` notes the month-only gate items.
-*   **And** the PRD Section 3.7 Roundup Posts amendment and FR147 drop their `[PLANNED: Story 11.34]` marks for the extraction part.
+*   **And** in the same pull request, with the gate report attached: `EXTRACTION_FINGERPRINTS.main` and `EXTRACTION_FINGERPRINT_GATE_REFERENCE`, the ratchet literal, the fingerprint in the header comment, and the request-lock fixtures of `build-gemini-request.request-lock.test.ts`; the post-extraction call and the tier call fingerprints do not change (if one moves, stop and ask). `docs/infrastructure/extraction-accuracy-eval.md` notes the month-only gate items.
+*   **And** the PRD Section 3.7 Roundup Posts amendment and FR147 drop their `[PLANNED: Story 11.34]` marks for the extraction part, and the Roundup sentence about the name filter says every month-only item is kept.
 
-**Depends on:** Story 11.27 merged and deployed (slice L8: one prompt change at a time; arm A of the gate and the main fingerprint); Story 11.33 part A merged and deployed (the column); Story 11.36 done (the name rule). If Story 12.2 changes the prompt or schema, the two gates run one after the other. **Deploy order:** one pull request (AI processor, ingestion, fixtures).
+**Depends on:** Story 11.27 merged and deployed (slice L8: one prompt change at a time; arm A of the gate and the main fingerprint); Story 11.33 part A merged and deployed (the column); Story 11.36 done (it measured the name rule; the owner decided on 2026-12-25 that there is no name rule). If Story 12.2 changes the prompt or schema, the two gates run one after the other. **Deploy order:** one pull request (AI processor, ingestion, fixtures).
 
-**If the owner had answered the proposal's Q-l "day-precision only" (NOT TAKEN: the owner answered reading 1 on 2026-12-23):** the `datePrecision` field, rule 4d, the month normalisation and the name rule fall away; the story keeps two ROUNDUP HANDLING clauses (a month-only item and a recurring pattern are not readable dates; both go to `skippedItems`), still through the replay gate after L8, and depends on Story 11.27 only.
+**If the owner had answered the proposal's Q-l "day-precision only" (NOT TAKEN: the owner answered reading 1 on 2026-12-23):** the `datePrecision` field, the new prompt rule and the month normalisation fall away; the story keeps two ROUNDUP HANDLING clauses, still through the replay gate after L8, and depends on Story 11.27 only.
 
 ### Story 11.35: Match month placeholders and real dates in shadow mode (rule M)
 
@@ -7110,19 +7150,23 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Acceptance Criteria:**
 
-*   **Given** one pure helper in `packages/domain` (proposed `decideMonthPlaceholderMatch`), **then** it returns today's decision unchanged and the rule-M decision of the proposal's section 4.1: cases M1, M2, M3; name input core else raw (the Story 11.30 input); strong name (equal normalised core with at least 2 tokens, or whole-token containment with the shorter at least 2 tokens) or similar name (core similarity at least 0.5) with a place anchor (`hasVenueMatch` or `venueTextsSamePlace`; a city alone is not an anchor); gates `short-core`, `contradiction`, `activity-mismatch` (rule B gate (c)), `venue-conflict`, `country-conflict`, `no-containment`, the first failing one as a code; final tier `max(todayTier, min(ruleMTier, mid))`; the candidate choice of section 4.1. Weights, thresholds, the promotion and the stub repeat are unchanged.
-*   **And** M1 and M2 admission is a separate read-only query inside a savepoint (the Story 11.30 pattern): M1 = candidates with a `month` row whose month contains a new start date; M2 = candidates with a `day` row inside the new item's month; both through the shared core-name leg (bare indexed columns left of `%`), floor 0.3, active and not merged, the same-source-post guard, at most 20 events; a failure is caught, logged as `monthGate: 'shadow-error'`, and never changes or aborts the ingestion (test). A test reads the SQL and proves the bare columns.
+*   **Given** one pure helper in `packages/domain` (proposed `decideMonthPlaceholderMatch`), **then** it returns today's decision unchanged and the rule-M decision of the proposal's section 4.1 (cases M1, M2, M3), with the first failing condition as a code.
+*   **And** rule-M admission is a separate read-only query inside a savepoint (the Story 11.30 pattern), active and not merged events only, bounded per event; a failure is caught, logged as `monthGate: 'shadow-error'`, and never changes or aborts the ingestion (test). A test reads the SQL and proves it uses the indexed columns.
 *   **And** the switch `DEDUP_MONTH_PLACEHOLDER` (`off` default, `place`, `all`) is read once in `apps/backend/src/env.ts`, set by the stack on every Lambda that runs the matcher (the Story 11.30 list) and passed by the deploy job from a repository variable; an infrastructure test pins the default. **Off: the decision used is identical to today** (a ratchet over the fixture set compares field by field); the rule-M decision is still computed and logged. `place`: only pairs with a place anchor act; `all`: the name-only branch acts too.
-*   **And** the merge winner rule in `resolveSuggestedMatch` (no switch): when exactly one side of an accepted pair is month-only, the other side wins; otherwise the candidate wins as today. Tests: the dated event keeps its primary post, slug, `detail_level` and `notified_at`; the placeholder's roundup post link, favorites and aliases move to it; display rule 0 hides the copied month row; `undoEventMerge` restores both events and removes the copied row (verify the undo journal at creation; extend it if it does not).
+*   **And** the merge winner rule in `resolveSuggestedMatch` (no switch; narrowed by the note of 2026-12-25 below) decides which side of an accepted pair with a month-only side survives. Tests: the surviving event keeps its primary post, slug, `detail_level` and `notified_at`; the other side's roundup post link, favorites and aliases move to it; the copied month row is not displayed; `undoEventMerge` restores both events and removes the copied row (verify the undo journal at creation; extend it if it does not).
 *   **And** the `event_dedup_decision` line gains `monthRule` (`m1 | m2 | m3 | null`), `monthShadowTier`, `monthCandidateEventId`, `monthGate`, `monthNameOnly`, `monthPlaceAnchor`, `monthRuleSwitch`, numbers, ids and codes only (a test fails on a name, a core name or an account id). [AD-60 Rule 5]
-*   **And** the drain and `evaluateBacklogRow`, the AI review export and the re-extract preview and Apply call the same helper (a source-scan test); the AI floor refuses a pair whose `mid` came only from rule M until moderators have accepted 10 such pairs (one constant, removed later with the owner's go-ahead); the export's evidence gains `monthRule` and `monthNameOnly` (codes only), and its reader changes in the same pull request.
+*   **And** the drain and `evaluateBacklogRow`, the AI review export and the re-extract preview and Apply call the same helper (a source-scan test); the AI review does not act on a suggestion that came only from rule M until the owner removes that clause (one constant); the export's evidence gains `monthRule` and `monthNameOnly` (codes only), and its reader changes in the same pull request.
 *   **And** a read-only evaluation mode on the drain script (proposed `--month-rule-shadow --evaluate-only`, SELECT only, refuses a role that cannot bypass row level security) prints counts by case, gate and tier change and a list by event id only.
-*   **And** local-Postgres tests with fictional fixtures: M1 strong name with venue (`mid`); M1 strong name, no place on either side (`mid`, `monthNameOnly`, acts only under `all`); M1 venue conflict, other year, 5K against 10K, `REGISTRATION` against `NONE`, a one-token core (no lift, each its code); two placeholders of one name in May and in August (only May for a 14 May post); two in the same month (the oldest); M2 (`mid`); M3 strong name without venue (`mid`) and with a matching venue (stub repeat, `high`, unchanged); a property test that rule M never yields `high`.
+*   **And** local-Postgres tests with fictional fixtures cover the cases of the proposal's section 4.1; a property test pins the cap of rule M.
 *   **And** `packages/domain` stays at 100% coverage; `docs/infrastructure/7-event-dedup.md` (rule M, the switch, the fields, a Logs Insights query for `monthRule` and `monthGate` counts, the evaluation mode), `diagrams/event-dedup-flow.html` and its status section, and `project-rules/backend-database.md`'s dedup note are updated; AD-30's `[PLANNED: Story 11.35]` marks become `[BUILT, switch off]`. No prompt or schema change; no migration.
 
 **Depends on:** Story 11.30 merged (slice C10: the core input, the core leg, the shared name condition and the log line); Story 11.33 part A merged (the column). Independent of Story 11.34 for building; its shadow log has month items only after Story 11.34's release. **Deploy order:** API and Lambdas in one pull request; dark by default.
 
 **If the owner had answered the proposal's Q-l "day-precision only" (NOT TAKEN: the owner answered reading 1 on 2026-12-23):** this story is dropped whole.
+
+**Note (2026-12-24, story created; the story file is `11-35-match-month-placeholders-and-real-dates-in-shadow-mode-rule-m.md`; two owner answers given while it was created):** (1) **one migration is allowed for this story**, replacing "no migration" for this one column only: `event_merges.copied_schedule_ids jsonb NOT NULL DEFAULT '[]'` (ids only), written by `mergeEvents` and read by `undoEventMerge`, which then removes the copied month row (the undo clause above and Story 11.33's deferral); copied `day` rows keep today's behaviour; (2) **the AI-review evidence also carries each schedule's `datePrecision`** beside `startDate` (closes the Story 11.33 review deferral), in the same pull request as `monthRule` and `monthNameOnly`. Found at creation, not built here: the moderator duplicate-events dialog says the new extraction merges into the existing event, which is wrong for some pairs under the winner rule (backlog `IDEA-261224-src`, copy only).
+
+**Note (2026-12-25, owner, after dev; decisions file `s-C12.md` "Merge winner rule 2026-12-25", option "Organizer tetap menang"):** the winner rule above is narrowed as recorded in that decisions file: a month-only event that is organizer-authored stays the winner as before when it is the candidate, receives the date and notifies as Story 11.33 built it. Note 2026-12-25 on the AI floor: it refuses a rule-M suggestion unconditionally (the owner's reading at the gate), until the owner has the clause removed. The Story 11.33 notification tests keep their expectations. When the organizer's month-only event wins, the copied row is a `day` row and stays after an undo (Story 3.6w).
 
 ### Story 11.36: Measure month-range rows, invented first-of-month days and roundup name quality read-only
 
@@ -7130,9 +7174,9 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Acceptance Criteria:**
 
-*   **Given** a read-only script (proposed `apps/backend/scripts/measure-month-dates.ts`) that runs in `runInReadOnlyTransaction`, refuses a role that cannot bypass row level security (`assertRoleBypassesRls`), selects active events with `buildActiveEventCondition` where a measurement says "active", and compares names only through `normalizeEventNameForMatch` and places through `hasVenueMatch` / `venueTextsSamePlace`, **then** it prints, as counts only, D1 to D6 of the proposal's section 7: whole-month rows stored as `day` (and multi-month rows) by active or past, source kind, stage and start time; the day-of-month distribution of roundup and curator schedules with no time and the day-1 excess; the token count of roundup and curator event names crossed with own location and geocoding, with the drops of rules R1 to R4; would-be M1 and M2 pairs with their existing suggestions and merges; the share of month-only proxies among active events.
-*   **And** the sample step writes, outside the repository or in a gitignored `private/` folder, two labels files (up to 30 roundup or curator events stratified by token count, labelled EVENT, NOT AN EVENT or UNSURE; up to 20 would-be pairs, labelled SAME, DIFFERENT or UNSURE; index, post URLs and names only) and a counts file; the owner labels first, the story records each labels file's sha256, then the counts file is opened.
-*   **And** the decision rule of section 7 picks the name rule (the one among R1 to R4 that drops the most NOT AN EVENT items while dropping at most 1 in 10 EVENT items; ties to the simpler rule; fewer than 10 labels: R2); the story records the rule, the counts and the share (D6) for the AD-63 note, and does not reclassify any row. Under the owner's answer "day-precision only" (proposal OPEN Q-l) the story keeps D1 and D2 only (stored first-to-last-day rows and invented first days) and drops the name-rule part.
+*   **Given** a read-only script (proposed `apps/backend/scripts/measure-month-dates.ts`) that runs in `runInReadOnlyTransaction`, refuses a role that cannot bypass row level security (`assertRoleBypassesRls`) and selects active events with `buildActiveEventCondition` where a measurement says "active", **then** it prints, as counts only, D1 to D6 of the proposal's section 7.
+*   **And** the sample step writes, outside the repository or in a gitignored `private/` folder, two labels files (index, post URLs and names only) and a counts file; the owner labels first, the story records each labels file's sha256, then the counts file is opened.
+*   **And** the decision rule of section 7 picks the name rule; the story records the rule, the counts and the share (D6) for the AD-63 note, and does not reclassify any row. Under the owner's answer "day-precision only" (proposal OPEN Q-l) the story keeps D1 and D2 only and drops the name-rule part.
 *   **And** the owner runs it through the approved read-only route (`backup_ro` through the GitHub runner, or a local read-only role with BYPASSRLS) with a go-ahead per step; the pipeline session never connects to production. Local-Postgres tests with fictional fixtures cover every count; no other file under `apps/` changes.
 
 **Depends on:** nothing.
@@ -7143,19 +7187,94 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Acceptance Criteria:**
 
-*   **Given** the rule-M shadow log of Story 11.35 after two to four weeks with month items (after Story 11.34's release) and the evaluation-mode list, **then** up to **30** pairs with a rule-M lift plus up to **10** controls (pairs a gate refused, series- and generic-name-shaped) are drawn with a fixed seed and labelled by the owner **before** any tier, score or gate code is read: SAME EVENT, DIFFERENT EVENT, UNSURE. The labels file lives in a gitignored `private/` folder with the post URLs; its sha256 is written in the story before the log is opened.
-*   **And** the switch may go to `place` when at least 2 of 3 labelled lifted pairs with a place anchor are SAME, no `high` came from rule M (checked in the log), the projected added suggestions are at most 3 a day on average, and the owner gives the go-ahead; to `all` only when, in addition, the name-only subset has at least 8 labels and at least 80% SAME. The counts (never URLs, captions or names) are recorded in the story.
-*   **And** the switch is set by the owner through the repository variable and a redeploy (no code change); a status pull request records it; the AI floor clause stays until moderators have accepted 10 rule-M pairs.
-*   **And** after the switch is on, a scan of stored pairs (placeholders against stored dated events, both directions, and same-month placeholder pairs) writes one `event_match_candidates` suggestion per newly `mid` pair, never a merge: dry run first, `--apply --expect-plan <fingerprint>` bounds approval, a go-ahead per step after the counts are shown, the writer credential from the Lambda environment, a second dry run that plans 0. More than 50 suggestions make it Story 11.37b.
+*   **Given** the rule-M shadow log of Story 11.35 after two to four weeks with month items (after Story 11.34's release) and the evaluation-mode list, **then** a sample of rule-M pairs plus controls is drawn with a fixed seed and labelled by the owner **before** any tier, score or gate code is read: SAME EVENT, DIFFERENT EVENT, UNSURE. The labels file lives in a gitignored `private/` folder with the post URLs; its sha256 is written in the story before the log is opened.
+*   **And** the switch may go to `place`, and later to `all`, only when the labelled sample meets the criteria of the proposal and the owner gives the go-ahead. The counts (never URLs, captions or names) are recorded in the story.
+*   **And** the switch is set by the owner through the repository variable and a redeploy (no code change); a status pull request records it; the AI floor clause stays until the owner has it removed.
+*   **And** after the switch is on, a scan of stored pairs writes one `event_match_candidates` suggestion per newly suggested pair, never a merge: dry run first, `--apply --expect-plan <fingerprint>` bounds approval, a go-ahead per step after the counts are shown, the writer credential from the Lambda environment, a second dry run that plans 0. More than 50 suggestions make it Story 11.37b.
 *   **And** the labels of Story 11.36's pair sample are reported beside the result as prior evidence only.
 
 **Depends on:** Story 11.35 merged and deployed; Story 11.34 released (month items exist); Story 11.31 done (slice L10: the core-name switch decided first; the two labelling sessions can be one); the shadow period.
 
 **If the owner had answered the proposal's Q-l "day-precision only" (NOT TAKEN: the owner answered reading 1 on 2026-12-23):** this story is dropped whole.
 
+### Story 11.38: Measure how precisely the post-extraction call can tell a public-service post, read-only (POC)
+
+**Added 2026-12-25** (`sprint-change-proposal-2026-12-25-public-service-event-type.md`, backlog `CC-261225-sda`; owner asked for a POC of the second call before the build). **Process tier:** Small (read-only script; no database write, no schema, no production prompt). **Where:** local (production read through the read-only route; a Gemini run on the owner's key); slice L15.
+
+**As a** visitor,
+**I want** a notice such as a SIM service change, a road closure, a vehicle-tax discount or a toll opening to be recognised as a public service,
+**So that** the type is added to the right posts and not to promotions that merely mention a government body.
+
+**Acceptance Criteria:**
+
+*   **Given** a POC script (proposed `apps/backend/scripts/poc-public-service-call.ts`) that runs production reads in `runInReadOnlyTransaction` and writes only to a gitignored `private/` folder, **then** it draws candidate posts and controls with a fixed seed. The owner labels each first as PUBLIC_SERVICE, NOT or UNSURE **before** any model result is opened; the labels file's sha256 is recorded in the story.
+*   **And** two candidate versions of the post-extraction call are run on the labelled posts offline with the owner's key: **A** a required boolean `publicService` and **B** a seventh `participationMode` value `inform`. The current `participationMode` answer for the same posts is reported beside them.
+*   **And** the decision rule is fixed in the story file before the result is opened; if neither candidate qualifies the story stops, reports the counts and asks the owner, and Story 11.39 does not start.
+*   **And** the story records the chosen candidate, the counts and the cost, and, as read-only counts only, the size of group G4 for Story 11.29. The pipeline session never connects to production; the owner runs each production step with a go-ahead.
+*   **And** local-Postgres or unit tests with fictional fixtures cover the script's counting and the decision rule; no file under `apps/` other than the script and its test changes; no production prompt, schema, fingerprint or migration changes.
+
+**Depends on:** nothing.
+
+### Story 11.39a: Let the replay gate A/B a second-call change
+
+**Added 2026-12-27** (`CC-261225-sda`; the owner's decision in the root session, found when `bmad-create-story` read the gate tool for Story 11.39). **Process tier:** Full (a release gate; code and documents only). **Where:** local, slice L15, after Story 11.38 and before the gate run of Story 11.39. **No live call, no key, no production read** in the story: the tool is built and tested offline with fictional recordings; its first live use is the owner's gate run of Story 11.39.
+
+**As the owner,**
+**I want** the Story 11.2 replay gate to test a change to the post-extraction (second) call, interleaved against the call as released,
+**So that** Story 11.39 and every later second-call change can pass AD-61 as its acceptance criterion says, instead of only a change to the main prompt.
+
+**Why:** today the tool compares two **main** prompts. A change to the second call makes `plan` refuse ("nothing to compare" without `--allow-identical-arms`), and `secondCallProblems` stops `plan`, `run`, `score` and `release` with `STOP AND ASK` (exit 5) as soon as a second-call fingerprint (`secondS`, `secondX`) differs from `extraction-fingerprints.ts`. The tool's own comment says it "does not gate a change to them". `release` prints only the main fingerprint.
+
+**Acceptance Criteria:**
+
+*   **Given** a gate set and a declared second-call candidate (a new option, never the default), **then** the run interleaves **arm A** (the second call as it stands on `origin/master`, read from the recorded text and schema) and **arm B** (the working tree) on the same posts and runs, with **one shared main answer per post per run** (the main request is made once; both arms run their second call on a copy of it, so the difference measured comes only from the second call; the request ceiling of `plan` counts it once); the recording stores the second-call events of each arm per run with their types, and the report gives, per arm, lost events and schedules, output-cap hits, rejections (Gemini 400) and the requests used, as for the main call.
+*   **And** `STOP AND ASK` for a second-call fingerprint that differs from the record is released **only** for a candidate declared this way and only for `secondS` and `secondX`; a difference in the main or the tier fingerprint, an arm A that is not the last gate, labels not frozen or edited, and a stale post still stop the tool. Without the option nothing changes (the existing tests pass unmodified).
+*   **And** `release` prints the new `secondS` and `secondX` fingerprints and the reference line to record, next to the main one, and refuses `--record` for a second-call candidate until the verdict is `PASS` or an owner-accepted `OWNER DECISION`; the request ceiling of `plan` counts the second-call requests of both arms.
+*   **And** for a declared second-call candidate, the verdict compares **arm B with arm A on the same posts and runs, beyond Wilson noise** (owner decision, 2026-12-27): lost events and schedules, cap hits, rejections, and, where a labelled set exists, precision and recall. The pure verdict function in `packages/domain` gains this branch; the existing main-prompt path is unchanged and its tests pass unmodified; the exact comparison and any threshold are written in the story file and confirmed by the owner at the Pre-Coding Approval Gate. `packages/domain` stays at 100% coverage with fictional recordings.
+*   **And** tests with fictional recordings cover: both arms, the two fingerprints, each refusal above, the ceiling, and a run that is resumed; `packages/domain` coverage stays at 100% for any pure function added there; no change to the main or tier fingerprints, to a prompt, a schema or a migration. **Amended 2026-12-27** (owner decisions in the root session, relayed to the pipeline child that read this story): one shared main answer, and the arm B versus arm A verdict comparison.
+*   **And** `docs/infrastructure/extraction-accuracy-eval.md` (the replay gate section and the verdict table) and the AD-61 rule text of the architecture spine say that a second-call change is gated by this option and how its verdict is read (one paragraph each).
+
+**Depends on:** Story 11.2 (done), Story 11.38 (done). **Blocks:** the gate run of Story 11.39 (its code can be written first).
+
+### Story 11.39: Add the Public Service type, set from the post-extraction call, through the replay gate
+
+**Added 2026-12-25** (`CC-261225-sda`). **Process tier:** Full (GraphQL schema change; post-extraction prompt and schema change). **Where:** local (the replay gate runs real posts with images on the owner's key); slice L15, after Story 11.38.
+
+**As a** visitor,
+**I want** notices of public services typed as `PUBLIC_SERVICE`, together with their other types,
+**So that** I can tell a notice from an event and filter on it.
+
+**Acceptance Criteria:**
+
+*   **Given** `EventType` (`packages/shared-types/src/index.ts`), **then** it gains `PUBLIC_SERVICE` before `OTHER` (14 values) and `CODE_DERIVED_EVENT_TYPES` gains it, so the main prompt and schema do not offer it and the **main fingerprint does not move** (the fingerprint ratchet proves it). [AD-44 Rule 11]
+*   **And** the post-extraction call gains the field chosen by Story 11.38 (planned: a required boolean `publicService`); a pure function in `packages/domain` adds `PUBLIC_SERVICE` to `types` when the field is true and **removes no type**; the field is a matching input and is never exposed (the `event-matching-inputs-not-exposed` ratchet lists it). `packages/domain` stays at 100% coverage.
+*   **And** the register: `apps/backend/src/schema/events.graphql` gains the member in the same position; `pnpm codegen` in `apps/backend`, then `apps/web`, regenerates and commits both files; `apps/web/locales/en.json` and `id.json` gain `EventType.PUBLIC_SERVICE` ("Public Service" / "Layanan Publik"); `compose-highlight.ts` gains a row (a test pins every existing type's output unchanged) and `TYPE_PRECEDENCE` a position; `compute-display-flags.ts` is unchanged and a test pins the display flags of a `PUBLIC_SERVICE` event; no migration, `eventTypeEnum` is not edited. [AD-44 Rule 6]
+*   **And** the AI-filter prompt holds the value (`AI_FILTER_HELD_ENUM_VALUES`); `build-filter-extraction-request.test.ts` passes with its ceiling unchanged; the web lists hold it through `HELD_INPUT_ENUM_VALUES`, with the test that fails when a list does not go through that constant (Story 11.27's pattern). Labels and display are not held; the display is **mixed**, the list query is unchanged.
+*   **(The gate) And** (needs Story 11.39a: the tool of Story 11.2 does not test the second call without it; the code of this story is written first and the gate run waits for 11.39a) the candidate passes the Story 11.2 replay gate (AD-61) on the second call, on the labelled set of Story 11.38 plus a fresh never-read set with labels written first, including multi-event posts. The second-call fingerprints (`secondS`, `secondX`) move and are recorded in `extraction-fingerprints.ts` with the ratchet literal and the request-lock fixtures in the same pull request, with the gate report attached; the main and tier fingerprints must not move (if one moves, stop and ask).
+*   **And** the PRD, AD-44 Rule 11 and `project-rules/backend-database.md` drop their `[PLANNED: Story 11.39]` marks; the golden corpus gains fictional fixtures for the new type.
+*   **And** `pnpm --filter web build` passes (shared-types is consumed raw by Next; relative imports stay extensionless).
+
+**Depends on:** Story 11.38 with a qualifying verdict; Story 11.2 (done); **Story 11.39a for the gate run only.** **Deploy order:** one pull request (API, AI processor, web with the input hold); Story 11.40 lifts the hold after its deploy.
+
+### Story 11.40: Offer the Public Service type in the web filters and the correction form
+
+**Added 2026-12-25** (`CC-261225-sda`). **Process tier:** Small (web only; no schema, no database). **Where:** local, same slice L15 (a second pull request after Story 11.39's deploy; no preview needed unless a list changes shape).
+
+**As a** visitor,
+**I want** to filter on Public Service,
+**So that** I can find notices directly.
+
+**Acceptance Criteria:**
+
+*   **Given** Story 11.39 is deployed, **then** `HELD_INPUT_ENUM_VALUES` no longer holds `PUBLIC_SERVICE`; the type filter lists of the home, feed, favorites, archive and account pages and the correction dialog and `CorrectionForm` offer it, labelled by the locale files; a test pins every list. The AI filter prompt keeps holding it (re-enabled with `IDEA-261224-oac`).
+*   **And** the filter chips fit at 320, 768 and 1280 px (a screenshot at each width, or an honest "not possible" in the story, as in Story 11.28).
+*   **And** the type is not hidden or ranked differently: a test pins that the discovery list and the Epic 15 module treat a `PUBLIC_SERVICE` event as any event.
+
+**Depends on:** Story 11.39 deployed (the deploy-infrastructure job green).
+
 ### Epic 12: Registration, CTA bar and prices
 
-**Capability:** A visitor sees how to register for an event in a bottom bar on phones and a side card on desktop, with several options in a sheet, the event's price tiers and "from" price beside the buttons, and WhatsApp and phone actions that reveal the number only on action. Every organizer or scraped destination, including the event links of Story 0.37, goes through a first-party `/go/` endpoint. QR-decoded links come last, behind a memory gate.
+**Capability:** A visitor sees how to register for an event in a bottom bar on phones and a side card on desktop, with several options in a sheet, the event's price tiers in a "Harga" section and the "from" price in the sheet and the side card, and WhatsApp and phone actions that reveal the number only on action. Every organizer or scraped destination, including the event links of Story 0.37, goes through a first-party `/go/` endpoint. QR-decoded links come last, behind a memory gate.
 **Spec:** PRD §3.19 (FR131 to FR134), §3.16 and §5 Security, §4.22 and §4.23; spine AD-55, AD-56, AD-57 and the planned amendments to AD-7, AD-8, AD-29, AD-30 Rule 9, AD-33, AD-40; UX `DESIGN.md` "Planned components" and `EXPERIENCE.md` "Planned: Event Registration and Call to Action"; prototypes `prototypes/registration-cta/`.
 **FRs covered:** FR131, FR132, FR133, FR134, FR137 (display side).
 **Order (resliced 2026-12-12):** finish 12.5 (draft PR #313; PR #313 also holds 12.5b, done, and 12.5a, which reads the options and needs 12.1b; their blocks come with that PR); 12.1b (priority raised: 22 of 1,046 active events have options); 12.5a; 12.4a; 12.6 (after 12.5a and 11.4); 12.8; 12.10 (after 12.4, 12.5, 12.8; 0.57 is done, PR #318); 12.2 last (after 11.2 and the memory gate). Merged: 12.7 into 12.6, 12.9 into 12.8, 12.11z into 12.10 (proposal `sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`, Part B). Every story is Process tier Full. *Superseded order:* (5) 12.1 -> 12.1a -> 12.1b (a local data step, before 12.5 ships) -> 12.3 -> 12.4 -> 12.5 -> 12.6 -> 12.7, with 12.4a after 12.4 and not blocking 12.5; (6) 12.8 -> 12.9 -> 12.10; (8) 12.z; (9) 12.2 last. Epic 12 needs Epic 11 only for prices (12.7 waits for 11.8) and the replay gate (12.2 waits for 11.2).
@@ -7171,9 +7290,9 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **Acceptance Criteria:**
 
 *   **Given** the migration, **then** `registration_options` exists as AD-55 defines it, with RLS and **no price column** (decision 10); an option whose value was read from an image gets `lowConfidence` (decision 9).
-*   **And** extraction writes the registration links of an event into it, chosen by one rule in code in `packages/domain` (owner answer Q5, 2026-12-01; this replaces "the caption links": no prompt or schema change, because Story 11.2 is not built): a link in `events.links` (which holds the links from the caption and the links read from the image, production prompt rule 5b) whose host is on a list of form and ticketing hosts, or whose label has a registration cue. The rule does not look only at the caption. Code sets the source: a link whose URL appears in the caption text is `CAPTION`; any other is `IMAGE` with `lowConfidence = true` (decision 9). Other links stay in `events.links`. A `wa.me` link carries a phone number: it is never stored as type `LINK`; Story 12.8 detects it and stores it only as a phone option. Enrich and merge union the options (AD-30 Rule 9); the re-extract preview exposes them through `ReextractionPreviewEvent.registrationOptions` without writing (AD-40).
+*   **And** extraction writes the registration links of an event into it, chosen by one rule in code in `packages/domain` (`selectRegistrationOptions`; owner answer Q5, 2026-12-01; no prompt or schema change, because Story 11.2 is not built). Code sets the source: a link whose URL appears in the caption text is `CAPTION`; any other is `IMAGE` with `lowConfidence = true` (decision 9). Other links stay in `events.links`. A `wa.me` link carries a phone number: it is never stored as type `LINK`; Story 12.8 detects it and stores it only as a phone option. Enrich and merge union the options (AD-30 Rule 9); the re-extract preview exposes them through `ReextractionPreviewEvent.registrationOptions` without writing (AD-40).
 
-*   **Amended 2026-12-17 (owner, CC-261217-njt):** the host list above is no longer a gate. A link is picked when its label has a registration cue, or the path or query of its URL has a registration word, or its host is on a list of platform hints that only adds a signal; see Story 12.1c. The text above stays as the record of what Story 12.1 built.
+*   **Amended 2026-12-17 (owner, CC-261217-njt):** the rule that picks the links changed; see Story 12.1c. The text above stays as the record of what Story 12.1 built.
 
 *   **And** (owner answers, 2026-12-02, at story creation): of the AD-55 Rule 2 deletions this story implements only **permanent delete** (the foreign key from `registration_options.event_id` to `events.id` is `ON DELETE CASCADE`; a test proves it). Takedown, "a re-extract no longer finds it" and "event end + 1 day" belong to Story 12.9, where phones first exist; this story writes no phone and adds no post column. A moderator or user **correction that sets `links`** deletes the `LINK` options (source `CAPTION` or `IMAGE`) whose URL is no longer listed and never adds one (a correction needs only a signed-in user, so its input never reaches the call-to-action bar); a correction that omits `links` changes nothing (Story 4.10). The AI dedup review role `dedup_review_apply` needs `SELECT, UPDATE` on the new table because `mergeEvents` repoints options; the owner runs that grant on production right after the migration, and this story documents it and tests that `mergeEvents` writes only documented tables. Existing events get options through Story 12.1b, not here.
 
@@ -7234,9 +7353,9 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Acceptance Criteria:**
 
-*   **Given** the links of an event, **then** `selectRegistrationOptions` (`packages/domain`, the one copy) picks a link when any one of three signals holds: its label has a registration cue (the 21 words, unchanged); the path or query of its URL has a registration whole word (`daftar`, `pendaftaran`, `registrasi`, `register`, `registration`, `rsvp`, `tiket`, `ticket(s)`, `checkout`, `booking`, `reservasi`, `apply`, `join`, `form`, `formulir`, `buy`, `order`); its host is on `REGISTRATION_PLATFORM_HINTS` (the former `REGISTRATION_LINK_HOSTS` plus the platforms listed in the proposal), or on a host-and-path hint (`docs.google.com/forms`, `tokopedia.com/events`, `dicoding.com/events`). The hint list only adds a signal and is never a gate: a host that is not on it is judged by the other two signals. A link with no signal stays in `events.links` only.
+*   **Given** the links of an event, **then** `selectRegistrationOptions` (`packages/domain`, the one copy) decides which links become registration options, following the proposal; `REGISTRATION_PLATFORM_HINTS` replaces the former `REGISTRATION_LINK_HOSTS` and is never a gate on its own. A link that is not picked stays in `events.links` only.
 *   **And** the new rule is a **superset** of the old one: a test proves that no link the old rule picked is dropped. A `wa.me`-style link is still never a `LINK`; source, `lowConfidence`, dedup and the 2000-byte limit are unchanged. A malformed percent-escape in a path never throws.
-*   **And** tests cover each signal alone, no signal, a shortener or link hub with a label, an unlabelled platform link, an informational label on an unknown host (not picked), a root URL of a hinted host, a general shop link (not picked), and a path cue inside a longer word (not picked).
+*   **And** tests cover the cases listed in the proposal, including shorteners and link hubs.
 *   **And** the Story 12.1b backfill needs no code change (it calls the same function). After this story merges, its production dry run is repeated (a new fingerprint); the apply stays the owner's local step, before Story 12.5a ships, with the owner's approval after the exact SQL and the counts are shown.
 
 **Depends on:** Stories 12.1, 12.1b.
@@ -7408,7 +7527,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Note (2026-12-23, story created, owner decisions; the story file is `12-5a-read-the-registration-options-and-show-the-register-call-to-action-in-the-bar.md`):** (1) **the footer:** since 2026-12-23 the event modal uses the same bar as the phone (`EventActionPanel variant="bar"`, at every width) and the floating header card; "bar, side card and modal footer" in the first criterion therefore means the bar (phone and modal) and the side card; the `footer` variant is not built for. (2) **Other options (owner's own decision, 2026-12-23, replaces the clause "the others are plain `/go/{id}` link rows ... in the bar's kebab" of the third criterion):** only the primary option is shown until Story 12.6 adds the sheet; no bar kebab, no rows in the header menu, no new button; the primary is still chosen by the pure rule. (3) **The chip (owner's own answer, 2026-12-23):** "Pendaftaran dibuka" (EN "Registration open") with the pulsing dot, only while a registration-stage row with real dates is running now; no "opens soon" or "closed" state; it never shows just because the Register button shows. (4) **The registration window is now readable:** `schedules.stage` is selected by `getEventBySlug` since Stories 11.4 and 11.25, so "the registration window is not exposed to the web" no longer holds; the owner deviation "Register stays when the registration has closed" is **kept** (open point for the owner: its reason is weaker now). (5) **The bar (owner's delegation, 2026-12-23):** with Register as the primary the bar is the one-row layout with a left block (the caption "Status pendaftaran" at 12 px and "Terbuka s.d. {date}" when a window is open, else the LIVE text, then one host line, the caution text for a shortener or link hub, and for a low-confidence option the mark and the link to the original post); the bar grows from 70 px, the skeleton stays 64 px (an accepted shift). The owner approved the Pre-Coding Approval Gate on 2026-12-23 (the code pull request targets `master`, PR 367 being merged), including the one new outbound-link exemption for the low-confidence link to the original post (ceiling 10 to 11). **Built (2026-12-23):** measured bar heights at 390 px are 80 px with an open registration window, 74 px with no status line, 96 px for a shortener or link hub and 114 px for a low-confidence option (the link wraps to its own line when it does not fit beside the mark text); the skeleton stays 64 px plus the 2 px border (66 px). **Amended 2026-12-23 (owner, after the screenshots of the real app; replaces point (5) and the heights above):** the one-row Register bar did not fit a phone (128 px, 162 px low-confidence, 242 px at 320 px), so the Register bar is **stacked**: the full-width two-line button (label, then the host or the caution text at 8 px, exception A-12) and the calendar control, a low-confidence line above it, and **no registration status and no LIVE line on the bar** (the status is the chip's; the side card keeps the status text). **And** the window no longer requires real dates in the sense of `displayIsDummy`: the database sets that flag on every displayed registration row, so with it the chip and the status could never show.
 
-### Story 12.6: Open a sheet for several registration options and show the tiers and the "from" price beside the buttons
+### Story 12.6: Open a sheet for several registration options and show the tiers and the "from" price (title kept as the pipeline's key; the tiers sit in a "Harga" section, not beside the buttons, owner 2026-12-24)
 
 **Resliced 2026-12-12:** absorbs Story 12.7. Tiers are read as `EventTier`; `VENDOR` and `SPONSOR` tiers show only on the detail page, never beside the public buttons and never in `fromPrice`; a tier without a price shows its label only. **Process tier:** Full (GraphQL; the Deploy order of 12.7 applies). **Where:** cloud. **Depends on (replaces the line below):** Stories 12.5a (PR #313) and 11.4.
 
@@ -7423,7 +7542,9 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **Revision 2026-12-23 (owner; the sheet prototype `prototypes/neobrutalism/event-registration-sheet.html` was supplied, 20 frames `frames/sheet-*.html`; see the "Registration sheet" section of that folder's `README.md` for the frame list and eight open differences):** the frames are the visual contract of this story, never prose. The story is delivered in **three parts, each its own pull request with its own screenshot review** (one story, one status row; the precedent is Story 12.10):
 *   **Part A (web): the sheet of options.** Given an event with two or more options (Story 12.5a shows only the primary one until this part, owner decision 2026-12-23), then the bar's and the side card's call to action reads "Pilih pendaftaran (N)" and opens the sheet; below `lg` a bottom sheet, from `lg` the dialog or the drawer the owner picks (frames `sheet-desktop-dialog`, `sheet-desktop-drawer`); the sheet also opens over the event popup (`sheet-popup`). Each row shows the label, the price, eligibility and deadline chips, the destination host (always), the shortener caution, the low-confidence mark with the link to the original post, and the closed state (dimmed, never hidden); a loading skeleton of the same size (`sheet-phone-states`). Every action is a plain anchor to `/go/{id}` (never the organizer's address, AD-57) that opens a new tab. Radix `Dialog` (focus trap, Escape, focus return), 44 px targets, EN + ID copy, tokens only, named z tiers, dark mode (`sheet-*-dark`), cases in the axe, keyboard and screen-reader suites.
 *   **Part B (API, then web): tiers and the "from" price** (the criteria of Story 12.7 below, with its deploy order: API first, web only after its `deploy-infrastructure` job is green). The rule for "Mulai dari" (do closed and free options count?) is decided at creation: the prototype's three-option sheet says Rp 50.000 beside an open Rp 25.000 option, which is a defect of the prototype, not a rule.
-*   **Part C (web): the contact sheet and the message preview.** The WhatsApp and phone tile and dialog of Story 12.10 take the look of frames `sheet-phone-contacts` and `sheet-phone-message-preview` (masked numbers, "Kontak 2/3", the trust line, the preview with visible placeholders). No behaviour change: the preview still ends in the plain `/go/{id}` anchor, never `wa.me`.
+*   **Part C (web): the contact sheet and the message preview.** The WhatsApp and phone tile and dialog of Story 12.10 take the look of frames `sheet-phone-contacts` and `sheet-phone-message-preview` (masked numbers, "Kontak 2/3", the trust line, the preview with visible placeholders). No behaviour change: the preview still ends in the plain `/go/{id}` anchor, never `wa.me`. **Built 2026-12-24 (owner gate answers):** the one behaviour change is that a "Kontak (N)" button under the section heading opens the rows in the shared sheet of Part A (the rows are no longer in the page); rows are named as drawn ("Pendaftaran via WhatsApp" with the mark "Utama" on a first registration contact, WhatsApp before phone, then "Kontak 2", "Kontak 3"); the trust line says the numbers are removed from FestDaily at most 30 days after the event; the side card keeps Story 12.5's three buttons.
+*   **Part B, API pull request, built 2026-12-24 (owner gate answer 2026-12-24; replaces the PUBLIC-only wording for the shown price):** `Event.eventTiers` (every stored tier, `VENDOR` and `SPONSOR` included, detail page only) and `Event.fromPrice` = the lowest positive price among every tier except `VENDOR` and `SPONSOR`, skipping a tier whose `endDate` is before today in the event's timezone (a tier ending today counts, no end date counts, free never sets it, null when none), by the new pure `computeDisplayFromPrice`; `computeFromPrice` and the extraction merge are unchanged. No migration, no web change, no shared list document requests either field (a ratchet). The web pull request follows once this one's `deploy-infrastructure` job is green.
+*   **Part B, web pull request, built 2026-12-24 (owner gate answers 2026-12-24: the tier list is a new "Harga" section, collapsed to two rows by default):** the event query `getEventBySlug` selects `eventTiers` and `fromPrice` (the API is deployed); "Mulai dari Rp X" (the API's `fromPrice`, locale-formatted, never recomputed) is under the sheet's title and above the side card's call to action; buttons carry no price; the "Harga" section sits between "Tentang Acara" and "Informasi dan berkas" and shows two rows and a full-width 44 px toggle "Lihat semua harga (N)" / "Ringkas" (no toggle with two tiers or fewer); order: active public tiers cheapest first (unpriced last), then "Untuk vendor & sponsor", then ended tiers (struck, "BERAKHIR") at the bottom (`orderEventTiersForDisplay` in `packages/domain`); a tier without a price shows its label only; a low-confidence tier carries the dashed mark.
 *   **Parity gate:** the frames are registered with the `prototype-parity` skill as entries of `packages/visual-audit` (one per frame family); `parity:report` ends with no unrecorded difference; a ledger entry is `accepted` only with a cited rule or owner decision, never by widening a tolerance. Screenshots of each state at 390, 768 and 1280 px, light and dark, page and popup, with fictional data, are shown to the owner after each part; manual device checks stay "NOT done" unless really run.
 *   **Settled at the Pre-Coding Approval Gate (the owner decides; the frame says nothing):** dialog or drawer on desktop; the tablet layout (768 to 1023 px: no frame, `sheet-tablet-options` is the source's own responsive rule); the "from" rule; whether the side card keeps "Kontak" and "Ingatkan" as drawn; the mapping of the opacity-faded texts and the dimmed closed row to tokens or `accepted` entries; the bar's label "Pilih pendaftaran (N)" (taken from the handoff, not yet in an acceptance criterion).
 
@@ -7431,17 +7552,17 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Note (2026-12-23, story created, owner decisions; the story file is `12-6-open-a-sheet-for-several-registration-options-and-show-the-tiers-and-the-from-price-beside-the-buttons.md`):** (1) **the rows (owner answer, replaces the price, eligibility and deadline words of the Part A criterion):** the rows show served data only (label, destination host, shortener caution, low-confidence mark); the deadline chip and the closed state come from the event's registration window and are the same on every row; no per-row price or eligibility chip (the API serves none); per-option price, eligibility and deadline are in the backlog (handoff D3 slice 3); the difference from the frames is an accepted parity entry. (2) **Delivery order A, C, B (owner answer):** the sheet, then the contact sheet and message preview retheme, then the tiers API, then the tiers web after `deploy-infrastructure` is green; until the last one the sheet and the side card have no "Mulai dari" line (an open parity entry). (3) **Closed rows keep their `/go/{id}` link (owner answer):** dimmed with the closed text, the same rule as Story 12.5a's Register-stays deviation; "closed" means every registration row of the event that is not a vendor or sponsor call has ended. (4) The sheet and message preview headers are yellow `#ffde59` (owner). (5) The six points settled at the Pre-Coding Approval Gate (desktop dialog or drawer, tablet, the "from" rule, the side card's buttons, the opacity-faded texts, the bar label and the closed wording) are the owner's and listed as open in the story file. (6) One story, three pull requests, one status row; this run builds Part A only. **Gate answers and Part A built (2026-12-24, owner):** (a) desktop: the 480 px centred dialog only, the drawer is not built; (b) tablet 768 to 1023 px: the bottom sheet at `max-w-lg`, the dialog starts at 1024 px; (c) the "from" rule (Part B): the lowest positive price among every tier except `VENDOR` and `SPONSOR`, skipping tiers whose `endDate` has passed, free never sets it (replaces the `PUBLIC`-only wording for the shown price; `computeFromPrice` stays as it is for `tier-merge.ts`); (d) the side card keeps Story 12.5's three buttons; (e) faded texts and the dimmed closed row are built from token pairs; (f) a closed row's action reads "Tetap buka tautan" / "Open link anyway" and stays a `/go/{id}` anchor. Part A is built in code (`ResponsiveSheet`, `RegistrationSheet`, `RegistrationOptionRow`, `EventActionRegisterOptionsButton`, `orderRegistrationOptions`, `getRegistrationWindowStatus`); the symbols avoid the substring `RegistrationOptions` so the read ratchet's allow-list does not grow.
 
-### Story 12.7 (merged into Story 12.6): Show the event's price tiers and the "from" price beside the registration buttons
+### Story 12.7 (merged into Story 12.6): Show the event's price tiers and the "from" price
 
 **Resliced 2026-12-12 (`sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`):** merged into Story 12.6. The acceptance criteria below are carried by Story 12.6; this block stays so older references resolve. No sprint-status key of its own.
 
 **As a** visitor,
-**I want** the prices next to the registration buttons,
+**I want** the prices in a "Harga" section of the event page (and "Mulai dari" in the registration sheet and the side card),
 **So that** I know the cost before I click.
 
 **Acceptance Criteria:**
 
-*   **Given** the event's tiers (11.8), **then** buttons carry no price; `fromPrice` and the tiers sit beside the buttons; `ticketPrice` is shown as today where the event has no tiers; low-confidence tiers carry the mark.
+*   **Given** the event's tiers (11.8), **then** buttons carry no price; `fromPrice` ("Mulai dari") shows in the sheet header and the side card and the tiers in the "Harga" section of the event page (owner gate 2026-12-24), never on a button; `ticketPrice` is shown as today where the event has no tiers; low-confidence tiers carry the mark.
 *   **And** Story 0.35's displayed `ticketPrice` string stays in force; `fromPrice` is shown beside it only where tiers exist.
 *   **And** (Epic 11 readiness G1-1, carried 2026-12-01) the API exposes the tiers and `fromPrice` on `Event` through the AD-17 field map; `coreEventName` is never exposed (11.18z).
 
@@ -7459,7 +7580,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Acceptance Criteria:**
 
-*   **Given** a post, **then** `detectRegistrationPhones` (AD-56, `libphonenumber-js`, mobile only, a registration cue near the number) stores a found number only in `registration_options` as E.164, never with a person's name; every other free-text field passes `scrubContactData`; both 100% unit tested.
+*   **Given** a post, **then** `detectRegistrationPhones` (AD-56, `libphonenumber-js`) stores a found registration number only in `registration_options` as E.164, never with a person's name; every other free-text field passes `scrubContactData`; both 100% unit tested.
 *   **And** `contactInfo` is not exempt from the scrub (owner answer Q4, 2026-12-01): official office numbers (Story 3.6i) stay there, and a number detected as a registration phone is removed from it, because FR133 stores it only in its registration option; a test covers both.
 *   **And** every other private contact is still discarded (Story 3.6i); the audit log stores no number (AD-29); the PRD privacy amendment (FR133) is in force before this ships.
 
@@ -7554,7 +7675,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **Acceptance Criteria:**
 
 *   **Given** every other Epic 12 story has shipped, **then** the gate before merge holds: (1) the cause of the AI-processor Lambda out-of-memory seen since 2026-11-20 is understood and written down; (2) the paired local measurement of 11.2 shows the peak memory with decoding at most 10% above the same replay without it (owner answer Q3), and after release, with decoding behind a switch that can turn it off, the production memory logs confirm the AI-processor Lambda stays below 80% of its configured memory (owner answer 2026-11-28); (3) decoding runs on a downscaled copy of the image. PR #266 (merged) added JS heap, sharp and per-post memory logging to the AI processor; use those logs for (1) and (2).
-*   **And** a button needs a decoded payload; a payment payload is never a Register button; the destination host is always shown; a decoded link can feed AD-30 Rule 7 as a `sharedLink` clue.
+*   **And** a button needs a decoded payload; a payment payload is never a Register button; the destination host is always shown.
 *   **And** the infra docs are updated in the same change (`zxing-wasm` in the AI-processor bundle; CLAUDE.md section 4). Slice 1 does not wait for it.
 
 **Depends on:** AD-57, Stories 12.1 and 11.2, the memory gate; ships last in Epic 12.
@@ -7567,10 +7688,11 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 ### Epic 13: Event Groups
 
-**Capability:** Different events that belong together are linked automatically, with no extra model call: a series (one activity at several places or dates), a programme (different activities under one umbrella) and an activity group (the side activities of one main event). Discovery shows a series once; logistics activities hide behind their main event behind a switch; notifications are sent per group.
+**Capability:** Different events that belong together are linked automatically, with no extra model call: a series (one activity at several places or dates), a programme (different activities under one umbrella) and an activity group (the side activities of one main event). Discovery shows a series or a programme once; logistics activities hide behind their main event behind a switch; notifications are sent per group.
 **FRs covered:** FR143, FR144, FR145, FR146.
-**Prerequisites:** Stories 11.11 and 11.15 (core event names filled for active events); the duplicate sweep at about 80% of reachable pairs (PRD 3.20); the ranked list (13.4); BUG-073 (13.5); UX for labels and layout.
-**Order:** 13.1 -> 13.2 and 13.3 -> 13.4 -> 13.5. Every story is Process tier Full.
+**Prerequisites:** Stories 11.11 and 11.15 (core event names filled for active events); the duplicate sweep at about 80% of reachable pairs (PRD 3.20; Story 13.3 only); BUG-073 (13.5); UX for labels and layout.
+**Owner decisions of 2026-12-27:** AD-63 Q1 to Q9 are answered (AD-63; `epic-readiness/epic-13-readiness.md`, "Owner answers"). The local measurements and checks run in order from `_bmad-output/poc/event-groups/local-poc-runbook.md`.
+**Order (amended 2026-12-28):** 13.1 -> 13.2 and 13.4 -> 13.3 and 13.5. The series card (13.4) is live before events are split (13.3). Every story is Process tier Full.
 
 ### Story 13.1: Add event groups with detectors behind switches and moderator review actions
 
@@ -7578,19 +7700,22 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Acceptance Criteria:**
 
-*   **Given** a Small local pre-step (read-only, no Gemini), **then** the normalisation function is measured on the 12.16 set, the gaps between editions are measured for the 120/30-day series windows, and the ACTIVITY window (distance between logistics events and their main events) is measured in production; the results set the constants in AD-63 before this story is created.
-*   **And** tables `event_groups` (kind `SERIES | PROGRAMME | ACTIVITY`, `anchor_event_id`, window dates, confidence, source, status) and `events.group_id`; the ACTIVITY anchor is not a member; one writer, locks, same-country rule, stub rule, per-detector switches, a daily cap and a nightly cross-account list.
-*   **And** detectors: normalised core name, containment link (two or more words), kind by activity type then same date and place, the "Umbrella – Activity" title pattern; groups never merge, same-post siblings and series members are not merged as duplicates.
+*   **Given** a Small local pre-step (read-only, no Gemini), **then** the measurements listed in the runbook run and their results set the constants in AD-63 before this story is created.
+*   **And** tables `event_groups` (kind `SERIES | PROGRAMME | ACTIVITY`, `anchor_event_id`, window dates, confidence, source, status) and `events.group_id`; the ACTIVITY anchor is not a member; one writer, locks, per-detector switches, a daily cap and a nightly cross-account list.
+*   **And** the detectors decide group membership and kind (AD-63); groups never merge, and grouped events are not merged as duplicates.
 *   **And** moderator review actions: detach, rename, change kind, dissolve (dissolving restores every member).
+*   **And** (added 2026-12-27, AD-63 Q3) the nightly cross-account list and the less-certain notice are a group review queue of the moderator skills (the `moderation-bridge` pattern), not a mail; the group name comes from the core name (AD-63 Q7, AD-60 Rule 5 amended).
 
-**Depends on:** AD-63; Stories 11.11 and 11.15; the duplicate sweep. Backlog: IDEA-261019-hnl, IDEA-261019-1pm (rows move from PR 87 with this epic).
+**Depends on:** AD-63; Stories 11.11 and 11.15. Backlog: IDEA-261019-hnl, IDEA-261019-1pm (rows move from PR 87 with this epic).
 
 ### Story 13.2: Hide logistics activities behind their main event in Discovery, behind a switch and a blind check
 
 **Acceptance Criteria:**
 
-*   **Given** `buildDefaultEventVisibilityConditions` (the single choke point), **then** one condition hides only activity types `RACE_PACK_COLLECTION`, `TECHNICAL_MEETING`, `AWARDING`, `REGISTRATION` and `ANNOUNCEMENT` (never `SIDE_ACTIVITY` or `OTHER`) when an active same-account anchor exists and the activity's dates fall within the measured window; with no active anchor the event shows (fail open); computed at read time; Discovery list and search only; moderators see and can override.
+*   **Given** `buildDefaultEventVisibilityConditions` (the single choke point), **then** one condition hides a logistics activity when an active anchor of its group exists (AD-63); with no active anchor the event shows (fail open); computed at read time; Discovery list, Discovery search and filters, and Scout only (AD-63 Q4); moderators see it and undo it by detaching (Q5).
 *   **And** the switch ships off and turns on only after a blind check shows zero wrongly hidden events.
+
+*   **And** (added 2026-12-30, owner, Epic 18 impact) a search word that only a hidden activity holds (its name or a schedule name, FR172) does not bring up the main event instead; accepted.
 
 **Depends on:** Story 13.1.
 
@@ -7599,16 +7724,22 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **Acceptance Criteria:**
 
 *   **Given** upcoming events whose schedules already carry several places, **then** each is split into one event per place, favorites are copied to each result, no location is inherited from a group (FR139 stays), and the existing events are grouped by the 13.1 detectors; `--dry-run`, `--apply`, rollback copy, owner go-ahead, active events only.
+*   **And** (added 2026-12-28) events made by splitting one event form one series.
 
-**Depends on:** Story 13.1. Backlog: IDEA-261019-wc7.
+**Depends on:** Stories 13.1 and 13.4; the duplicate sweep at about 80% of reachable pairs (AD-63 Q8). Backlog: IDEA-261019-wc7.
 
 ### Story 13.4: Show a series once in Discovery, the "(N locations)" card, the group page and the "part of" label
 
 **Acceptance Criteria:**
 
-*   **Given** the default Discovery list, **then** a series collapses only on an exact normalised core name with link kind series, showing the count and the locations; programmes and activity groups never collapse; every grouped event shows "part of <group>" and a group page lists the active members (PRD 3.20). GraphQL changes follow the deploy order (API first).
+*   **Given** the default Discovery list, **then** a series collapses to one card showing the count and the locations; a programme collapses to one card too (owner 2026-12-28; its card is not designed yet); activity groups never collapse; every grouped event shows "part of <group>" and a group page lists the active members (PRD 3.20). GraphQL changes follow the deploy order (API first).
+*   **And** (added 2026-12-27, AD-63 Q6) the series card stands for the nearest upcoming matching occurrence, shows at most three occurrences and the count on its image, and keeps the highlight footer (`design-artifacts/UX-festgrid-run-1/EXPERIENCE.md`, "Planned: Epic 13 series card").
+*   **And** (added 2026-12-27) the event detail page shows the group box and the member list (`design-artifacts/UX-festgrid-run-1/EXPERIENCE.md`, "Planned: Epic 13 event detail in a group"), and the group page follows "Planned: Epic 13 group page" in the same file.
 
-**Depends on:** Story 13.1; the ranked list; UX.
+*   **And** (added 2026-12-30, owner, Epic 18 impact) every result count of the Discovery list (beside the title and on the "Show {n} events" button of FR170) is the number of **cards**: a collapsed series or programme counts once, on the bucket path and the date-ordered path alike.
+*   **And** (added 2026-12-30, owner) the group page header has no search button.
+
+**Depends on:** Story 13.1; UX (including the programme card).
 
 ### Story 13.5: Send one notification per group and source post
 
@@ -7617,3 +7748,658 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **Given** a grouped event, **then** notifications follow PRD 3.20 FR145 (one per group and source post after a short due time; a series at most once per user within 7 days; programmes and activity groups once per post; stubs never).
 
 **Depends on:** Story 13.1; BUG-073.
+
+## Epic 15 (Personalized Discovery) — feature epic
+
+**Source:** PRD Sections 3.21 and 3.22 (FR148 to FR156), Section 5 amendments (location reuse, Personalization Data, Discovery Impressions, accessibility); spine AD-64 to AD-69; `planning-artifacts/discovery-bucket-plan-2026-12-23.md`; owner decisions of 2026-12-24. **Planned, not yet built.** Every number is an untested start value.
+
+### Epic 15: Personalized Discovery
+
+**Capability:** Opening the app shows a Discovery list ordered for the user from what they do (favorites, calendar, detail reads, saved areas), kept as a stored list of event ids so the first screen does not wait. Users get a viewed-events history, "Not interested", controls in Settings and pull-to-refresh. Signed-out visitors get a shared anonymous order.
+**FRs covered:** FR148, FR149, FR150, FR151, FR152, FR153, FR154, FR155, FR156.
+**UX:** `planning-artifacts/ux-designs/ux-festgrid-2026-12-24/` (approved by the owner 2026-12-24); every UI story follows it.
+**Prerequisites:** the personalization switch stays off until the counsel review under the PDP Law (AD-69); history and the anonymous bucket are not under it. `bmad-ux` before every UI story (15.3 first): History page and keep switch, Settings switches and reset, "Not interested" with Undo, pull-to-refresh, the title row, loading during a build, signed-out location. Story 11.14 (event card) before 15.7 is preferred.
+**Order:** 15.1 to 15.12 in number order. History (15.3) comes early (owner): it is useful without personalization and collects the read signals. Every story is Process tier Full except 15.1 (Light).
+**Shared contracts (waves 2 and 3):** `planning-artifacts/discovery-shared-contracts.md` fixes the types, signatures, GraphQL, client store, names and file owners that two stories share; each story reuses them and defines no second shape.
+**For every story:** new tables enable row level security; new UI meets WCAG 2.2 AA with the three suites and exists in English and Indonesian; a story that adds a schedule or changes infrastructure updates `docs/infrastructure/architecture-diagram.md` and `high-level-overview.md`; AWS use stays within the free quota.
+
+### Story 15.1: Rank and merge Discovery buckets in one pure module
+
+**As a** developer of the API and the daily run, **I want** one ranking module, **so that** every bucket is built the same way.
+
+**Acceptance Criteria:**
+
+*   **Given** candidates, signals, the current time and a `config`, **then** `buildBucket` returns the Anytime, Today and Next 7 days lists (at most 200 new ids each per build) by the rules of AD-64 rules 3 to 8, following the worked examples the owner approved (`discovery-ranking-examples-2026-12-24.md`), which the tests reproduce.
+*   **And** month-only events follow AD-64 rule 9 (FR147): not "starting soon", not moved by the 3-day rule, after dated events of the same week or date; tested.
+*   **And** shares are 6/2/1/1 in every 10 cards; at most 2 of one account in 10 and 20 per list; at most 20% religion or holiday; religion-only and holiday-only events add no interest; scores 5, 2, 1, each event once; a read does not count once the event is Not interested; 3 marks in 7 days halve a category for 2 weeks, restored by a favorite or a calendar addition; discovered events rank below undiscovered ones except the PRD FR152 cases; no signal gives area and date order, then date order.
+*   **And** `mergeBuckets` (4 old, 6 anonymous in every 10, at most 600, no repeats), `accumulateBucket` (AD-64 rule 2: anonymous puts new ids on top of the earlier list; a user's takes 7 new and 3 old undiscovered in every 10, discovered ones last; at most 600), `orderByProximity` and `isStale` are pure; caps give way only when no other event can take the place (AD-64 rule 8); 100% test coverage with fictional fixtures.
+*   **And** the module is exported as `@festgrid/domain/discovery`, and its candidate input type `DiscoveryCandidate` has exactly these fields, so that the loader of Story 15.4, built in parallel, fits it without mapping: `id`, `categories`, `types`, `accountId` (the primary post's account, or null), `postedAt` (the post's full ISO 8601 time in UTC, or null), `startDate` (`yyyy-mm-dd`, the display start date the list sorts by, or null: such a candidate is never "starting soon" and sorts last by date), `datePrecision` (`'day' | 'month'`) and `venues` (`{ latitude, longitude }[]`, only venues with both numbers). `categories` and `types` are `string[]`, empty and never null.
+
+**Depends on:** none.
+
+### Story 15.2: Add the discovery tables, settings and the server switch
+
+**Amended 2026-12-27 (CC-261227-6ji):** `personalization_enabled` now defaults to **false**; Story 17.1 makes the change.
+
+**As a** user, **I want** my discovery data kept private and removable, **so that** only I can use it.
+
+**Acceptance Criteria:**
+
+*   **Given** the migration, **then** `discovery_buckets`, `user_discovery_state`, `event_views` and `event_not_interested` exist as in AD-64, AD-67 and AD-68, `user_settings` has `personalization_enabled` and `keep_view_history` (default true, also with no row), and `row-level-security.test.ts` passes.
+*   **And** `DISCOVERY_PERSONALIZATION_ENABLED` exists on the API and Notifier Lambdas, default off.
+*   **And** the deploy job in `.github/workflows/ci.yml` passes the repository variable `DISCOVERY_PERSONALIZATION_ENABLED` to the CDK deploy, as it does for the other switches, so that the owner can turn it on without a code change.
+*   **And** `user_discovery_state` has `discovered_ids` (`uuid[]`, AD-66 rule 7).
+
+**Depends on:** none.
+
+### Story 15.3: Record viewed events and show them on a History page
+
+**As a** signed-in user, **I want** to see the events I opened, **so that** I can find one again.
+
+**Acceptance Criteria:**
+
+*   **Given** the keep switch on, **when** a detail page opens, **then** `recordEventView` stores one row per event at level 0, plus at most one further call (at 10 foreground seconds, or on leaving after 5).
+*   **And** the History page in the user menu lists the last 90 days, latest first, through `Query.events(history: true)` with a cursor: ended events included, deleted and hidden out, a merged pair once; Next and Previous use the order frozen for the visit; no id in any URL; the page carries `ph-no-capture`.
+*   **And** the keep switch (Settings, with its API field), clear all, and the question "Also delete the saved history?" (with entries kept, the page shows the off notice above the list and keeps "Clear all"; clearing sets `inputs_changed_at`) work; signed-out visitors record nothing. **(Sync note 2026-12-26)** "Settings" here is a page of its own, `/settings/privacy`, open to every signed-in user, not a tab of Account Settings (moderators only).
+*   **And** in the same release: the privacy text for history, and the 90-day delete in the existing daily notifier sweep, both independent of the server switch; the text is the owner-approved one in the UX.
+
+**Shared contracts:** `planning-artifacts/discovery-shared-contracts.md`, sections 2.5, 2.7, 3, 4.3 and 5 (read before creating the story).
+
+**Depends on:** 15.2; UX.
+
+### Story 15.4: Read Discovery through the discovery query
+
+**As a** signed-in user, **I want** the list served from a stored order, **so that** paging is stable.
+
+**Acceptance Criteria:**
+
+*   **Given** the new `Query.discovery` (AD-65; `Query.events` stays for search and gets no `discovery` argument), **then** the AD-65 contract holds for sources `OWN` and `DATE`: input limits, `personalized: false`, ids, later slices, the date continuation with `excludeIds` (at most 1,000), `mySettings.personalizationAvailable`, the total count of the time window, and the AD-64 rule 1 pipeline including the time window, reusing the list query's date condition (AD-64 rule 9).
+*   **And** signed-out callers, the switch off and personalization off get `DATE`; a ratchet test pins the pipeline.
+*   **And** the visibility rules, the date condition and the field map they need move out of the `events` resolver into a shared module that the list query and `apps/backend/src/lib/discovery` both call; they are not copied, and list results do not change.
+*   **And** the candidate loader returns objects with exactly the fields of `DiscoveryCandidate` (Story 15.1): `id`, `categories`, `types`, `accountId` (the primary post's account, or null), `postedAt` (the post's full ISO 8601 time in UTC, or null), `startDate` (`yyyy-mm-dd`, the display start date the list sorts by, or null), `categories` and `types` as `string[]` (empty, never null), `venues` only with both coordinates, `datePrecision` (`'day' | 'month'`) and `venues` (`{ latitude, longitude }[]`). This story adds nothing under `packages/domain/src/discovery` and returns `stale: false`; Story 15.5 wires `isStale`.
+*   **And** the read pipeline takes the stored ids from two separate files, one for the signed-in bucket (filled by Story 15.5) and one for the anonymous bucket (filled by Story 15.6), so that the two parallel stories do not edit the same file.
+
+**Depends on:** 15.2.
+
+### Story 15.5: Build and refresh a personal bucket within limits
+
+**As a** signed-in user, **I want** the server to keep my order current, **so that** it reflects what I do.
+
+**Acceptance Criteria:**
+
+*   **Given** no row, or a stale row, **then** the inline build and `refreshDiscoveryBucket` behave as AD-66, within one on-demand budget (30 minutes, 6 per day, day and input changes skipping the 30 minutes only); when refused the old row or date order is served.
+*   **And** the saved-location writers set `inputs_changed_at`, and with the switch and personalization on, a first Discovery call writes `open_days` once a day.
+*   **And** server durations are logged, and the time of one build and the 500 ms and 2 s budgets are measured.
+
+**Shared contracts:** `planning-artifacts/discovery-shared-contracts.md`, sections 2, 3, 5 and 6.2 (read before creating the story).
+
+**Depends on:** 15.1, 15.3, 15.4.
+*   **And** every rebuild of a user bucket (on demand, inline, daily) accumulates through `accumulateBucket` (AD-64 rule 2), tested over two builds, with a discovered and a "Not interested" event.
+
+### Story 15.6: Give signed-out visitors a shared fresh order
+
+**As a** visitor, **I want** new and near events first, **so that** the list is useful without an account.
+
+**Acceptance Criteria:**
+
+*   **Given** a signed-out visitor, **then** the one anonymous bucket is served (`ANONYMOUS`), built without personal signals, rebuilt on read after a day change, whatever the server switch says; with a location, events within 30 km come first within each week; nothing is kept per visitor.
+*   **And** each rebuild accumulates through `accumulateBucket` (AD-64 rule 2), tested over two builds.
+*   **And** a missing anonymous row is treated as one built for an earlier day: the read that claims it builds it (the daily run of Story 15.11 may not have run yet).
+
+**Depends on:** 15.1, 15.4.
+
+### Story 15.7: Show the personal order on the Discovery page
+
+**Amended 2026-12-27 (CC-261227-6ji):** date order is used only when the flag answers `control`; a flag that does not load leaves an opted-in user on the personal order. Story 17.1a makes the change.
+
+**As a** signed-in user, **I want** my Discovery list in my own order, **so that** interesting events come first.
+
+**Acceptance Criteria:**
+
+*   **Given** the default list or the Today or Next 7 days filter, **then** the page shows the served order and the total count; search and other filters behave as today; shown cards never move; after a rebuild later pages use the new ids; ids appear in no URL, analytics property or log.
+*   **And** Next and Previous follow the same order; pull-to-refresh (stiff and cancellable) and the title-row menu item "Segarkan" always apply the returned ids from the top (the "Belum ada yang baru" toast only when they equal the list on screen); off, reset, sign-in and sign-out clear the pinned list, which has its own query key while favorite changes still update it; pull-to-refresh is off while the filter drawer or a menu is open and its browser rule is removed on leaving Discovery; card menu and refresh show only on the default list and its time filter; location is used only when already granted.
+*   **And** impressions, favorite and calendar events carry position and source, and the PostHog control arm works (AD-69).
+*   **And** the control arm flag is read through a helper added to `@festgrid/analytics` (none exists today; AD-5 rule 1: features do not call the PostHog SDK directly).
+*   **And** "60% of a card for 1 second" is one hook, used for the impression events.
+
+**Shared contracts:** `planning-artifacts/discovery-shared-contracts.md`, sections 3 and 4 (read before creating the story).
+
+**Depends on:** 15.5, 15.6; UX.
+
+### Story 15.8: Dismiss events with Not interested
+
+**As a** signed-in user, **I want** to dismiss an event, **so that** I do not see it again in Discovery.
+
+**Acceptance Criteria:**
+
+*   **Given** the three-dot menu of a card on the default list or its time filter (at the right of the status-pill row, a sibling of the card link, `EventActionsMenu`, parity prototype and `frontend-ui.md` updated) or of the detail page, **then** the event leaves at once with an Undo (from the detail page the user returns to the list it came from), stays out of every Discovery read including the control arm, and remains in search, filters and direct links; the control is hidden while the switch is off.
+
+**Shared contracts:** `planning-artifacts/discovery-shared-contracts.md`, sections 3 and 4 (read before creating the story).
+
+**Depends on:** 15.7; UX.
+
+### Story 15.9: Move discovered events down and add the next batch
+
+**As a** signed-in user, **I want** new events as I keep scrolling, **so that** the list does not feel small.
+
+**Acceptance Criteria:**
+
+*   **Given** cards returned by `Query.discovery` to a signed-in user, **then** their ids are added to `discovered_ids` (AD-66 rule 7), and the next build ranks them below undiscovered events except the PRD FR152 cases; cards returned by `Query.events` are not recorded.
+*   **And** when about 20 bucket cards remain, `nextDiscoveryBatch` adds up to 200 ids, at most twice per visit, inside the 30-minute and daily limits; when refused or empty the list continues in date order; nothing repeats.
+
+**Shared contracts:** `planning-artifacts/discovery-shared-contracts.md`, sections 2.3 to 2.6, 3 and 4.2 (read before creating the story).
+
+**Depends on:** 15.7.
+
+### Story 15.10: Control personalization in Settings
+
+**Amended 2026-12-27 (CC-261227-6ji):** turning personalization on also asks for the 18+ confirmation and records consent; Stories 17.1 (API) and 17.1a (web) add it.
+
+**As a** user, **I want** to turn personalization off or reset it, **so that** I decide what is used.
+
+**Acceptance Criteria:**
+
+*   **Given** Settings with the server switch on (`personalizationAvailable`), **then** the personalization switch (on by default, with its API field) turns it off, deletes the bucket in the same change and records the opt-out event; the settings writer sets `inputs_changed_at`. **(Sync note 2026-12-26)** "Settings" is the Privacy settings page `/settings/privacy` of Story 15.3, not Account Settings (moderators only).
+*   **And** "Reset personalization" deletes the bucket, the "Not interested" rows and the discovered record; favorites, calendar and history stay; the page and privacy text say what is used.
+
+**Shared contracts:** `planning-artifacts/discovery-shared-contracts.md`, sections 2.5, 3, 4.2 to 4.5 (read before creating the story).
+
+**Depends on:** 15.5, 15.8; UX.
+
+### Story 15.11: Run the daily rebuild
+
+**As a** user, **I want** new events in my list each morning, **so that** it is current without waiting.
+
+**Acceptance Criteria:**
+
+*   **Given** AD-67, **then** the scraper moves to a 03:15 UTC cron, two prod rules tick 04:30 to 05:55, the tick waits for the batch, pending vendor runs, extraction and the ingestion queue until 05:30, builds the anonymous bucket, has one alarm and logs time per build.
+*   **And** the Notifier gets 1024 MB and permission to read the queue depth, the stack tests' rule counts are updated, and `architecture-diagram.md` and `high-level-overview.md` are updated.
+
+**Shared contracts:** `planning-artifacts/discovery-shared-contracts.md`, sections 2.4, 2.7 and 5 (read before creating the story).
+
+**Depends on:** 15.6.
+
+### Story 15.12: Rebuild frequent users daily and give returning users a merged list
+
+**As a** returning user, **I want** a list without waiting, **so that** I see new events at once.
+
+**Acceptance Criteria:**
+
+*   **Given** the daily run and the server switch on, **then** at most 500 users who opened the app on 3 of the last 7 days are rebuilt, idempotently, one failure not blocking others.
+*   **And** a user whose bucket is older than the last daily run gets `MERGED` at once (4 old, 6 anonymous) while the app asks for a rebuild.
+*   **And** the month's Lambda GB-seconds are written down before the 500 cap is raised.
+
+**Shared contracts:** `planning-artifacts/discovery-shared-contracts.md`, sections 2.4, 2.7, 2.8 and 5 (read before creating the story).
+
+**Depends on:** 15.5, 15.11.
+
+## Epic 16 (Scout) — feature epic
+
+**Source:** PRD Section 3.23 (FR157 to FR166), 4.25, 4.26 and the amendments in Sections 3.7, 3.11, 3.12, 5 and 6; spine AD-70 to AD-75; owner decisions of 2026-12-25. **Built (Stories 16.1 to 16.12), 2026-12-31.**
+
+### Epic 16: Scout
+
+**Capability:** A signed-in user saves up to three filters and opens one list of the events that match any of them, nearest first. Every event list sorts by start time inside a day. Coming-soon features share one popup that records interest. The Feed becomes a moderator page.
+**FRs covered:** FR157, FR158, FR159, FR160, FR161, FR162, FR163, FR164, FR165, FR166.
+**UX:** `planning-artifacts/ux-designs/ux-festgrid-2026-12-25/` (`EXPERIENCE.md`, `mockups/`; prototype approved by the owner 2026-12-25). Every UI story follows it.
+**Shared contracts:** `planning-artifacts/scout-shared-contracts.md` fixes every table, type, GraphQL shape, query condition, cache entry, component prop, analytics event and file owner that two stories share. **Every story reads its sections 1 and 2 before it is created**, then the sections it names. A story defines no second shape.
+**Order:** 16.1 fixes the data structure and comes before every story that uses it.
+
+| Wave | Stories that can run side by side | Waits for |
+|---|---|---|
+| 1 | 16.1, 16.2 | nothing |
+| 2 | 16.3, 16.4, 16.5, 16.7 | 16.1 |
+| 3 | 16.6, 16.9 | 16.6: 16.4, 16.5 (API); 16.9: 16.3, 16.4 |
+| 4 | 16.8 | 16.6, 16.7 |
+| 5 | 16.10 | 16.2, 16.5, 16.8, 16.9 |
+| 6 | 16.11 | 16.10 |
+| 7 | 16.12 | 16.11 |
+
+**For every story:** a story with an API and a web half makes two pull requests, API first; the web one merges after the API deploy is green. New UI meets WCAG 2.2 AA with the three suites and exists in English and Indonesian. No filter content, place, position or id list reaches analytics, a log or a URL (AD-73 rule 10). Before starting a story that edits a file Epic 15 also edits, read section 12.1 of the shared contracts.
+**Readiness:** `epic-readiness/epic-16-readiness.md`.
+
+### Story 16.1: Fix the Scout data structure: tables and shared types
+
+**As a** developer of any Scout story, **I want** the tables, closed lists and types in place first, **so that** the API, the page and the popup fit together without mapping between shapes.
+
+**Process tier:** Full (migration).
+
+**Acceptance Criteria:**
+
+*   **Given** migration A, **then** `scout_filters` and `feature_interests` exist with exactly the columns, defaults, keys, checks and indexes of the shared contracts, 3.1 and 3.2; `schema.ts` declares both with a comment on each hand-written part, and `migrations-journal-order.ratchet.test.ts` passes.
+*   **And** a database test proves each check: no part filled, a radius without a location kind, an unknown kind or time, a picked place without label or coordinates and a radius outside 1,000 to 50,000 m are refused; deleting a saved location's row keeps the filter with its kind and a null id; deleting a user deletes both tables' rows.
+*   **And** row level security is on for both with no policy, and `row-level-security.test.ts` holds a row of each.
+*   **And** `packages/shared-types` exports `scout.ts` and `coming-soon.ts` as in section 4; a test compares each closed list with the CHECK in the migration.
+*   **And** no resolver, page or seed changes; `docs/infrastructure/3-database.md` describes the tables.
+
+**Shared contracts:** sections 3 (3.1, 3.2), 4 and 11.
+
+**Depends on:** none.
+
+### Story 16.2: Sort events by start time inside a day
+
+**As a** user, **I want** the events of one day in order of start time, **so that** the nearest event comes first.
+
+**Process tier:** Full (it changes the order of the most used query for every list).
+
+**Acceptance Criteria:**
+
+*   **Given** any list in the default order (Discovery search, Feed, account pages, Archive, the date order of `Query.discovery`), **then** events come by date, start time, event id: an event without a time after the timed ones of its day, a month-only event after the dated ones of its month (AD-70 rule 1). The time always belongs to the schedule that gives the date: tested with an event whose next schedule has no time and whose main schedule has one.
+*   **And** the calendar's single-date order, favorites, History and the ranked Discovery lists do not change; their tests stay green without edits.
+*   **And** `selectDisplaySchedule` takes the viewer's zone and the month rule, `resolveEventSortDay` exists, and a parity test runs both against the SQL order on shared fixtures, with instants just before and after local midnight in `Asia/Jakarta` and in a zone west of UTC.
+*   **And** every page that renders `EventListView` passes the viewer's zone, so the date on a card is the date it is sorted by; the correction of `selectCardDisplaySchedule` for flagged label rows is kept.
+*   **And** paging over events with equal date and time repeats and skips none, and the story file records an `EXPLAIN` of the real resolver before and after on about 30,000 events; more than 20% slower stops the story and goes to the owner.
+
+**Shared contracts:** sections 6.4, 11 and 12.1.
+
+**Depends on:** none. Best merged before Story 15.7.
+
+### Story 16.3: Tell clients when the event catalogue has changed
+
+**As a** Scout user, **I want** the app to know cheaply whether anything changed, **so that** it can keep my list and still show new events.
+
+**Process tier:** Full (migration, triggers, GraphQL schema).
+
+**Acceptance Criteria:**
+
+*   **Given** migration B (generated after migration A is on `master`), **then** the table, function and five triggers are those of section 3.3, and a database test proves: one row per writing transaction; insert, delete and a real change of a listed column count; an update of another column, an update to the same value and a rollback do not; of two overlapping transactions the later commit still changes the version; a role without rights on the table can write events and cannot write the table.
+*   **And** writes through extraction, a moderator correction, hide and restore, a merge and its undo, the pin repair and a plain SQL update each change the version; a favorite, a calendar addition, a view, a report, a highlight and an image do not.
+*   **And** `EventConnection.catalogueVersion` is read only when requested, in its own statement before the search; a query-count test shows no extra statement for a list that does not ask. A failed read gives `null` and the list. `Query.discovery` and the history branch give `null`.
+*   **And** the 5-minute sweep folds the rows into the base row; two at once keep the sum; an error does not stop the other steps.
+*   **And** a test fails when a field of `SCOUT_CONDITION_FIELDS` (listed in section 6.3; Story 16.4 exports it), the default visibility conditions or the default order read a column missing from `CATALOGUE_CHANGE_COLUMNS`, and when the triggers in the database differ from that list. A report by the viewer is the one named exception: every card read checks it.
+*   **And** the row-count harness of the backend tests (`run-tests-with-row-count-ratchet.ts`) folds the table before each snapshot, because every test that writes an event now adds a row; the run time of the backend suite and of an extraction write is compared before and after.
+*   **And** `docs/infrastructure/2-backend.md`, `3-database.md` and the sweep line of `architecture-diagram.md` are updated.
+
+**Shared contracts:** sections 3.3, 7.1, 7.2, 11 and 12.1.
+
+**Depends on:** 16.1 (migration order only); the API pull request of Story 15.3.
+
+### Story 16.4: Turn saved filters into one safe condition
+
+**As a** Scout user, **I want** a broken filter to match nothing instead of everything, **so that** I can trust the list.
+
+**Process tier:** Light (pure domain code).
+
+**Acceptance Criteria:**
+
+*   **Given** filters, places, an instant and a zone, **then** `buildScoutCondition` returns the shape of section 6, and the worked example of 6.3 is a test. The `or` group is there for one filter too: a test shows that a single "Today" filter does not switch `Query.events` to the calendar's order.
+*   **And** a filter without its position or saved location is left out whole and reported by `findScoutFilterProblem`; with no usable filter the result is `null`. A keyword without a letter or digit (`#`, `%`) cannot be saved.
+*   **And** the time windows follow 6.2, tested on a Monday, Friday, Saturday and Sunday, on the last day of a month and of a year, on both sides of local midnight, and for a month-only event: found by "This month" on its last day, never by "This weekend".
+*   **And** one rule set validates the parts for the editor and the server; the cap rule, `buildScoutListKey` (the same for reordered filters or values, different for a moved saved location, never holding the device position) and `hasDeviceMoved` are pure.
+*   **And** `buildNotEndedCondition` is taken out of `buildTemporalCondition` with unchanged output; `@festgrid/domain/scout` is exported and in the public API test; coverage is 100%.
+
+**Shared contracts:** sections 4.1, 5 and 6.
+
+**Depends on:** 16.1.
+
+### Story 16.5: Show one coming-soon popup and record interest
+
+**As a** user, **I want** to say that I want an announced feature, **so that** I am told when it is ready.
+
+**Process tier:** Full (database write, GraphQL schema).
+
+**Acceptance Criteria:**
+
+*   **Given** a signed-in user, **then** `myFeatureInterests` and `setFeatureInterest` work as in section 7.1: turning on twice gives `CREATED`, then `UNCHANGED`; turning off deletes the row for real; an unknown id and `scout_filter_notification` are refused; no user sees another user's entry.
+*   **And** `ComingSoonDialog` cannot be used without a `featureId` (type error), has one switch that shows the server's state, and a failed save puts the switch back and says so. It has the project's dialog behaviour (focus, Escape, focus return, overlay tier of AD-33).
+*   **And** the web wrapper sends the three events of section 9 with exactly those properties: `opened` once per opening, the other two only for `CREATED` and `REMOVED`; a repeated or failed request sends nothing. A caller can hand in its own source for the switch (used by Story 16.11).
+*   **And** the `Switch` moves from `apps/web/src/components/ui/switch.tsx` to `packages/ui`, because a core component cannot import from the app; the old path re-exports it, and its three users do not change.
+*   **And** no existing coming-soon message moves to the popup in this story (AD-74 rule 6).
+
+**Shared contracts:** sections 3.2, 4.2, 7, 8.4, 9 and 10.
+
+**Depends on:** 16.1.
+
+### Story 16.6: Save Scout filters for the account
+
+**As a** signed-in user, **I want** my filters stored on the server, **so that** they are the same on every device.
+
+**Process tier:** Full (database write, GraphQL schema, personal data).
+
+**Acceptance Criteria:**
+
+*   **Given** the API of section 7.1, **then** a user lists, creates, updates (all five parts replaced), deletes and restores only their own filters; every field starts with `requireAuth`; the errors are those of the table, and none holds a part of a filter.
+*   **And** the cap holds for two simultaneous creates, and for a create at the same moment as a restore (a concurrency test on a real database): a user who is not a moderator never has more active filters than `MAX_SCOUT_FILTERS_FREE_USER`. `limit` is that number, or `null` for a moderator. With a lowered cap existing filters stay and only create and restore are refused.
+*   **And** a saved location must be the caller's and active; when it is deleted later, the filter is still returned.
+*   **And** a restored filter returns to its place with its bell value; `interestChange` is `UNCHANGED` in this story.
+*   **And** the daily sweep removes filters deleted more than 30 days ago, as its last step, whatever the other steps did.
+*   **And** the cap variable is on the API Lambda (CDK, default 3) and the deploy job passes the repository variable of the same name, so the owner can change it without a code change.
+
+**Shared contracts:** sections 3.1, 4.1, 5, 7, 11 and 12.1.
+
+**Depends on:** 16.1, 16.4, 16.5 (API); Story 15.3 (the daily sweep).
+
+### Story 16.7: Choose where a filter looks
+
+**As a** Scout user, **I want** to pick everywhere, my position, a saved location or any other place, **so that** a filter covers the area I mean.
+
+**Process tier:** Light.
+
+**Acceptance Criteria:**
+
+*   **Given** `ScoutLocationDialog`, **then** it offers the choices of the prototype, and a radius of 1 to 50 km for all but "everywhere"; Cancel changes nothing; the result is a `ScoutFilterLocation` or `null`.
+*   **And** "another place" works by address search without the map, and by a point on the map; its label comes from `previewLocation`, and when that fails the coordinates are the label. Nothing is saved to "My locations".
+*   **And** only a place picked by hand can be stored: the "another place" picker shows no "use my current location" button (`LocationPickerField` gets `showCurrentLocation`, default on; the saved-location form is unchanged), and the map marker is never set from the device position.
+*   **And** choosing the device position asks for it only on that tap; refused or unavailable is said in the dialog, and the position itself is not part of the result.
+*   **And** the address search, the preview and the map state are **one hook** in `apps/web/src/features/locations`, taken from `location-form-dialog.tsx` together with `map-picker-sheet.tsx`; the saved-location form and `set-default-location-dialog.tsx`, which each hold a copy today, use it and behave as before (their tests stay green).
+*   **And** the dialog is usable by keyboard and screen reader without the map and carries `ph-no-capture`; no analytics event is sent.
+
+**Shared contracts:** sections 2, 4.1, 8.4 and 10.
+
+**Depends on:** 16.1.
+
+### Story 16.8: Create and edit a filter
+
+**As a** Scout user, **I want** one sheet with all five parts, **so that** I can set up a filter in a minute.
+
+**Process tier:** Light.
+
+**Acceptance Criteria:**
+
+*   **Given** the editor (bottom sheet on a phone), **then** it shows keyword, time, location, type and category as in the prototype and the line that all filled parts must match while one choice per part is enough. Changes apply on Save, not at once: this is a form, not a list filter (AD-18 does not apply).
+*   **And** Save is off with a reason while the filter is empty or invalid (`validateScoutFilterParts`); the server's errors are shown in the sheet and what was entered stays. A cap refusal closes the sheet and opens the coming-soon popup for `scout_extra_filter`.
+*   **And** closing with unsaved changes asks first; Delete removes the filter at once with an undo, as the app's other lists do; an undo refused at the cap says so.
+*   **And** type and category options come through `withoutHeldInputValues`.
+*   **And** documents and the mapper of section 8.1 exist; no other file maps generated types.
+
+**Shared contracts:** sections 4.1, 5, 7.1, 8.1, 8.4 and 10.
+
+**Depends on:** 16.6 (API deployed), 16.7. The popup of 16.5 is wired here for the refusal and in 16.10 for the button.
+
+### Story 16.9: Keep the list on the device and re-check it
+
+**As a** Scout user, **I want** the page to open at once and still be right, **so that** I do not wait for the same search every time.
+
+**Process tier:** Full (personal data on the device, sign-out).
+
+**Acceptance Criteria:**
+
+*   **Given** a valid entry, **when** Scout opens, **then** exactly one request is sent, a card read, and no ID search (tested with counted requests). Without an entry: one ID search, then card reads of 20 ids with the same condition worked out for that moment. After 1,000 ids the next block uses `id notIn`; no request ever has an `offset`.
+*   **And** the entry is dropped for another account, other filter contents (an edited saved location included), a new viewer day, sign-out in this or another tab, and a device that moved more than AD-72 rule 5 allows. It holds only the fields of section 8.2; with a device-position filter nothing is written to storage; blocked storage falls back to memory without an error.
+*   **And** the checks follow AD-72 rules 6 to 8: on open, return and `online`, at most once a minute, as part of a card read. Another version on open: new search before cards are drawn. On return: new search in the background, the topmost visible card stays in place. While scrolling: no card moves, repeats or is skipped, and at most one search per return, also when every answer has a new version.
+*   **And** an event that no longer matches drops out of its card read; a failed check keeps the cards and the entry; with no card to show there is an error state with a retry; offline resumes.
+*   **And** a filter waiting for the position waits, up to the hook's own time limit, and then counts as a problem; a position older than 10 minutes is asked again only when permission is already granted.
+*   **And** `getScoutEvents` selects the item fields of `getEvents`, pinned by a test.
+
+**Shared contracts:** sections 5, 6.3, 8.1, 8.2, 11 and 12.1.
+
+**Depends on:** 16.3 (API deployed), 16.4. The hook gets the filters handed in, so it does not wait for 16.6.
+
+### Story 16.10: Show the Scout page
+
+**As a** signed-in user, **I want** my filters and their events on one page, **so that** I see what is near and soon.
+
+**Process tier:** Full (page gate, cross-page navigation).
+
+**Acceptance Criteria:**
+
+*   **Given** `/scout`, **then** it shows title, subtitle, the filter rows (number, summary, problem line, "or" between them; phone: existing rows and an add button that carries PRO only at the limit; from `lg`: slots with placeholders and an add button that always carries PRO) and the list. Rows can be hidden and shown. With no filter: the empty state with one button and no request for events. With filters but no match, and with no usable filter: a message that says which.
+*   **And** adding past the limit opens the coming-soon popup (`scout_extra_filter`, surface `scout_add_filter`).
+*   **And** events stand under day headings (`h2`) by the date they are sorted by; running events (started before today, not ended) stand above today under a heading for their **end date**, soonest first ("Still running · ends 5 Jan"; owner, 2026-12-30), today and tomorrow are named, a month-only event stands under its month. The order is that of the list; under a heading the card's line shows the start time and distance (an event already happening shows "till <end date>", or "till <end time>" when it ends today).
+*   **And** the card mapping inside `EventListView` becomes one function that both lists use, with no copy; its end-of-list text, fixed English today, becomes a label.
+*   **And** the list loads while scrolling, with skeletons, spinner and column choice as in the other lists; the favorite button updates the card here and on the event page.
+*   **And** a card opens the event with `fromList=scout`; Next and Previous follow the pinned list past the loaded cards; after a full reload of the event page they are hidden.
+*   **And** a signed-out visitor sees the title and subtitle under the shared sign-in popup and nothing is fetched; closing it leads to Discovery (AD-75 rule 1).
+*   **And** the page has its metadata, is in the responsive overflow test, carries `ph-no-capture` on the rows, and one end-to-end test covers: create a filter, see its event, open it, go back.
+*   **And** the page is not linked from anywhere yet.
+
+**Shared contracts:** sections 6.4, 8 (8.1 to 8.5), 10, 11 and 12.1.
+
+**Depends on:** 16.2, 16.5, 16.8, 16.9.
+
+### Story 16.11: Ask for notifications per filter with a bell
+
+**As a** Scout user, **I want** a bell on each filter, **so that** I can say which filters I want to hear about.
+
+**Process tier:** Full (database write, GraphQL schema).
+
+**Acceptance Criteria:**
+
+*   **Given** a filter row or the open editor of a saved filter, **then** the bell opens the popup for `scout_filter_notification`, whose switch shows and changes **that** filter's bell through `setScoutFilterNotification`. Nothing is sent to anyone.
+*   **And** the entry in `feature_interests` exists exactly while the user has an active filter with its bell on: created by the first bell on, removed by the last bell off, by deleting that filter and created again by its undo; tested also for two changes at once (AD-74 rule 5).
+*   **And** `coming_soon_subscribed` and `coming_soon_unsubscribed` are sent once for the entry, not per bell, also after a delete or an undo.
+*   **And** on and off differ in shape, fill and a line of text ("Notifikasi menunggu fitur"), and the bell has one fixed spoken name with the filter's number, the PRO mark and `aria-pressed` ("Notifications for filter N, PRO"; the visible mark `PRO` is hidden from the accessibility tree so the name is read once); the row and the bell are two separate controls. The PRO mark is an addition to the approved mockup `04-bell-on-off.png`, which shows a plain bell (owner, 2026-12-30; see UX `EXPERIENCE.md` "Bell states", PRD FR164 and contracts 8.4).
+
+**Shared contracts:** sections 7, 8.4, 9 and 10.
+
+**Depends on:** 16.5, 16.6, 16.10.
+
+### Story 16.12: Put Scout in the navigation and give the Feed to moderators
+
+**Sync note 2026-12-25 (owner, quick-dev):** the onboarding wizard is now for moderators only, so the "Discovery for anyone else" ending of the wizard has no visitor to apply to; the Feed gate and the menu move are unchanged.
+
+**As a** user, **I want** Scout in the main menu, **so that** I find it; **as the** owner, **I want** the Feed kept for moderators.
+
+**Process tier:** Full (page gate by role).
+
+**Acceptance Criteria:**
+
+*   **Given** the main navigation, **then** it holds Discovery, Scout, Favorites and Calendar (phone bar and sidebar), and Feed is an entry of the user menu for moderators only, marked as in the prototype.
+*   **And** `/feed` uses `useRequireModerator()`: any other signed-in user goes to Discovery without a request for the Feed's events, a signed-out visitor gets the sign-in popup; the Feed itself does not change.
+*   **And** the onboarding wizard ends on `/feed` for a moderator and on Discovery for anyone else, also while the role is still unknown; a safe `redirect` still wins.
+*   **And** nothing else in the app, its notifications or its emails sends a user to `/feed` (searched, result in the story file).
+*   **And** the four changes are one pull request, merged when the Scout page works in production (AD-75 rule 3); the end-to-end tests that use the Feed sign in as a moderator.
+*   **And** the `[PLANNED: Epic 16]` marks of the PRD sections are resolved with this story.
+
+**Shared contracts:** sections 10, 11 and 12.1.
+
+**Depends on:** 16.10, 16.11.
+
+## Epic 17 (Public Launch Readiness) — feature epic from an approved sprint change proposal
+
+**Source:** `sprint-change-proposal-2026-12-27-public-launch.md` (CC-261227-6ji, approved by the owner 2026-12-27); PRD 3.21 and 3.24; spine AD-68, AD-69 and AD-76. **Planned, not yet built.**
+
+### Epic 17: Public Launch Readiness
+
+**Capability:** The app can be announced to the public before 2027-01-01: a person accepts the terms and chooses personalization knowingly, signing out leaves no identity behind, and the known weak points are checked.
+**FRs covered:** FR167, FR168, FR169.
+**Order:** 17.1, 17.2 and 17.4 can start now and run beside the web batch of Epic 15 (`s-C17-web`); 17.3 can start too and merges after 17.1 (both edit `resolvers.ts`). 17.1a starts after that batch is merged and the 17.1 API is deployed. **17.1 and 17.1a must be merged before the announcement.** Go or no-go on 2026-12-30 (amended by owner decision of 2026-12-27): if 17.1a is not merged, the announcement moves, because without it there is no acceptance record. If the web batch is not ready, the server switch is turned off and the app launches without personalization. If that batch is not merged on 2026-12-29, 17.1a is built without the parts that need it (the Settings confirmation and the flag rule), so that the announcement does not move; those parts follow with the batch.
+
+### Story 17.1: Require consent on a screen after the first sign-in
+
+**Process tier:** Full.
+
+**As a** user, **I want** my acceptance and my personalization choice recorded and enforced by the server, **so that** nothing about me is used without my knowledge.
+
+**Acceptance Criteria:**
+
+*   **Given** a signed-in account, **then** the API returns the current legal version and whether the account has accepted it; the API, not the web, decides (AD-76).
+*   **And** the current legal version is one constant in `packages/domain`, separate from the documents' `lastUpdated`. It is raised only for a material change that users must accept again, and `CLAUDE.md` section 8 says so.
+*   **And** accepting writes one `user_consents` row per accepted kind (`TERMS`, `PERSONALIZATION`) with the legal version and time. No birth date is stored. The personalization answer of the accept operation is nullable, so that accepting a new version does not change the choice.
+*   **And** turning personalization on (accept operation or `updateUserSettings`) needs the 18+ confirmation and writes the consent in the same transaction as the setting; without an active consent the API refuses "on". Turning it off sets `withdrawn_at` and records it in the same transaction.
+*   **And** new input fields are optional in the GraphQL schema (deploy skew) and enforced in the resolver. Until 17.1a ships, the Settings switch of 15.10 is refused for "on" (accepted).
+*   **And** personalization is off by default in all three places: the column default in `packages/database/schema.ts`, `DISCOVERY_SETTINGS_DEFAULTS`, and the `COALESCE` of the daily run (`daily-user-rebuild.ts`); their tests change with them.
+*   **And** the migration sets `personalization_enabled` to false for existing rows, deletes the user buckets and clears `open_days` and `discovered_ids`.
+*   **And** off means date order, and no bucket, discovered record or open day is written.
+*   **And** at launch the API does not refuse other writes of an account that has not accepted the terms (owner; `FIND-261227-s2r`).
+*   **And** the new table has row level security, and every new operation starts with `requireAuth`.
+*   **And** the fake-auth accounts of `packages/database/seed.ts` get `TERMS` consent rows (and `FIXTURE_COUNTS` follows), so that signed-in end-to-end specs do not meet the screen.
+
+**Depends on:** none (the API parts of 15.7 to 15.10 are on `master`).
+
+**Note:** API part. The screen is 17.1a, split off by Gate 1 of the Epic 17 readiness sweep (2026-12-27): Vercel deploys before the API, and CI rejects web documents that the deployed schema lacks.
+
+### Story 17.1a: Show the consent screen and opt-in on the web
+
+**Process tier:** Full.
+
+**As a** user, **I want** to accept the terms and choose personalization on a clear screen, **so that** I know what I agree to.
+
+**Acceptance Criteria:**
+
+*   **Given** a signed-in account that has not accepted the current legal version, **then** a screen after sign-in blocks the app until it is answered. It has a **required** checkbox, unchecked ("I accept the Terms of Service and have read the Privacy Policy", both linked), with "Continue" disabled until it is ticked, and "Sign out" for a user who does not accept.
+*   **And** the screen does not cover `/terms`, `/privacy`, `/login`, the widget, `/go/` or the other link pages.
+*   **And** **(Amended 2026-12-29, owner: a no must be a real choice)** the same screen asks "How should Discover be ordered?" with two options, nothing preselected: "By my interests" ("Events that fit me come first. I am 18 or older. Use my activity to order the list, including events I save (health events too)") and "By date" ("Don't use my activity to order the list"). It is asked only while the server switch is on and the account has no active personalization consent. While it is asked, "Continue" needs an answer: "By date" sends `personalization: false`, "By my interests" sends `true` with the 18+ confirmation; when it is not asked, `null` is sent. This replaces the optional, unchecked checkbox; the Settings confirmation keeps its 18+ checkbox.
+*   **And** the follow-up dialog of the login prompt, the view record and the time zone save wait until the screen is answered.
+*   **And** when the consent status cannot be loaded, the app is not blocked; it is checked again on the next page load (owner, 2026-12-27).
+*   **And** after accepting, the discovery queries, the pinned list and `getMySettings` are reset, so that an opt-in shows without a reload.
+*   **And** in Settings, turning personalization on asks for the same 18+ confirmation.
+*   **And** existing accounts see the screen once, and a new legal version asks for the required box again.
+*   **And** the sign-in surface links both documents.
+*   **And** date order is used only when the flag `discovery-personalization` answers `control`; a flag that does not load leaves an opted-in user on the personal order (AD-69 rule 2). The rule `variant === "test"` and its tests change.
+*   **And** Terms and Privacy (English and Indonesian) describe the opt-in, the consent record, and that the current location is sent with the Discover list request. This story owns the legal text of the launch.
+*   **And** WCAG 2.2 AA with the three suites; English and Indonesian. The order question is covered by component tests and by one browser test with a mocked settings answer, because CI leaves the server switch unset.
+
+**Depends on:** 17.1 deployed; the web parts of 15.7 to 15.10 merged (see the order note of this epic for the case that they are late).
+
+**Note:** single-story split from 17.1 (Gate 1 of the Epic 17 readiness sweep, 2026-12-27).
+
+### Story 17.2: Reset analytics on sign-out
+
+**Process tier:** Small.
+
+**As a** user of a shared device, **I want** signing out to end the link to my account, **so that** later activity is not counted as mine.
+
+**Acceptance Criteria:**
+
+*   **Given** a `SIGNED_OUT` event (all three sign-out paths), **then** analytics is reset through a helper of `@festgrid/analytics`; tested.
+*   **And** the Privacy Policy sentence that says the link remains after sign-out is corrected, in English and Indonesian.
+
+**Depends on:** none.
+
+### Story 17.3: Harden what a technical audience will probe
+
+**Process tier:** Light. Existing backlog rows, fixed together.
+
+**As the** owner, **I want** the known weak points closed, **so that** a developer audience cannot misuse them.
+
+**Acceptance Criteria:**
+
+*   **Given** `BUG-261204-h1g`, **then** every page except the widget sends `frame-ancestors 'self'`, and the existing header of the event route in `next.config.ts` keeps working. The old middleware file is not moved as it is: it would block every embed. The per-widget domain list comes after the launch and stays open on the backlog row.
+*   **And** the first finding of `FIND-261227-p1c`: a "Not interested" mark cannot survive a reset (API only). The other four findings stay on the backlog.
+*   **And** a user who is not a moderator can start at most 5 extraction jobs through `extractEventDataFromUrl` in 24 hours (untested start value; `takeFixedWindowSlot`), tested.
+*   **And** a user who is not a moderator can submit at most 10 event corrections (`submitCorrection`) in 24 hours (untested start value; owner, 2026-12-27; `FIND-261227-3mh`), tested.
+
+**Depends on:** none.
+
+**Note:** corrected by the Epic 17 readiness sweep (2026-12-27): `FIND-021` is already fixed by Story 0.i1a and is not part of this story.
+
+### Story 17.4: Check capacity and plan limits
+
+**Process tier:** Small.
+
+**As the** owner, **I want** to know the limits before the announcement, **so that** the app does not stop under the first visitors.
+
+**Acceptance Criteria:**
+
+*   **Given** the production **API** (not the Vercel pages), **then** the Discovery read is load tested at 20 to 50 concurrent requests, off-peak and with no deploy running; p95 and errors are recorded against the 500 ms read and 2 s build budgets. The read has no per-IP limiter.
+*   **And** one personal build is measured on production-size data.
+*   **And** the plan limits of Vercel, Supabase (with the pooler connections, one per API Lambda), AWS (Lambda concurrency, API Gateway), PostHog and Geoapify, current use and the alert path are written down. The infrastructure code has no budget alarm.
+
+**Depends on:** none.
+
+## Epic 18 (Search and Filter Redesign) — feature epic
+
+**Source:** PRD Section 3.25 (FR170 to FR173); spine AD-77 to AD-79 (with AD-20, AD-33, AD-58, AD-65, AD-73, AD-74); UX `ux-designs/ux-festgrid-2026-12-30/` (`EXPERIENCE.md`, `DESIGN.md`, `mockups/search-filter-mode.html`; the text wins over the mockup); owner decisions of 2026-12-30. **Planned, not yet built.**
+
+### Epic 18: Search and Filter Redesign
+
+**Capability:** A person who is not technical finds an event by any name they remember, the event's or one of its schedules', and narrows the list with plain choices in one place that is easy to open and to close.
+**FRs covered:** FR170, FR171, FR172, FR173.
+**Order:** 18.1, then 18.2 once the 18.1 API deploy is green, then 18.4, then 18.5. 18.3 is merged into 18.2 and 18.6 into 18.5 (2026-12-31).
+**For every story:** a story that changes what the web renders uses a `-preview` branch (`CLAUDE.md` section 7); UI meets WCAG 2.2 AA with the three suites, in English and Indonesian; every story checks `CLAUDE.md` section 8. Scout and the widget keep their own controls; only the keyword rule changes for them. Read the "Planned changes in flight: Epic 11 and Epic 12" block of `project-context.md` before touching the list query.
+
+### Story 18.1: Answer a text search over every schedule name and performer, with indexes
+
+**Process tier:** Full.
+
+**As a** user, **I want** the search to be quick even though it now looks through every schedule, **so that** finding an event by a session name does not make the list slow.
+
+**Acceptance Criteria:**
+
+*   **Given** a query condition with the leaf `textSearch` `contains` a word, **then** the API returns every visible event whose name, location, any schedule name or any schedule performer contains it, ignoring case, including schedules that are not the main one; an event is returned once (AD-77 rule 2).
+*   **And** the server answers the leaf as `events.id IN` a `UNION` of one id select per searched part, never an `OR` of those parts.
+*   **And** a migration adds `pg_trgm` GIN indexes on `events.location`, `schedules.title` and the schedule performers (an `IMMUTABLE` function joining the array with a line break); `events.event_name` already has one. The query uses the indexed expressions (AD-77 rules 3 and 4).
+*   **And** every field map that serves events answers `textSearch`, with a test that fails for one that does not, because an unknown field is dropped silently and would match everything.
+*   **And** everything the old name, performers and location condition matched is still matched (parity test), and a negated leaf keeps events with no location.
+*   **And** `explain-events-queries.ts` shows the indexes used by the real list query; the measured times for a rare, a common and a two-character word are written in the Completion Notes.
+*   **And** nothing a current client sends changes its result.
+*   **And** the same migration adds `schedules.title` to the `schedules` UPDATE trigger of the catalogue version and to `CATALOGUE_CHANGE_COLUMNS` (AD-71 rule 5 as amended by the owner, 2026-12-31). The `textSearch` field-map entry exposes the columns it reads, or `catalogue-version.columns.test.ts` calls its descriptor with a sample value and walks the SQL it returns, so the column test sees `schedules.title` (a `matchCondition` closure is invisible to it today) *(readiness G3-1)*.
+
+**Depends on:** none. **Note:** API only. It must be deployed before 18.2 is merged (AD-77 rule 5).
+
+### Story 18.2: Find an event by a schedule name and choose a day
+
+**Process tier:** Full.
+
+**Merged 2026-12-31 (`sprint-change-proposal-2026-12-31-merge-epic-18-stories.md`):** carries the former Story 18.3.
+
+**As a** user, **I want** typing the name of a session or a performer to find its event, **so that** I do not have to remember the event's own name.
+
+**As a** user, **I want** to jump straight to the day I mean, **so that** I do not scroll past earlier days.
+
+**Acceptance Criteria:**
+
+*   **Given** a keyword without `#`, **then** the shared query builder sends the single leaf of 18.1, so the event lists, Scout filters (including an excluded keyword) and the AI filter's keyword widen together; a `#` phrase still matches hashtags only.
+*   **And** a match in a schedule that is not an event day (for example a registration) finds the event but does not change which dates the time choices and the order use: those stay the event-day display dates (AD-58).
+*   **And** the placeholder reads "Search events, schedules, places…" / "Cari acara, jadwal, tempat…"; result cards are unchanged and do not say what matched.
+*   **And** the search end-to-end specs cover a schedule name and a performer of a schedule that is not the main one.
+*   **And** `SCOUT_CONDITION_FIELDS` lists `textSearch` in place of `eventName`, `performers` and `location`, and `catalogue-version.columns.test.ts` passes; the same pull request raises `EVENT_SEARCH_RULES_VERSION` by 1 (AD-71 rule 3), so every Scout list stored on a device rebuilds once. The few minutes between the API and web deploys are accepted; no rules token goes into `buildScoutListKey` (owner, 2026-12-31) *(readiness G3-1)*.
+
+*From the former Story 18.3:*
+
+*   **Given** an event list, **then** the time choices are Any, Today, Tomorrow, Weekend and Date (one day, today or later, never a range), in the existing filter control; "Next 7 days" is not offered. Scout and saved AI filters keep their own values.
+*   **And** `?temporal=` accepts `TODAY`, `TOMORROW`, `WEEKEND` or `yyyy-mm-dd`; any other value, a past date and `NEXT_7_DAYS` open as Any and the key is dropped with `replace` (AD-78 rule 1).
+*   **And** one domain builder makes the conditions; Weekend is Scout's weekend rule, moved where both use it; days are the viewer's (FR140).
+*   **And** every header time condition, Today included, is wrapped in a one-child `or`, so the list keeps the default order (FR162) with running events first; a test asserts that no header value pins an exact date. The calendar's own day fetch is unchanged, and a calendar view hides the time choices as today.
+*   **And** only Any and Today read a Discovery bucket; Tomorrow, Weekend and a date show the date-ordered list, and no unknown value falls through to Any.
+*   **And** the server still builds and serves the Next 7 days bucket for older clients (`IDEA-261230-n7d`).
+*   **And** moving the weekend rule leaves Scout's conditions unchanged: the Scout builder tests pass without edits *(readiness G3-2)*.
+
+**Depends on:** 18.1 deployed. **Note:** changes today's behaviour of "Today" combined with a search or filter (owner, 2026-12-30).
+
+### Story 18.3 (merged into Story 18.2): Choose Today, Tomorrow, Weekend or a date
+
+**Merged 2026-12-31 (`sprint-change-proposal-2026-12-31-merge-epic-18-stories.md`):** its acceptance criteria are carried by Story 18.2.
+
+### Story 18.4: Open search from the header and filter in one panel
+
+**Process tier:** Full.
+
+**As a** user on a phone, **I want** one clear place to search and filter that I can easily open and close, **so that** I notice it and do not get stuck in it.
+
+**Acceptance Criteria:**
+
+*   **Given** Discovery, Feed, Favorites and the account page, **then** the filter bar and its drawer are gone; on a phone or tablet the header holds logo, app name, search button and column toggle, and fits 320 px. The widget keeps its field and search only.
+*   **And** the search button opens search mode over the page and the tab bar: back, keyword field, column toggle; time, location, event type and topic (the existing controls); a sticky footer with the AI filter (behaviour unchanged), Reset and "Show {n} events" ("Show events" while counting).
+*   **And** on a phone or tablet no input takes focus; on desktop the field is in the header, takes focus when the page loads with the panel closed, and a click or typing drops the panel below it over a shaded page.
+*   **And** every choice applies at once; "Show {n} events" closes the panel; Reset clears keyword and filters and keeps the panel open; with no result the button reads "Show 0 events" and still closes.
+*   **And** with the panel closed and a keyword or filter set, the header shows back, field, column toggle, "Edit filters" and one removable tag per filter; removing the last one with an empty field returns to the normal header.
+*   **And** one hook owns the filter history writes: a filter change adds no Back step; Back from the open panel closes it and keeps the choices; Back from the results clears keyword and filters; returning from an event keeps the search (AD-79 rule 2).
+*   **And** the panel is on the `Overlay-modal` tier, a modal dialog on a phone (focus inside, page behind inert, focus returned on close); popups open above it, a toast shown while it is open is visible, and the drawer's `aboveChrome` use is removed (AD-33, AD-79 rule 3).
+*   **And** controls are at least 44 px, icon buttons have spoken names and the result count is announced.
+*   **And** the look follows the mockup; the parity frames and end-to-end helpers of the old drawer are replaced; Back and the keyboard are checked on a real phone before merge.
+*   **And** the analytics events `search_submitted` (sent on submit, never per keystroke) and `filter_applied`, today sent only from Discovery's `home-content.tsx`, keep their names and properties; a new event carries no typed text, or it gets the `CLAUDE.md` section 8 check *(readiness G3-3)*.
+
+**Depends on:** 18.2. Once Story 16.12 has merged, `/feed` is for moderators only, so the Feed end-to-end tests sign in as a moderator *(readiness G3-4)*.
+
+### Story 18.5: Make filters easy to choose and offer the AI filter through the coming-soon popup
+
+**Process tier:** Light.
+
+**Merged 2026-12-31 (`sprint-change-proposal-2026-12-31-merge-epic-18-stories.md`):** carries the former Story 18.6.
+
+**As a** user, **I want** filters in everyday words that I can clear one at a time, **so that** a long list of choices does not overwhelm me.
+
+**As a** user, **I want** the AI filter button to behave like the other PRO buttons, **so that** I understand it is coming and can ask to be told.
+
+**Acceptance Criteria:**
+
+*   **Given** the panel, **then** event type ("Jenis acara") and topic ("Topik") are two collapsed rows showing the chosen labels or "All", one open at a time, several values each.
+*   **And** a row with a choice has a "Clear" button for that row only, open or closed.
+*   **And** topic opens on the chosen values plus Music, Food and drink, Arts and culture, Family and kids, Sports, Education, Fashion and beauty, Technology; "See all topics" shows all, grouped as in `EXPERIENCE.md`. A test fails when a category is missing from the groups.
+*   **And** filter chips carry no category colour and state their choice to assistive technology.
+*   **And** location is one row and the popup uses the wording of `EXPERIENCE.md`; choices, distance range, permission, saved places and sign-in behave as today.
+
+*From the former Story 18.6:*
+
+*   **Given** `AI_FILTER_ENTRY_AVAILABLE` is off, **then** the button with its PRO mark opens the shared coming-soon popup with its "Tell me when it is ready" switch, feature id `ai_filter` and surface `event_search_panel` (AD-74, AD-79 rule 4); a signed-out visitor is asked to sign in first.
+*   **And** the id and surface are in the closed lists of `shared-types`, the API first (two pull requests; no database migration).
+*   **And** with the switch on, the real AI filter opens as today and an active one is one removable tag.
+
+**Depends on:** 18.4. Two pull requests: part A (API, the closed lists in `shared-types`), then part B (web) after part A's deploy is green.
+
+### Story 18.6 (merged into Story 18.5): Offer the AI filter through the coming-soon popup
+
+**Merged 2026-12-31 (`sprint-change-proposal-2026-12-31-merge-epic-18-stories.md`):** its acceptance criteria are carried by Story 18.5.
+

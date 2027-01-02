@@ -28,13 +28,14 @@ export async function sendQuotaWarningEmails(
 
   for (const user of qualifyingUsers) {
     try {
-      const apiKeyManagementUrl = `${env.webAppBaseUrl}/settings/api-keys`;
+      const apiKeyManagementUrl = `${env.webAppBaseUrl}/settings/account?tab=api-keys`;
       const userName = user.name ?? user.email;
 
       await deps.sendTemplatedEmail('QUOTA_EXHAUSTION_WARNING', user.email, {
         userName,
         queuedPostCount: user.queuedPostCount,
         queuedDays: thresholdDays,
+        windowDays: env.extractionRequeueWindowDays,
         apiKeyManagementUrl,
       });
 

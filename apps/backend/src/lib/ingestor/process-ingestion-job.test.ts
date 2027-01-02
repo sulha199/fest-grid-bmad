@@ -572,6 +572,41 @@ test('processIngestionJob integration tests', async (t) => {
     assert.ok(warnings.some((w) => w.includes(`postId=${dotPost.id}`) && w.includes('field=eventStartTime') && w.includes('selesai')));
   });
 
+  await t.test('An end date before the start is repaired and the post is ingested (no daterange error)', async () => {
+    const [newYearPost] = await db
+      .insert(posts)
+      .values({
+        accountId: profile.id,
+        platform: 'instagram',
+        content: 'A promo that runs over New Year',
+        postUrl: 'https://instagram.com/p/post-ingest-new-year-' + Date.now(),
+        publishedAt: new Date(),
+      })
+      .returning();
+    extraSeededPostIds.push(newYearPost.id);
+
+    const res = await processIngestionJob({
+      postId: newYearPost.id,
+      sourceSocialMediaAccountId: accountId,
+      eventName: 'Promo Tahun Baru ' + Date.now(),
+      types: [EventType.FESTIVAL],
+      categories: [EventCategory.MUSIC],
+      location: 'Sleman',
+      confidenceScore: 0.9,
+      schedules: [
+        { isMainSchedule: false, eventStartDate: '2026-12-25', eventEndDate: '2026-01-03' },
+        { isMainSchedule: false, eventStartDate: '2026-07-01', eventEndDate: '2026-06-01', title: 'Swapped' },
+      ],
+    });
+    assert.strictEqual(res.inserted, true);
+
+    const [insertedEvent] = await db.select().from(events).where(eq(events.postId, newYearPost.id));
+    const rows = await db.select().from(schedules).where(eq(schedules.eventId, insertedEvent.id));
+    const byDate = new Map(rows.map((r) => [r.eventStartDate, r.eventEndDate]));
+    assert.strictEqual(byDate.get('2026-12-25'), '2027-01-03');
+    assert.strictEqual(byDate.get('2026-07-01'), null);
+  });
+
   await t.test('Absent location fallback and zero schedules', async () => {
     const message: ExtractedEventMessage = {
       postId: seededPost2.id,

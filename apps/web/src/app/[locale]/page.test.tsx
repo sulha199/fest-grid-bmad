@@ -47,7 +47,15 @@ vi.mock('@/components/providers/auth-session-provider', () => ({
 // Mock PostHog
 const mockPostHog = { capture: vi.fn() };
 vi.mock('@festgrid/analytics', () => ({
-  usePostHog: () => mockPostHog
+  usePostHog: () => mockPostHog,
+  capturePostHogEvent: vi.fn(),
+  useFeatureFlagVariant: () => ({ settled: true, variant: null }),
+}));
+
+// Story 15.7: this file tests the filtered list; the Discovery list has its own file (`home-content.discovery.test.tsx`).
+vi.mock('@/features/discovery/use-discovery-list-mode', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/discovery/use-discovery-list-mode')>()),
+  useDiscoveryListMode: () => ({ isDiscoveryList: false, list: 'ANYTIME' }),
 }));
 
 // Mock nuqs to use React state for testing

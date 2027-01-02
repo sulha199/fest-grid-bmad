@@ -6,7 +6,7 @@
  * merges only the story file and the one row, never unfinished code. `review` and `done` ride with the batch's code PR.
  *
  * The PR is built from a fresh `origin/master` in a throwaway worktree, so it holds exactly the story file and the row
- * and merges cleanly whatever the batch branch looks like. This file merges nothing. A slice run (`ritual-run-slice`) has the
+ * and merges cleanly whatever the batch branch looks like. This file merges nothing. The pipeline has the
  * PR merged by `status-pr-merge.ts` once its required checks are green (the repo has auto-merge switched off, so the script
  * waits and merges itself); that is the only PR merged this way, because it carries no code.
  */
@@ -38,7 +38,7 @@ export interface StatusPrInput {
   files: string[];
   /** The commit of the batch branch the files are read from. */
   headRef: string;
-  /** Only for the PR text: the pipeline merges this PR itself when its checks are green (a slice run). */
+  /** Only for the PR text: the pipeline merges this PR itself when its checks are green. */
   mergedByPipeline?: boolean;
 }
 

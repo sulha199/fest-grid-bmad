@@ -9,8 +9,10 @@ import { consumeEnqueuedStepCount } from '../lib/ai-processor/extraction-chain.j
 import { buildDrainLongPollHint } from '../lib/ai-processor/drain-long-poll-hint.js';
 import { loadBackendEnv } from '../env.js';
 import { resumeDueExtractions } from '../lib/posts/resume-due-extractions.js';
+import { requeueStrandedExtractions } from '../lib/posts/requeue-stranded-extractions.js';
 import { resumeStalledChains } from '../lib/ai-processor/resume-stalled-chains.js';
 import { logFaceBlurMem } from '../lib/ai-processor/face-blur-mem-log.js';
+import { beginPortInvocation, flushPortComparisons } from '../lib/ports/remote.js';
 
 // Story 10.6: this Lambda's half of each job type that has one (the moderator re-extract's preview phase).
 registerAiProcessorJobHandlers();
@@ -58,9 +60,11 @@ export const handler = async (
   // warm environment shows cross-invocation retention; idle ticks give the baseline.
   const jobType = (event as { jobType?: string } | undefined)?.jobType ?? 'sqs-batch';
   logFaceBlurMem('invocation-start', { jobType });
+  beginPortInvocation({ fn: 'ai-processor', context });
   try {
     return await handleEvent(event, context);
   } finally {
+    await flushPortComparisons();
     logFaceBlurMem('invocation-end', { jobType });
   }
 };
@@ -111,6 +115,13 @@ async function handleEvent(
       resumeMayHaveEnqueued = resumed.enqueued > 0;
     } catch (error) {
       console.error('[ai-processor] resume pass failed; continuing with the drain:', error);
+    }
+    // After the resume pass: the recent posts nothing else will come back to (never enqueued, or given up on a passing failure).
+    try {
+      const requeued = await requeueStrandedExtractions();
+      resumeMayHaveEnqueued ||= requeued.enqueued > 0;
+    } catch (error) {
+      console.error('[ai-processor] requeue pass failed; continuing with the drain:', error);
     }
     // AD-47 Rules 5-6: stalled stepped extractions are resumed (after one re-scrape when their images expired).
     try {

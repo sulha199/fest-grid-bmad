@@ -1,6 +1,6 @@
 import { headers } from 'next/headers';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-import { Button, PageContainer, PageHeader } from '@festgrid/ui';
+import { AppHeader, Button, PageContainer, PageHeader } from '@festgrid/ui';
 import { buildPageMetadata } from '@/lib/metadata';
 import { GO_CALL_HEADER, verifyGoCallToken } from '@/features/go/go-call-token';
 import { CallNumberBlock } from '@/features/go/CallNumberBlock';
@@ -37,6 +37,7 @@ export default async function LinkCallPage({ params }: { params: Promise<{ local
 
   return (
     <PageContainer fullWidth={false}>
+      <AppHeader />
       <div className="flex flex-col gap-4" data-go-call-ready="true">
         <PageHeader title={t('title')} description={t('body')} />
         <CallNumberBlock

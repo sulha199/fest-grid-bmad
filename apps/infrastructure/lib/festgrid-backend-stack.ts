@@ -46,6 +46,8 @@ export const LAMBDA_IMAGE_PROCESSING_EXTERNAL_MODULES = [
   '@vladmandic/face-api',
   '@tensorflow/tfjs',
   '@tensorflow/tfjs-backend-wasm',
+  // Story 12.2: the QR decoder (a WebAssembly module). Only the AI-processor Lambda bundles it; the others never reach it.
+  'zxing-wasm',
 ];
 
 // Lambda enforces a hard 4KB cap on total environment variable bytes. Omitting a key
@@ -63,6 +65,17 @@ export class FestgridBackendStack extends cdk.Stack {
     super(scope, id, props);
 
     const { stageName } = props;
+
+    // Optional remote execution of the backend ports (apps/backend/src/lib/ports/remote.ts). Both values are repository variables.
+    const portsMode = process.env.PORTS_MODE || 'off';
+    const portsFunctionName = process.env.PORTS_FN || '';
+    if (!['off', 'compare', 'remote'].includes(portsMode)) {
+      throw new Error(`PORTS_MODE must be empty, off, compare or remote, not "${portsMode}"`);
+    }
+    if (portsMode !== 'off' && !portsFunctionName) {
+      throw new Error(`PORTS_MODE=${portsMode} needs PORTS_FN`);
+    }
+
     const removalPolicy = stageName === 'prod' ? cdk.RemovalPolicy.RETAIN : cdk.RemovalPolicy.DESTROY;
 
     // These are baked into the Lambda as literal env values (unlike DATABASE_URL etc.,
@@ -374,13 +387,36 @@ export class FestgridBackendStack extends cdk.Stack {
           ]
         : []),
     ];
-    const grantSesSend = (fn: lambda.IFunction) =>
+    // In the sandbox a send to a verified recipient is also authorised against the RECIPIENT's identity
+    // (seen in production, 2026-12: AccessDenied on `identity/<recipient>`). Recipients are not known at
+    // synth time, so a second statement covers every identity of this account and region, for a send from
+    // our own From address only. Never grant `identity/*` without that condition.
+    const sesFromAddress = process.env.SES_FROM_EMAIL_ADDRESS;
+    const sesSendActions = ['ses:SendEmail', 'ses:SendRawEmail', 'ses:SendTemplatedEmail'];
+    const grantSesSend = (fn: lambda.IFunction) => {
       fn.addToRolePolicy(
         new iam.PolicyStatement({
-          actions: ['ses:SendEmail', 'ses:SendRawEmail', 'ses:SendTemplatedEmail'],
+          actions: sesSendActions,
           resources: sesSendIdentityArns,
         })
       );
+      if (sesFromAddress) {
+        fn.addToRolePolicy(
+          new iam.PolicyStatement({
+            actions: sesSendActions,
+            resources: [
+              this.formatArn({
+                service: 'ses',
+                resource: 'identity',
+                resourceName: '*',
+                arnFormat: cdk.ArnFormat.SLASH_RESOURCE_NAME,
+              }),
+            ],
+            conditions: { StringEquals: { 'ses:FromAddress': sesFromAddress } },
+          })
+        );
+      }
+    };
 
     // L_API
     const apiLambda = new nodejs.NodejsFunction(this, `ApiLambda-${stageName}`, {
@@ -437,6 +473,11 @@ export class FestgridBackendStack extends cdk.Stack {
         // Story 11.30 (AD-30 Rule 7, planned rule B): the core-name dedup clue switch, default off ('false'), on every Lambda that runs the matcher
         // (the Ingestor, the AI-processor's re-extract preview, the API's re-extract Apply). Off: the clue is computed and logged, today's decision is used.
         DEDUP_CORE_NAME_CLUE: process.env.DEDUP_CORE_NAME_CLUE || 'false',
+        // Story 11.35 (AD-30 Rule 7, planned rule M): the month-placeholder switch (`off` default, `place`, `all`), on the same three Lambdas.
+        DEDUP_MONTH_PLACEHOLDER: process.env.DEDUP_MONTH_PLACEHOLDER || 'off',
+        // Story 15.2 (AD-69 rule 1): the Personalized Discovery server switch, default off ('false'), on the API Lambda (serves Query.discovery and its mutations)
+        // and the Notifier Lambda (runs the daily rebuild) only. Only the string 'true' turns it on; the owner sets it after the counsel review of AD-69.
+        DISCOVERY_PERSONALIZATION_ENABLED: process.env.DISCOVERY_PERSONALIZATION_ENABLED || 'false',
         GEMINI_FILTER_MODEL: process.env.GEMINI_FILTER_MODEL,
         API_KEY_INVALID_ATTEMPTS_THRESHOLD: process.env.API_KEY_INVALID_ATTEMPTS_THRESHOLD,
         GEMINI_POSTS_PER_KEY_PER_CYCLE: process.env.GEMINI_POSTS_PER_KEY_PER_CYCLE,
@@ -670,14 +711,25 @@ export class FestgridBackendStack extends cdk.Stack {
         // in the console for an immediate effect): new posts then take the one-request path, and chains in flight stop at
         // their next step and are flagged partial.
         CURSOR_EXTRACTION_ENABLED: process.env.CURSOR_EXTRACTION_ENABLED || 'true',
+        // The requeue pass of this Lambda's 5-minute tick: posts created in the last N days that nothing else would come back to, at most
+        // M per tick (0 switches it off). The last value is the output cap of the final rerun of a cut-off answer.
+        EXTRACTION_REQUEUE_WINDOW_DAYS: process.env.EXTRACTION_REQUEUE_WINDOW_DAYS || '14',
+        EXTRACTION_REQUEUE_BATCH_LIMIT: process.env.EXTRACTION_REQUEUE_BATCH_LIMIT || '5',
+        GEMINI_TRUNCATION_RETRY_MAX_OUTPUT_TOKENS: process.env.GEMINI_TRUNCATION_RETRY_MAX_OUTPUT_TOKENS || '32768',
         // Story 11.4 (AD-58, AC 19): the stage switch, default off (see the API Lambda's copy). Without it every new schedule keeps stage `event`.
         STAGE_WRITES_ENABLED: process.env.STAGE_WRITES_ENABLED || 'false',
         // Story 11.23 (AD-62): the tier-merge switch, default off, this Lambda only (it runs the post-extraction call; the API Lambda never merges).
         // Off: the merge is decided and logged per multi-event post (shadow mode) and no event changes. The owner turns it on in Story 11.24.
         TIER_MERGE_ENABLED: process.env.TIER_MERGE_ENABLED || 'false',
+        // Story 12.2 (AD-57 Rule 4): the QR decode switch, default off ('false'), this Lambda only (it is the one that fetches the images). It is also
+        // the kill switch: set the repository variable QR_DECODE_ENABLED to "false" and redeploy (or edit this Lambda's environment in the console
+        // for an immediate effect). The owner turns it on after the memory gate (extraction-accuracy-eval.md, docs/infrastructure/2-backend.md).
+        QR_DECODE_ENABLED: process.env.QR_DECODE_ENABLED || 'false',
         // Story 11.30 (AD-30 Rule 7, planned rule B): the core-name dedup clue switch, default off ('false'), on every Lambda that runs the matcher
         // (the Ingestor, the AI-processor's re-extract preview, the API's re-extract Apply). Off: the clue is computed and logged, today's decision is used.
         DEDUP_CORE_NAME_CLUE: process.env.DEDUP_CORE_NAME_CLUE || 'false',
+        // Story 11.35 (AD-30 Rule 7, planned rule M): the month-placeholder switch (`off` default, `place`, `all`), on the same three Lambdas.
+        DEDUP_MONTH_PLACEHOLDER: process.env.DEDUP_MONTH_PLACEHOLDER || 'off',
       },
     });
 
@@ -687,6 +739,8 @@ export class FestgridBackendStack extends cdk.Stack {
       handler: 'handler',
       ...sharedLambdaProps,
       timeout: cdk.Duration.seconds(300),
+      // 128 MB (the default) was nearly used up: a 7-day maximum of 122 MB (2027-01-01).
+      memorySize: 256,
       environment: {
         STAGE: stageName,
         BACKEND_PORT: '4000',
@@ -697,6 +751,16 @@ export class FestgridBackendStack extends cdk.Stack {
         // Story 11.30 (AD-30 Rule 7, planned rule B): the core-name dedup clue switch, default off ('false'), on every Lambda that runs the matcher
         // (the Ingestor, the AI-processor's re-extract preview, the API's re-extract Apply). Off: the clue is computed and logged, today's decision is used.
         DEDUP_CORE_NAME_CLUE: process.env.DEDUP_CORE_NAME_CLUE || 'false',
+        // Story 11.35 (AD-30 Rule 7, planned rule M): the month-placeholder switch (`off` default, `place`, `all`), on the same three Lambdas.
+        DEDUP_MONTH_PLACEHOLDER: process.env.DEDUP_MONTH_PLACEHOLDER || 'off',
+        // Story 13.1 part A (AD-63 Rule 5): the four event-group detector switches, default off (''), on the Ingestor only (it runs detection, the
+        // only reader). Not on the API Lambda: its environment is close to Lambda's 4 KB limit, and adding them broke the deploy of 2026-12-30
+        // (owner, same day). The value is the INSTANT the detector was switched on (ISO 8601, e.g. 2026-12-30T08:00:00Z); empty or unparsable is
+        // off. The owner sets the repository variable and redeploys; only events created after that instant become members.
+        EVENT_GROUP_DETECTOR_ACTIVITY: process.env.EVENT_GROUP_DETECTOR_ACTIVITY || '',
+        EVENT_GROUP_DETECTOR_PROGRAMME_TITLE: process.env.EVENT_GROUP_DETECTOR_PROGRAMME_TITLE || '',
+        EVENT_GROUP_DETECTOR_SERIES_SAME_ACCOUNT: process.env.EVENT_GROUP_DETECTOR_SERIES_SAME_ACCOUNT || '',
+        EVENT_GROUP_DETECTOR_SERIES_CROSS_ACCOUNT: process.env.EVENT_GROUP_DETECTOR_SERIES_CROSS_ACCOUNT || '',
         SECRETS_SYNCED_AT: secretsSyncedAt,
       },
     });
@@ -707,7 +771,16 @@ export class FestgridBackendStack extends cdk.Stack {
       handler: 'handler',
       ...sharedLambdaProps,
       timeout: cdk.Duration.seconds(300),
+      // Story 15.11 (AD-67 rule 5): the daily discovery rebuild runs here; 1024 MB is a start value, to be tuned from the measured Max Memory Used.
+      memorySize: 1024,
       environment: {
+        // Story 15.2 (AD-69 rule 1): the Personalized Discovery server switch, default off ('false'), on the API Lambda (serves Query.discovery and its mutations)
+        // and the Notifier Lambda (runs the daily rebuild) only. Only the string 'true' turns it on; the owner sets it after the counsel review of AD-69.
+        DISCOVERY_PERSONALIZATION_ENABLED: process.env.DISCOVERY_PERSONALIZATION_ENABLED || 'false',
+        // Story 15.11 (AD-67 rule 2): the wait rule reads the depth of DataIngestionQueue (sqs:GetQueueAttributes only, granted below).
+        DATA_INGESTION_QUEUE_URL: dataIngestionQueue.queueUrl,
+        // BUG-261220-zhp: the daily sweep runs here (unset means the code's default of 30).
+        ...(process.env.UNPROCESSED_PAYLOAD_RETENTION_DAYS ? { UNPROCESSED_PAYLOAD_RETENTION_DAYS: process.env.UNPROCESSED_PAYLOAD_RETENTION_DAYS } : {}),
         STAGE: stageName,
         BACKEND_PORT: '4000',
         DATABASE_URL: dbUrlSecret.secretValue.unsafeUnwrap(),
@@ -716,6 +789,8 @@ export class FestgridBackendStack extends cdk.Stack {
         QUEUE_NOTIFICATION_THRESHOLD_DAYS: process.env.QUEUE_NOTIFICATION_THRESHOLD_DAYS || '3',
         QUEUE_NOTIFICATION_THRESHOLD_COUNT: process.env.QUEUE_NOTIFICATION_THRESHOLD_COUNT || '3',
         QUEUE_NOTIFICATION_COOLDOWN_DAYS: process.env.QUEUE_NOTIFICATION_COOLDOWN_DAYS || '7',
+        // The warning email counts only posts the requeue still works on.
+        EXTRACTION_REQUEUE_WINDOW_DAYS: process.env.EXTRACTION_REQUEUE_WINDOW_DAYS || '14',
         SCRAPER_PROVIDER_ALERT_THRESHOLD_DAYS: process.env.SCRAPER_PROVIDER_ALERT_THRESHOLD_DAYS || '2',
         SCRAPER_PROVIDER_ALERT_COOLDOWN_DAYS: process.env.SCRAPER_PROVIDER_ALERT_COOLDOWN_DAYS || '3',
         SECRETS_SYNCED_AT: secretsSyncedAt,
@@ -747,9 +822,10 @@ export class FestgridBackendStack extends cdk.Stack {
       }));
     }
 
-    // EventBridge Schedule -> L_Scrape (seed run)
+    // EventBridge Schedule -> L_Scrape (seed run). Story 15.11 (AD-67 rule 1): a fixed 03:15 UTC in every stage (was rate(1 day)), so the
+    // daily discovery rebuild (04:30 to 05:55 UTC, prod) has a known scrape to wait for. `festgrid-backend-stack.test.ts` pins this string.
     const scraperScheduleRule = new events.Rule(this, `ScraperScheduleRule-${stageName}`, {
-      schedule: events.Schedule.rate(cdk.Duration.days(1)),
+      schedule: events.Schedule.expression('cron(15 3 * * ? *)'),
     });
     scraperScheduleRule.addTarget(new targets.LambdaFunction(scraperLambda));
 
@@ -781,6 +857,23 @@ export class FestgridBackendStack extends cdk.Stack {
     // (prod only, below) -- so these env vars must exist everywhere that branch could be
     // reached (e.g. a manual/ops test invocation against dev or staging), not just in prod.
     // Mirrors grantConsumeMessages' own unconditional treatment below for the same reason.
+    // The three Lambdas that use the ports may invoke that one function; the two variables are set only when they are read.
+    if (stageName === 'prod' && portsFunctionName) {
+      const portsFunctionArn = this.formatArn({
+        service: 'lambda',
+        resource: 'function',
+        resourceName: portsFunctionName,
+        arnFormat: cdk.ArnFormat.COLON_RESOURCE_NAME,
+      });
+      for (const fn of [apiLambda, aiProcessorLambda, ingestorLambda]) {
+        fn.addToRolePolicy(new iam.PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [portsFunctionArn] }));
+        if (portsMode !== 'off') {
+          fn.addEnvironment('PORTS_MODE', portsMode);
+          fn.addEnvironment('PORTS_FN', portsFunctionName);
+        }
+      }
+    }
+
     aiProcessorLambda.addEnvironment('AI_PROCESSING_QUEUE_URL', aiProcessingQueue.queueUrl);
     ingestorLambda.addEnvironment('DATA_INGESTION_QUEUE_URL', dataIngestionQueue.queueUrl);
 
@@ -808,6 +901,19 @@ export class FestgridBackendStack extends cdk.Stack {
       ingestorPollAndDrainRule.addTarget(new targets.LambdaFunction(ingestorLambda, {
         event: events.RuleTargetInput.fromObject({ jobType: 'poll-and-drain' }),
       }));
+
+      // Story 15.11 (AD-67 rule 1): the daily discovery rebuild ticks the Notifier every 5 minutes from 04:30 to 05:55 UTC, two rules because one
+      // cron expression cannot start at minute 30 of one hour and cover the next. No automatic retry (retryAttempts 0); the branch never throws,
+      // so the Lambda's own async retry never runs it twice either. `daily-rebuild.ts` holds the same times as constants.
+      for (const [id, expression] of [['A', 'cron(30/5 4 * * ? *)'], ['B', 'cron(0/5 5 * * ? *)']] as const) {
+        const rule = new events.Rule(this, `DiscoveryRebuildRule${id}-${stageName}`, {
+          schedule: events.Schedule.expression(expression),
+        });
+        rule.addTarget(new targets.LambdaFunction(notifierLambda, {
+          event: events.RuleTargetInput.fromObject({ jobType: 'discovery-rebuild' }),
+          retryAttempts: 0,
+        }));
+      }
     }
 
     // 5. IAM Permissions
@@ -820,6 +926,8 @@ export class FestgridBackendStack extends cdk.Stack {
     // ESM -- a harmless no-op duplicate grant on dev/staging, where the ESM's implicit grant
     // already covers the same actions.
     scrapingQueue.grantConsumeMessages(scraperLambda);
+    // Story 15.11: the Notifier reads the ingestion queue's depth, nothing else (no receive, delete or send).
+    dataIngestionQueue.grant(notifierLambda, 'sqs:GetQueueAttributes');
     aiProcessingQueue.grantConsumeMessages(aiProcessorLambda);
     // AD-52 Rule 5: the resume pass at the start of each 5-minute tick re-enqueues posts whose failed extraction has a
     // retry due (through enqueuePostForProcessing), so the AI Lambda also sends to its own input queue.
@@ -900,6 +1008,9 @@ export class FestgridBackendStack extends cdk.Stack {
     // Story 10.4 (FR123) -- how long a finished job stays listed. Only the API Lambda reads jobs for a client, and the rule is hide-only
     // (nothing is deleted; a physical delete is a follow-up for the owner), so no worker carries it.
     apiLambda.addEnvironment('JOBS_HISTORY_RETENTION_DAYS', process.env.JOBS_HISTORY_RETENTION_DAYS || '30');
+    // Story 16.6 (AD-73 rule 7, contracts 7.2): the Scout filter cap for a user who is not a moderator, default 3. API Lambda ONLY (it alone creates and
+    // restores filters); the web never holds the number, it reads `limit`. The owner changes it with the repository variable and a redeploy.
+    apiLambda.addEnvironment('MAX_SCOUT_FILTERS_FREE_USER', process.env.MAX_SCOUT_FILTERS_FREE_USER || '3');
 
     // Scraper needs to enqueue onto AIProcessingQueue too (Story 3.6z, automatic extraction
     // on scrape) -- same prod-incident lesson as above: a queue-URL env var with no matching
@@ -1199,6 +1310,20 @@ export class FestgridBackendStack extends cdk.Stack {
       });
       noPostsSavedAlarm.addAlarmAction(notifyOps);
       noPostsSavedAlarm.addOkAction(notifyOps);
+
+      // Story 15.11 (AD-67 rule 5): the last tick of the daily discovery rebuild emits this metric when the anonymous row was still due
+      // (or, from Story 15.12, users were left). Quiet days emit nothing, so missing data is fine.
+      const discoveryDailyRunIncompleteAlarm = new cloudwatch.Alarm(this, `DiscoveryDailyRunIncompleteAlarm-${stageName}`, {
+        alarmName: `festgrid-${stageName}-discovery-daily-run-incomplete`,
+        alarmDescription:
+          'The last tick of the daily discovery rebuild (05:55 UTC) ended with work left: the anonymous list was not rebuilt today (or users were left). Find the discovery_rebuild_tick and discovery_rebuild_tick_failed lines in the Notifier Lambda log.',
+        metric: opsMetric('DiscoveryDailyRunIncomplete', cdk.Duration.hours(1)),
+        threshold: 1,
+        evaluationPeriods: 1,
+        comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+        treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+      });
+      discoveryDailyRunIncompleteAlarm.addAlarmAction(notifyOps);
     }
   }
 }

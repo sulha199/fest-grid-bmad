@@ -20,16 +20,18 @@ import {
   jobs,
   jobAttempts,
   userSettings,
+  userConsents,
 } from './schema';
+import { CURRENT_LEGAL_VERSION } from '@festgrid/domain/consent';
 import { loadDatabaseEnv } from './env';
 import { getTablesInDeleteOrder } from './delete-order';
 
 export const FIXTURE_USERS = [
   {
     id: '8d01845c-dc75-4e71-890d-49893bfa366e',
-    email: 'shulha.y@gmail.com',
+    email: 'moderator@example.test',
     name: 'Shulha Yahya',
-    avatarUrl: 'https://lh3.googleusercontent.com/a/ACg8ocKEXBNmDikdKpUoR0tEbZiT7EcBsFOSZ7j6PeyFLxxvhmo=s96-c',
+    avatarUrl: null,
     role: 'moderator' as const,
   },
   {
@@ -813,6 +815,15 @@ export const FIXTURE_EVENTS = [
     sourceSocialMediaAccountId: FIXTURE_SOCIAL_MEDIA_ACCOUNT_PROFILES[0].accountId,
     postId: FIXTURE_POSTS[1].id,
     extractionOrdinal: 0,
+    // Story 12.6 Part B: fictional tiers for the real-browser axe and responsive specs of the "Harga" section (an active tier with a condition, a
+    // read-from-image tier, a tier without a price, a vendor tier, and one that ended long ago so it stays ended). None has a future end date.
+    eventTiers: [
+      { label: 'Early bird', kind: 'TIME_WINDOW', audience: 'PUBLIC', conditions: 'First 100 tickets', price: 50000, lowConfidence: false },
+      { label: 'Regular ticket', kind: 'VARIANT', audience: 'PUBLIC', price: 75000, lowConfidence: true },
+      { label: 'Children under 5', kind: 'VARIANT', audience: 'CHILD', lowConfidence: false },
+      { label: 'Vendor booth', kind: 'VARIANT', audience: 'VENDOR', conditions: 'One table, two chairs', price: 500000, lowConfidence: false },
+      { label: 'Pre-sale', kind: 'TIME_WINDOW', audience: 'PUBLIC', price: 30000, endDate: '2026-01-01', lowConfidence: false },
+    ] satisfies NonNullable<typeof events.$inferInsert.eventTiers>,
   },
   {
     id: '40000000-0000-0000-0000-000000000003',
@@ -1551,6 +1562,15 @@ export const FIXTURE_USER_SETTINGS = [
   },
 ];
 
+// Story 17.1 (AD-76): one active TERMS row for each of the two accounts fake auth signs in as (the first moderator and the first user of
+// FIXTURE_USERS), so the end-to-end specs never meet the consent screen of Story 17.1a. The version is CURRENT_LEGAL_VERSION, never a literal:
+// raising the constant must not put the screen in front of those specs. Personalization stays off for every fixture (no PERSONALIZATION row).
+export const FIXTURE_USER_CONSENTS = [FIXTURE_USERS[0], FIXTURE_USERS[1]].map((user) => ({
+  userId: user.id,
+  kind: 'TERMS' as const,
+  legalVersion: CURRENT_LEGAL_VERSION,
+}));
+
 export const FIXTURE_COUNTS = {
   users: FIXTURE_USERS.length,
   userLocations: FIXTURE_USER_LOCATIONS.length,
@@ -1568,6 +1588,7 @@ export const FIXTURE_COUNTS = {
   jobs: FIXTURE_JOBS.length,
   jobAttempts: FIXTURE_JOB_ATTEMPTS.length,
   userSettings: FIXTURE_USER_SETTINGS.length,
+  userConsents: FIXTURE_USER_CONSENTS.length,
 } as const;
 
 export const FIXTURE_USER_IDS = FIXTURE_USERS.map((user) => user.id).sort();
@@ -1679,11 +1700,14 @@ export async function seedDatabase(connectionString?: string): Promise<void> {
     await migrateEnumTypes(sqlClient);
 
     await db.transaction(async (tx) => {
-      for (const table of getTablesInDeleteOrder(['reports'])) {
+      // `event_catalogue_changes` is not a fixture table: it is the counter of catalogue changes (Story 16.3). Deleting it would drop its
+      // base row and send the version backwards, so the seed leaves it alone; the triggers count the seed's own writes.
+      for (const table of getTablesInDeleteOrder(['reports', 'event_catalogue_changes'])) {
         await tx.delete(table);
       }
 
       await tx.insert(users).values([...FIXTURE_USERS]);
+      await tx.insert(userConsents).values([...FIXTURE_USER_CONSENTS]);
       await tx.insert(userLocations).values([...FIXTURE_USER_LOCATIONS]);
       await tx.insert(socialMediaAccountProfiles).values([...FIXTURE_SOCIAL_MEDIA_ACCOUNT_PROFILES]);
       await tx.insert(subscriptions).values([...FIXTURE_SUBSCRIPTIONS]);

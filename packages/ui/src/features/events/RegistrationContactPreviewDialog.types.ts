@@ -18,6 +18,8 @@ export type RegistrationContactPreviewDialogProps = {
   openWhatsAppLabel: string;
   opensInNewTabLabel: string;
   cancelLabel: string;
+  /** The spoken name of the 44 px close button in the yellow header. */
+  closeLabel: string;
   /** Optional reveal controls (fine pointer only): the secondary "Show number", notices and the revealed block. */
   children?: ReactNode;
 };

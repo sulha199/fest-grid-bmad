@@ -1,7 +1,27 @@
 import { GetEventBySlugQuery, GetMySubscriptionsQuery } from '@/generated/graphql';
-import { EventDetailViewProps, ScheduleDetail, EventDetailViewLabels, EventActionPanelLabels, RegistrationSheetLabels, EventDetailViewCoauthor, EventDetailViewSourcePost } from '@festgrid/ui';
+import { EventDetailViewProps, ScheduleDetail, EventDetailViewLabels, EventActionPanelLabels, RegistrationSheetLabels, EventTiersSectionLabels, EventDetailViewCoauthor, EventDetailViewSourcePost } from '@festgrid/ui';
 import { useTranslations } from 'next-intl';
 import { buildAccountHref } from '@festgrid/domain/scraper';
+import { DayOfWeek as DomainDayOfWeek } from '@festgrid/domain/events';
+
+/**
+ * The coordinate of the event's own place (owner request 2026-12-24, distance in the place pills). The event has no coordinate of its own: it is the
+ * first schedule that has none of its own place text, or the same text as the event's, and a resolved coordinate. `null` when none.
+ */
+export function eventPlaceCoordinates(
+  eventLocation: string | null | undefined,
+  schedules: ScheduleDetail[],
+): { lat: number; lng: number } | null {
+  const own = (eventLocation ?? '').trim();
+  if (own === '') return null;
+  for (const schedule of schedules) {
+    const scheduleLocation = (schedule.location ?? '').trim();
+    if (scheduleLocation !== '' && scheduleLocation !== own) continue;
+    const coordinates = schedule.locationDetails?.coordinates;
+    if (coordinates && Number.isFinite(coordinates.lat) && Number.isFinite(coordinates.lng)) return { lat: coordinates.lat, lng: coordinates.lng };
+  }
+  return null;
+}
 
 export function useEventActionPanelLabels(): EventActionPanelLabels {
   const t = useTranslations('EventDetailsPage');
@@ -31,8 +51,25 @@ export function useRegistrationSheetLabels(): RegistrationSheetLabels {
   };
 }
 
+/** Story 12.6 Part B: the "Harga" section. Every key equals its `EventDetailsPage` locale key (parity test in `mapper.test.ts`). */
+export function useEventTiersSectionLabels(): EventTiersSectionLabels {
+  const t = useTranslations('EventDetailsPage');
+  return {
+    pricesHeading: t('pricesHeading'),
+    pricesVendorGroup: t('pricesVendorGroup'),
+    pricesEndedGroup: t('pricesEndedGroup'),
+    pricesEndedBadge: t('pricesEndedBadge'),
+    pricesFree: t('pricesFree'),
+    pricesLowConfidenceMark: t('pricesLowConfidenceMark'),
+    pricesShowAll: (count: number) => t('pricesShowAll', { count }),
+    pricesShowLess: t('pricesShowLess'),
+  };
+}
+
 export function useEventDetailViewLabels(): EventDetailViewLabels {
   const t = useTranslations('EventDetailsPage');
+  const tEventCard = useTranslations('EventCard');
+  const tDayOfWeek = useTranslations('DayOfWeek');
   return {
     loadingText: t('loadingText'),
     errorText: t('errorText'),
@@ -66,6 +103,7 @@ export function useEventDetailViewLabels(): EventDetailViewLabels {
     publishedLabel: t('publishedLabel'),
     linkOpensNewTabLabel: t('linkOpensNewTabLabel'),
     directionsTrustLine: t('directionsTrustLine'),
+    distanceFromYouLabel: t('distanceFromYouLabel'),
     linkFallbackLabel: t('linkFallbackLabel'),
     today: t('today'),
     tomorrow: t('tomorrow'),
@@ -76,6 +114,20 @@ export function useEventDetailViewLabels(): EventDetailViewLabels {
     sourcePostsPrimaryLabel: t('sourcePostsPrimaryLabel'),
     relatedEventsSeeAllLabel: (count: number) => t('relatedEventsSeeAllLabel', { count }),
     relatedEventsSectionAriaLabel: t('relatedEventsSectionAriaLabel'),
+    // BUG-261224-wu4: the related cards say the same words as the list cards, from the same keys. `raw`: the view fills `{time}` and `{n}`.
+    relatedCardLabels: {
+      tillLabel: tEventCard('tillLabel'),
+      tomorrow: tEventCard('tomorrow'),
+      statusEnded: tEventCard('statusEnded'),
+      statusHappeningNow: tEventCard('statusHappeningNow'),
+      statusEndsToday: tEventCard('statusEndsToday'),
+      statusEndsAt: tEventCard.raw('statusEndsAt'),
+      statusInHours: tEventCard.raw('statusInHours'),
+      statusInDays: tEventCard.raw('statusInDays'),
+      statusUpcoming: tEventCard('statusUpcoming'),
+      dayOfWeekLabels: Object.fromEntries(Object.values(DomainDayOfWeek).map((day) => [day, tDayOfWeek(day)])),
+      repeatBadgeAriaLabel: (days: string[]) => tEventCard('repeatsOn', { days: days.join(', ') }),
+    },
     // Story 11.25 (PB1 to PB9): the page body.
     highlightsHeading: t('highlightsHeading'),
     aboutHeading: t('aboutHeading'),
@@ -89,6 +141,11 @@ export function useEventDetailViewLabels(): EventDetailViewLabels {
     scheduleStatusNow: t('scheduleStatusNow'),
     scheduleStatusUpcoming: t('scheduleStatusUpcoming'),
     scheduleStatusEnded: t('scheduleStatusEnded'),
+    // Story 11.33 part B: the badge words and the sentence of a `month` row (owner, 2026-12-24: the card words).
+    scheduleStatusThisMonth: t('scheduleStatusThisMonth'),
+    scheduleStatusMonthUpcoming: t('scheduleStatusMonthUpcoming'),
+    scheduleStatusMonthEnded: t('scheduleStatusMonthEnded'),
+    monthDateSentence: (month: string) => t('monthDateSentence', { month }),
     scheduleRemindLabel: t('scheduleRemindLabel'),
     stageLabels: {
       event: t('stageMainEvent'),
@@ -159,6 +216,7 @@ export function mapGraphQLEventToDetailViewProps(
       displayStartDate: s.displayStartDate,
       displayEndDate: s.displayEndDate,
       displayIsDummy: s.displayIsDummy,
+      datePrecision: s.datePrecision,
     };
   });
 
@@ -237,6 +295,7 @@ export function mapGraphQLEventToDetailViewProps(
     schedules: mappedSchedules,
     location: event.location || '',
     locationKeywords: event.locationKeywords ?? null,
+    locationCoordinates: eventPlaceCoordinates(event.location, mappedSchedules),
     types: mappedTypes,
     categories: mappedCategories,
     imageUrl: event.imageUrl,

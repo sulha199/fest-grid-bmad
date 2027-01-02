@@ -1,16 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { GeminiEventPayload, GeminiSchedulePayload } from './types.js';
-import {
-  TIER_MERGE_CLASS_TOKENS,
-  TIER_MERGE_CONDITIONS,
-  TIER_MERGE_CONTEST_WORDS,
-  applyTierMerge,
-  decideTierMerge,
-  hasClosedClassToken,
-  hasContestWord,
-  splitUmbrella,
-} from './tier-merge.js';
+import { TIER_MERGE_CLASS_TOKENS, TIER_MERGE_CONTEST_WORDS, applyTierMerge, decideTierMerge, hasClosedClassToken, hasContestWord, splitUmbrella } from './tier-merge.js';
+import { TIER_MERGE_CONDITIONS } from './match-types.js';
 
 // Fictional fixtures only: placeholder names, places and prices.
 interface Opts {
@@ -270,6 +262,20 @@ test('main dates: the main row comes from computeDisplayFlags; end absent equals
   assert.equal(differentEnd.failed, 'main_dates');
   const unstaged: GeminiEventPayload = { ...ev('Run - 5K', { mode: 'move' }), schedules: [{ ...sched(), stage: undefined, title: 'Race day' }] };
   assert.equal(decideTierMerge([unstaged, ev('Run - 10K', { mode: 'move' })]).outcome, 'merge');
+});
+
+test('Story 11.34: a month row never becomes the main row when a day row of that month exists (the carried precision reaches rule 0)', () => {
+  const monthAndDay: GeminiEventPayload = {
+    ...ev('Run - 5K', { mode: 'move' }),
+    schedules: [
+      { ...sched({ start: '2027-05-01', end: '2027-05-31' }, 'May'), datePrecision: 'month' },
+      sched({ start: '2027-05-12' }, 'Race day'),
+    ],
+  };
+  const dayOnly = ev('Run - 10K', { mode: 'move', start: '2027-05-12' });
+  assert.equal(decideTierMerge([monthAndDay, dayOnly]).outcome, 'merge');
+  const withoutPrecision: GeminiEventPayload = { ...monthAndDay, schedules: monthAndDay.schedules.map((s) => ({ ...s, datePrecision: null })) };
+  assert.equal(decideTierMerge([withoutPrecision, dayOnly]).failed, 'main_dates', 'without the precision the month row is the first main row');
 });
 
 test('place: normalised text, geocoded keys win, a missing or empty place blocks', () => {

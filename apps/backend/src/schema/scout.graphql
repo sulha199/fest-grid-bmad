@@ -1,0 +1,80 @@
+# Story 16.6 (Epic 16 Scout; AD-73, AD-74 rule 5; scout-shared-contracts.md 7.1). The signed-in user's saved Scout filters.
+# No field takes a user id: the owner is the session. `setScoutFilterNotification` (the bell) is built by Story 16.11; it only records the request.
+# `deleteScoutFilter` returns `ScoutFilterChange`, a departure from AD-8 rule 4, because AD-74 rule 5 needs the result of the entry.
+enum ScoutTimeWindow {
+  TODAY
+  NEXT_7_DAYS
+  THIS_WEEKEND
+  THIS_MONTH
+}
+
+enum ScoutLocationKind {
+  CURRENT_POSITION
+  SAVED_LOCATION
+  PICKED_PLACE
+}
+
+type ScoutFilterLocation {
+  kind: ScoutLocationKind!
+  radiusMeters: Int!
+  # SAVED_LOCATION; null when that location's row is gone
+  locationPreferenceId: ID
+  # PICKED_PLACE
+  label: String
+  # PICKED_PLACE
+  coordinates: Coordinates
+}
+
+type ScoutFilter {
+  id: ID!
+  position: Int!
+  types: [EventType!]!
+  categories: [EventCategory!]!
+  keyword: String
+  time: ScoutTimeWindow
+  location: ScoutFilterLocation
+  notificationRequested: Boolean!
+  createdAt: String!
+  updatedAt: String!
+  deletedAt: String
+}
+
+type ScoutFilterList {
+  # active filters, by position
+  items: [ScoutFilter!]!
+  # null: no cap (moderator)
+  limit: Int
+}
+
+type ScoutFilterChange {
+  filter: ScoutFilter!
+  # the entry of scout_filter_notification, kept by Story 16.11's sync: it exists while an active filter has its bell on
+  interestChange: FeatureInterestChange!
+}
+
+input ScoutFilterLocationInput {
+  kind: ScoutLocationKind!
+  radiusMeters: Int!
+  locationPreferenceId: ID
+  label: String
+  coordinates: CoordinatesInput
+}
+
+input ScoutFilterInput {
+  types: [EventType!]
+  categories: [EventCategory!]
+  keyword: String
+  time: ScoutTimeWindow
+  location: ScoutFilterLocationInput
+}
+
+extend type Query {
+  myScoutFilters: ScoutFilterList!
+}
+
+extend type Mutation {
+  createScoutFilter(input: ScoutFilterInput!): ScoutFilter!
+  updateScoutFilter(id: ID!, input: ScoutFilterInput!): ScoutFilter!
+  deleteScoutFilter(id: ID!, action: SoftDeleteAction!): ScoutFilterChange!
+  setScoutFilterNotification(id: ID!, requested: Boolean!): ScoutFilterChange!
+}

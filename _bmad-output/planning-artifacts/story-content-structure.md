@@ -93,3 +93,9 @@ Definition of Done must include:
 - `bmad-create-story` must generate stories using this structure.
 - `bmad-dev-story` must treat this structure as implementation contract.
 - If a story is materially non-compliant, run `bmad-create-story validate` before continued implementation.
+
+## Size Budget
+
+- A newly created story file is at most **40 KB** (`python3 scripts/story-size-check.py <file>`). Over it, shorten; a story that cannot fit without losing a requirement should be split.
+- Later children add only short entries. Debug logs, command output, long explanations, change history and the bodies of fixed review items live in `_bmad-output/implementation-artifacts/story-records/<story file name>`.
+

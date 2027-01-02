@@ -38,6 +38,11 @@ vi.mock('@/components/providers/auth-session-provider', () => ({
   }),
 }));
 
+const mockRequestLogin = vi.fn((): Promise<boolean> => new Promise<boolean>(() => undefined));
+vi.mock('@/components/providers/login-prompt-provider', () => ({
+  useLoginPrompt: () => ({ requestLogin: mockRequestLogin }),
+}));
+
 // Favorites wires useAIFilter (via EventDiscoveryPanel's showAITrigger). Mock the
 // API-key gate so the AI trigger actually renders under the same conditions Discovery's does.
 vi.mock('@/features/onboarding/use-has-api-key', () => ({
@@ -249,13 +254,13 @@ function renderWithProviders() {
 }
 
 describe('FavoritesContent', () => {
-  it('redirects unauthenticated users to /login and does not fetch data', async () => {
+  it('asks signed-out visitors to sign in, without leaving the page, and fetches nothing', async () => {
     mockSession = null;
 
     renderWithProviders();
 
     await waitFor(() => {
-      expect(mockRouterPush).toHaveBeenCalledWith('/login');
+      expect(mockRequestLogin).toHaveBeenCalled();
     });
 
     expect(snapshotCalls).toHaveLength(0);
@@ -288,6 +293,19 @@ describe('FavoritesContent', () => {
     });
 
     expect(eventsCalls.length).toBeGreaterThan(1);
+  });
+
+  // Story 11.28 (AC 6, 11): the AI button says "coming soon" and sends no mutation.
+  it('shows the coming-soon message when the AI button is clicked and sends no resolvePromptToEventFilter request', async () => {
+    const requestSpy = vi.spyOn(graphqlClient, 'request');
+    renderWithProviders();
+    await waitFor(() => {
+      expect(screen.getByText('Event evt-1')).toBeInTheDocument();
+    });
+    openFilterDrawer();
+    fireEvent.click(screen.getByRole('button', { name: 'Filter with AI' }));
+    expect(await screen.findByText('AI filters are coming soon.')).toBeInTheDocument();
+    expect(requestSpy.mock.calls.some((args: any[]) => /resolvePromptToEventFilter/.test(String(args[0])))).toBe(false);
   });
 
   it('puts the viewer timezone in the id snapshot query key (Story 11.22, AC 15)', async () => {
@@ -355,6 +373,25 @@ describe('FavoritesContent', () => {
     });
     expect(await screen.findByText('Try another keyword or reset the filters.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reset filters' })).toBeInTheDocument();
+  });
+
+  // Story 11.40: the Story 11.39 web hold on PUBLIC_SERVICE is lifted; the type is offered and a pick refetches with it.
+  it('offers Public Service in the type list and a pick reaches the snapshot request', async () => {
+    renderWithProviders();
+
+    await waitFor(() => {
+      expect(snapshotCalls.length).toBeGreaterThan(0);
+    });
+
+    openFilterDrawer();
+    fireEvent.click(screen.getByRole('button', { name: 'Type' }));
+    expect(await screen.findByRole('button', { name: 'Festival' })).toBeInTheDocument();
+    const before = snapshotCalls.length;
+    fireEvent.click(screen.getByRole('button', { name: 'Public Service' }));
+    await waitFor(() => {
+      expect(snapshotCalls.length).toBeGreaterThan(before);
+    });
+    expect(JSON.stringify(snapshotCalls.at(-1))).toContain('PUBLIC_SERVICE');
   });
 
   it('refetches a fresh snapshot when filters change', async () => {
@@ -670,5 +707,20 @@ describe('FavoritesContent - Story 9.4a (AI filter expression wiring)', () => {
 
     const secondQuery = eventsCalls[eventsCalls.length - 1]?.query;
     expect(secondQuery).not.toEqual(firstQuery);
+  });
+
+  it('a favorite removed on Favorites reaches the frozen Discovery card (slice review C17 round 2, item 2)', async () => {
+    renderWithProviders();
+    await waitFor(() => expect(screen.getByText('Event evt-1')).toBeInTheDocument());
+    // A Discovery card of the same event, frozen for the visit (it never refetches): the favorite written on this page must reach it.
+    lastQueryClient!.setQueryData(['discovery', { viewer: 'u1', list: 'ANYTIME' }], {
+      pages: [{ events: { items: [{ id: 'evt-1', isFavorited: true, favoriteCount: 5 }] } }],
+      pageParams: [],
+    });
+    fireEvent.click(screen.getAllByRole('button', { name: /^Remove from Favorites/ })[0]);
+    await waitFor(() => {
+      const card = (lastQueryClient!.getQueryData(['discovery', { viewer: 'u1', list: 'ANYTIME' }]) as any).pages[0].events.items[0];
+      expect(card).toMatchObject({ isFavorited: false, favoriteCount: 4 });
+    });
   });
 });

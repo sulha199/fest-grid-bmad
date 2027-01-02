@@ -33,6 +33,20 @@ export interface EventCardLabels {
    * Absent: the card has no English text of its own for it and shows its normal date line.
    */
   dummyDateLabel?: (stage: string, date: string) => string | null;
+  /** Story 11.33 part B: the pill text while the month of a `month` row is running ("This month" / "Bulan ini"). Default: "This month". */
+  statusThisMonth?: string;
+  /**
+   * Story 11.33 part B: the short label of a `month` row ("May 2027 · date TBC" / "Mei 2027 · tgl menyusul"; a stage other than `event` and `other`
+   * puts its stage word first), resolved by the caller from its translations: `(stage, month)` where `month` is the short month and year for the locale.
+   * Absent: the card shows its normal date line.
+   */
+  monthDateLabel?: (stage: string, month: string) => string | null;
+  /** Story 11.33 part B: the full sentence read to a screen reader for a `month` row; `month` is the long month and year ("May 2027"). */
+  monthDateSentence?: (month: string) => string;
+  /** Story 15.8: the one item of the card's three-dot menu. Default: "Not interested". */
+  notInterestedMenuItem?: string;
+  /** Story 15.8: the accessible name of the card's three dots. Default: "More actions for this event". */
+  notInterestedCardMenuLabel?: string;
   /** TILL sub-badge (masonry variant) prefix, e.g. "till 6:00 PM" or bare "till". Default: "till". */
   tillLabel?: string;
   /**
@@ -109,6 +123,13 @@ export interface EventCardProps {
    */
   dummyDate?: { stage: string; day: string; lastDay: string } | null;
 
+  /**
+   * Story 11.33 part B: set when the displayed schedule is a `month` row (`getMonthDateParts` of `@festgrid/domain/events`; `EventListView` derives it):
+   * `month` is its first day (`YYYY-MM-01`), `lastDay` its last. While `labels.monthDateLabel` yields a label it replaces the date part of the mono line
+   * (before a dummy-date label) and the pill follows `getMonthRowStatus`. A `day` row passes nothing.
+   */
+  monthDate?: { stage: string; month: string; lastDay: string } | null;
+
   /** The stored card highlight (`events.highlight`, Story 11.13), shown whole in the card footer with an ellipsis when it does not fit. Absent: the footer shows only the arrow. */
   highlight?: string | null;
   /**
@@ -140,6 +161,12 @@ export interface EventCardProps {
   /** Callback when the favorite button is toggled. Must be provided to render the favorite control */
   onFavoriteToggle?: MouseEventHandler<HTMLButtonElement>;
 
+  /**
+   * Story 15.8 (UX "Not interested"): when given, the card draws three dots at the right of the status-pill row, a sibling of the card link, with one
+   * item (`labels.notInterestedMenuItem`). The caller decides who sees it (signed in, the default list, the server switch); absent: nothing is drawn.
+   */
+  onNotInterested?: () => void;
+
   /** Optional href to make the entire card a link */
   href?: string;
 
@@ -163,6 +190,21 @@ export interface EventCardProps {
 
   /** Caller-computed distance in kilometers from the viewer to this event (client-side geolocation math — EventCard performs no location/distance logic itself). The grid card shows it as text in the date row ("4.8 km") whenever it is a known, non-negative number. Omit/null when the viewer has not granted location permission. */
   distanceKm?: number | null;
+
+  /**
+   * Story 16.10 (owner 2026-12-30): the card sits under a day heading, so the date part of the mono line is the start time (in the schedule's
+   * zone; empty when there is none) instead of the date. A flagged dummy-date row shows its label in that place while the label is active, else
+   * nothing (never the stage date as a start time). The month label, the status pill and every other behaviour are unchanged.
+   */
+  startTimeOnly?: boolean;
+
+  /**
+   * Story 16.10 (review round 3): the clock this card reads for its status pill, its "till" line and the day arithmetic. A list that groups
+   * its cards by day (the Scout page) hands in the one `now` it grouped with, so the heading and the card share one INSTANT. Absent: the card
+   * reads its own `new Date()` once per render, as always. It fixes the instant only: the card still counts days in the event's own zone
+   * (`eventTimezone`), the heading in the viewer's zone, so the two can name different days for an event far from the viewer.
+   */
+  now?: Date;
 
   /** Accepted for callers, currently unused: the grid card no longer has a separate Nearby badge (the distance is plain text in the date row). */
   nearbyBadgeThreshold?: number;

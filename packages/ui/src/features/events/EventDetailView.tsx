@@ -1,13 +1,14 @@
 import React from 'react';
 import { ExternalLink, Info, Instagram, Phone, Link as LinkIcon } from 'lucide-react';
-import { isUnfilledValue, LOCATION_NOT_SPECIFIED } from '@festgrid/domain/events';
+import { isUnfilledValue, LOCATION_NOT_SPECIFIED, getMonthDateParts } from '@festgrid/domain/events';
 import { EventDetailViewProps, ScheduleDetail, EventDetailViewLabels, EventDetailViewRelatedEventGroup, EventDetailViewRelatedEvent } from './EventDetailView.types';
 import { EventDetailSkeleton } from './EventDetailSkeleton';
 import { EventTitleBlock } from './EventTitleBlock';
 import { EventHighlightCallout } from './EventHighlightCallout';
 import { EventScheduleTimeline } from './EventScheduleTimeline';
 import { EventSourcePosts } from './EventSourcePosts';
-import { computeRelatedEventDateBox, selectAndSortRelatedEvents } from './format-event-date';
+import { EventTiersSection } from './EventTiersSection';
+import { computeMonthDateBox, computeRelatedEventDateBox, selectAndSortRelatedEvents, formatScheduleDateRange, type EventStatusLabels } from './format-event-date';
 import { EventCardCompact } from './EventCardCompact';
 import { OVERLAY_MODAL_Z } from '../../core/overlay-z';
 import { useScopedTimezone } from '../../hooks/useScopedLocale';
@@ -50,6 +51,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
   schedules,
   location,
   locationKeywords,
+  locationCoordinates,
   types,
   categories,
   onTypeClick,
@@ -88,6 +90,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
   locale = 'en-US',
   labels,
   registrationContacts,
+  tiersSection,
   onAddToCalendar,
   addToCalendarDialog,
   endedNotice,
@@ -106,6 +109,10 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
   // Story 11.19: the stored placeholder ("Location not specified") is not a place: no address line, no map link, like a blank one.
   const hasEventLocation = !isUnfilledValue(location, [LOCATION_NOT_SPECIFIED]);
 
+  // Story 11.33 part B: a `month` row cannot be added (the API refuses it), so the dialog does not list it. Memoized: the dialog resets its ticks
+  // whenever this array changes, so a new array on every render would wipe them on any parent re-render while it is open.
+  const calendarSchedules = React.useMemo(() => schedules.filter((s) => s.datePrecision !== 'month'), [schedules]);
+
   if (loading) {
     return <EventDetailSkeleton label={labels.loadingText} />;
   }
@@ -119,49 +126,8 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
     );
   }
 
-  // Schedule dates/times are venue wall-clock values (`date` / `time` columns, e.g. "2026-10-12"
-  // and "19:00:00"), not instants. They are combined into one UTC-anchored Date and formatted
-  // with `timeZone: 'UTC'` so the browser's own timezone can neither shift the day nor invent a
-  // time of day for a date-only value.
-  const formatScheduleDate = (schedule: ScheduleDetail) => {
-    try {
-      const wallClockTime = /^(\d{1,2}):(\d{2})(?::\d{2})?$/;
-      const toWallClockDate = (date: string, time?: string | null): Date => {
-        const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(date) ? `${date}T00:00:00Z` : date);
-        const m = time ? wallClockTime.exec(time.trim()) : null;
-        if (m) {
-          d.setUTCHours(Number(m[1]), Number(m[2]), 0, 0);
-        }
-        return d;
-      };
-      const hasStartTime = !!schedule.eventStartTime && wallClockTime.test(schedule.eventStartTime.trim());
-      const hasEndTime = !!schedule.eventEndTime && wallClockTime.test(schedule.eventEndTime.trim());
-      const dateOptions: Intl.DateTimeFormatOptions = {
-        weekday: 'short',
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-        timeZone: 'UTC',
-      };
-      const timeOptions: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' };
+  const formatScheduleDate = (schedule: ScheduleDetail) => formatScheduleDateRange(schedule, locale);
 
-      const startDate = toWallClockDate(schedule.eventStartDate, schedule.eventStartTime);
-      let dateString = new Intl.DateTimeFormat(locale, hasStartTime ? { ...dateOptions, ...timeOptions } : dateOptions).format(startDate);
-
-      if (schedule.eventEndDate && schedule.eventEndDate !== schedule.eventStartDate) {
-        const endDate = toWallClockDate(schedule.eventEndDate, schedule.eventEndTime);
-        dateString += ` - ${new Intl.DateTimeFormat(locale, hasEndTime ? { ...dateOptions, ...timeOptions } : dateOptions).format(endDate)}`;
-      } else if (hasEndTime && hasStartTime) {
-        dateString += ` - ${new Intl.DateTimeFormat(locale, timeOptions).format(toWallClockDate(schedule.eventStartDate, schedule.eventEndTime))}`;
-      }
-      return dateString;
-    } catch {
-      // Fallback if date is invalid
-      return schedule.eventStartDate;
-    }
-  };
-
-  const hasHashtags = hashtags && hashtags.length > 0;
   const place = hasEventLocation ? location : null;
   const hasInformation = !!hasPrivateContact || !!contactInfo || (!!links && links.length > 0);
 
@@ -174,13 +140,14 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
         </p>
       )}
 
-      {/* Title block and hashtags (owner decision 2026-12-21, follows the prototype): the hashtag row sits directly under the title block, before the highlight and the About card. */}
+      {/* Title block. The hashtag chips left it on 2026-12-24 (owner request): they sit in the Sources section, under its header. */}
       <div className="flex flex-col gap-3.5">
         <EventTitleBlock
           eventName={eventName}
           place={place}
           placeKeywords={locationKeywords}
-          placeLabels={{ mapTrustLabel: labels.directionsTrustLine, newTabLabel: labels.linkOpensNewTabLabel }}
+          placeLabels={{ mapTrustLabel: labels.directionsTrustLine, newTabLabel: labels.linkOpensNewTabLabel, distanceFromYouLabel: labels.distanceFromYouLabel }}
+          placeCoordinate={locationCoordinates}
           categories={categories}
           types={types}
           onCategoryClick={onCategoryClick}
@@ -189,27 +156,6 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
           registrationChip={registrationChip}
           categoriesAndTypesAriaLabel={labels.categoriesAndTypesAriaLabel}
         />
-        {hasHashtags && (
-          <ul className="flex flex-wrap gap-x-1.5 gap-y-3" aria-label={labels.hashtagsListAriaLabel}>
-            {hashtags!.map((tag, idx) => (
-              <li key={`hashtag-${idx}`}>
-                {onHashtagClick ? (
-                  <button
-                    type="button"
-                    onClick={() => onHashtagClick(tag)}
-                    className="relative rounded-md border-2 border-ink bg-card px-2.5 py-0.5 font-mono text-[11px] font-bold text-foreground transition-[transform,background-color] hover:bg-brand hover:text-pastel-foreground motion-safe:hover:-translate-y-px after:absolute after:-inset-x-1 after:-inset-y-[11px] after:content-['']"
-                  >
-                    #{tag}
-                  </button>
-                ) : (
-                  <span className="inline-block rounded-md border-2 border-ink bg-card px-2.5 py-0.5 font-mono text-[11px] font-bold text-foreground">
-                    #{tag}
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
       </div>
 
       <EventHighlightCallout highlightEntries={highlightEntries} highlight={highlight} highlightItems={highlightItems} regionLabel={labels.highlightsHeading} />
@@ -226,6 +172,9 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
           </div>
         </section>
       )}
+
+      {/* Prices (Story 12.6 Part B, owner gate 2026-12-24): collapsed to two rows by default; nothing is drawn without tiers. */}
+      {tiersSection && <EventTiersSection {...tiersSection} />}
 
       {/* Information and files (PB6). The contact line (Story 3.6i: the private-contact fallback message takes precedence over a stored
           contactInfo value) is the first tile. Event links (Story 12.4 part B, AD-57): every link is a plain anchor to the first-party
@@ -315,6 +264,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
         schedules={schedules}
         labels={labels}
         place={place}
+        placeCoordinate={locationCoordinates}
         hasEventLocation={hasEventLocation}
         location={location}
         locationKeywords={locationKeywords}
@@ -352,6 +302,8 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
           instagramEmbedPending,
         }}
         onExpandPrimarySource={onExpandPrimarySource}
+        hashtags={hashtags}
+        onHashtagClick={onHashtagClick}
         labels={labels}
         locale={locale}
       />
@@ -397,6 +349,12 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                   group={group}
                   locale={locale}
                   seeAllLabel={labels.relatedEventsSeeAllLabel}
+                  cardLabels={labels.relatedCardLabels}
+                  monthStatusLabels={{
+                    statusUpcoming: labels.scheduleStatusMonthUpcoming,
+                    statusThisMonth: labels.scheduleStatusThisMonth,
+                    statusEnded: labels.scheduleStatusMonthEnded,
+                  }}
                   onRelatedEventClick={onRelatedEventClick}
                 />
               ))
@@ -408,7 +366,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
         <AddToCalendarDialog
           isOpen={addToCalendarDialog.open}
           onClose={() => addToCalendarDialog.onOpenChange(false)}
-          schedules={schedules}
+          schedules={calendarSchedules}
           labels={labels}
           onConfirm={onAddToCalendar}
           locale={locale}
@@ -425,6 +383,9 @@ interface RelatedEventsGroupSectionProps {
   group: EventDetailViewRelatedEventGroup;
   locale: string;
   seeAllLabel?: (count: number) => string;
+  /** Story 11.33: the pill words of a `month` row (the detail badge words, owner 2026-12-24). */
+  monthStatusLabels?: EventStatusLabels;
+  cardLabels?: EventDetailViewLabels['relatedCardLabels'];
   onRelatedEventClick?: (event: EventDetailViewRelatedEvent) => void;
 }
 
@@ -440,6 +401,8 @@ const RelatedEventsGroupSection: React.FC<RelatedEventsGroupSectionProps> = ({
   group,
   locale,
   seeAllLabel,
+  monthStatusLabels,
+  cardLabels,
   onRelatedEventClick,
 }) => {
   // Ended events are hidden and the rest ordered happening-now-first (see
@@ -480,7 +443,12 @@ const RelatedEventsGroupSection: React.FC<RelatedEventsGroupSectionProps> = ({
               </li>
             ))
           : visibleEvents.map((event) => {
-              const dateBoxContent = computeRelatedEventDateBox(
+              // Story 11.33 part B: a whole-month `month` row shows the month and year in the date box (never its first day as a day) and
+              // the month pill; a malformed one falls back to the normal box, as the card does.
+              const monthParts = getMonthDateParts({ datePrecision: event.datePrecision, eventStartDate: event.eventStartDate, eventEndDate: event.eventEndDate });
+              const monthBox = monthParts ? computeMonthDateBox(locale, monthParts.month) : null;
+              const monthDate = monthBox && monthParts ? { month: monthParts.month, lastDay: monthParts.lastDay } : null;
+              const dateBoxContent = monthBox ? { ...monthBox, tillLabel: '' } : computeRelatedEventDateBox(
                 locale,
                 undefined,
                 now,
@@ -488,9 +456,9 @@ const RelatedEventsGroupSection: React.FC<RelatedEventsGroupSectionProps> = ({
                 event.eventStartTime,
                 event.eventEndDate,
                 event.eventEndTime,
-                'till'
+                cardLabels?.tillLabel ?? 'till'
               );
-              const isMultiDayRun = (event.eventEndDate ?? event.eventStartDate) !== event.eventStartDate;
+              const isMultiDayRun = !monthDate && (event.eventEndDate ?? event.eventStartDate) !== event.eventStartDate;
 
               return (
                 <li key={event.id}>
@@ -506,12 +474,16 @@ const RelatedEventsGroupSection: React.FC<RelatedEventsGroupSectionProps> = ({
                     eventStartTime={event.eventStartTime}
                     eventEndDate={event.eventEndDate}
                     eventEndTime={event.eventEndTime}
+                    monthDate={monthDate}
+                    statusLabels={monthDate ? monthStatusLabels : cardLabels}
                     imageUrl={event.imageUrl || undefined}
                     imageFallbackUrl={event.imageFallbackUrl}
                     isFavorited={event.isFavorited}
                     favoriteCount={event.favoriteCount}
                     isAddedToCalendar={event.isAddedToCalendar}
                     applicableDaysOfWeek={event.applicableDaysOfWeek}
+                    dayOfWeekLabels={cardLabels?.dayOfWeekLabels}
+                    repeatBadgeAriaLabel={cardLabels?.repeatBadgeAriaLabel}
                     locale={locale}
                     timezone={undefined}
                     showArrow

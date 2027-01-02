@@ -5,25 +5,13 @@ import { EVENT_TIER_LABEL_MAX_LENGTH, captionStatesAmount, computeFromPrice, par
 import { guardScheduleStages, normalizeParticipationMode, normalizeRegistrationAudience } from './extraction-facts.js';
 import { normalizeLocationText } from './normalize-location-keywords.js';
 import type { GeminiEventPayload } from './types.js';
+import type { TierMergeCondition, TierMergeDecision, TierMergeGroupDecision } from './match-types.js';
 
 /**
  * Story 11.23 (AD-62, PRD 3.7 round 4): the tier merge, decided in code after the post-extraction call. Pure and dependency-free (other
  * domain modules only). It sees ONLY the events of the new extraction (existing events are never merged, FR142) and never mutates them.
  * A wrong merge hides an event, so when in doubt it does not merge.
  */
-
-/** The closed list of condition names the shadow log carries, in evaluation order (Story 11.24 reads these names). */
-export const TIER_MERGE_CONDITIONS = [
-  'fewer_than_two_events',
-  'no_shared_umbrella',
-  'contest_word',
-  'class_token',
-  'main_dates',
-  'place',
-  'half_rule',
-  'too_few_mergeable',
-] as const;
-export type TierMergeCondition = (typeof TIER_MERGE_CONDITIONS)[number];
 
 /** AD-62 rule 2: an event whose name holds one of these as a whole word never joins a merge. `race` is not one of them. */
 export const TIER_MERGE_CONTEST_WORDS = [
@@ -98,28 +86,6 @@ export interface TierMergeContext {
   caption?: string | null;
 }
 
-export interface TierMergeGroupDecision {
-  umbrella: string;
-  /** Indexes (into the events array) of the events sharing this umbrella. */
-  memberIndexes: number[];
-  /** Indexes that merge, in post order; empty when the group does not merge. */
-  mergedIndexes: number[];
-  outcome: 'merge' | 'no_merge';
-  failed: TierMergeCondition | null;
-}
-
-export interface TierMergeDecision {
-  outcome: 'merge' | 'no_merge';
-  failed: TierMergeCondition | null;
-  eventCount: number;
-  groups: TierMergeGroupDecision[];
-  mergingGroups: number;
-  mergedEvents: number;
-  half: { counted: number; total: number };
-  /** Counts by the mode the half rule saw (`none` for an event with no mode); only modes that occur. */
-  modeCounts: Array<{ mode: ParticipationModeValue | 'none'; count: number }>;
-}
-
 type Mode = ParticipationModeValue | null;
 
 function isVendorish(event: GeminiEventPayload): boolean {
@@ -145,7 +111,13 @@ interface MainRow {
 /** The main schedule through the AD-58 rule (`computeDisplayFlags` over the guarded stages); `null` when there is none or it has no start date. */
 function mainRowOf(event: GeminiEventPayload): MainRow | null {
   const schedules = Array.isArray(event.schedules) ? event.schedules : [];
-  const plain = schedules.map((s) => ({ title: s.title ?? null, startDate: s.eventStartDate ?? '', endDate: s.eventEndDate ?? null }));
+  const plain = schedules.map((s) => ({
+    title: s.title ?? null,
+    startDate: s.eventStartDate ?? '',
+    endDate: s.eventEndDate ?? null,
+    // Story 11.34: the precision the extraction carried, so rule 0 prefers a dated row over a month row of the same month.
+    datePrecision: s.datePrecision ?? undefined,
+  }));
   const guarded = guardScheduleStages(plain.map((row, i) => ({ ...row, stage: schedules[i].stage })));
   const flags = computeDisplayFlags({
     rows: plain.map((row, i) => ({ ...row, id: String(i), stage: guarded[i].stage })),

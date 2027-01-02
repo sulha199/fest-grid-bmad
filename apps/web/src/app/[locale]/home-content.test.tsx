@@ -1,11 +1,11 @@
 import '@testing-library/jest-dom/vitest';
 import React from 'react';
 import { render, screen, waitFor, cleanup, act, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { NextIntlClientProvider } from 'next-intl';
-import { ScopedLocaleProvider } from '@festgrid/ui';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import enMessages from '../../../locales/en.json';
 import idMessages from '../../../locales/id.json';
@@ -14,6 +14,17 @@ import { HomeContent, parseNearbyBadgeThreshold } from './home-content';
 import { openFilterDrawer } from '@/test-utils/filter-drawer';
 const mockRouterPush = vi.fn();
 const mockPosthogCapture = vi.fn();
+
+// Story 16.2: the card's row is picked in the VIEWER's zone (`viewerTimezone`), no longer in a scoped provider's zone. A test sets the zone here;
+// unset, the real hook answers (the runner's zone).
+const viewerZone = vi.hoisted(() => ({ value: undefined as string | undefined }));
+vi.mock('@/features/events/use-viewer-timezone', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/features/events/use-viewer-timezone')>();
+  return {
+    ...actual,
+    useViewerTimezoneState: () => (viewerZone.value ? { timezone: viewerZone.value, settled: true } : actual.useViewerTimezoneState()),
+  };
+});
 
 vi.mock('@/i18n/navigation', () => ({
   useRouter: () => ({
@@ -32,7 +43,21 @@ vi.mock('@festgrid/analytics', () => ({
   usePostHog: () => ({
     capture: mockPosthogCapture,
   }),
+  capturePostHogEvent: vi.fn(),
+  useFeatureFlagVariant: () => ({ settled: true, variant: null }),
 }));
+
+// Story 15.7: these tests are about the filtered list (the `['events', ...]` query, unchanged). The Discovery list has its own test file
+// (`home-content.discovery.test.tsx`).
+vi.mock('@/features/discovery/use-discovery-list-mode', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/discovery/use-discovery-list-mode')>()),
+  useDiscoveryListMode: () => ({ isDiscoveryList: false, list: 'ANYTIME' }),
+}));
+
+vi.mock('@/features/onboarding/use-has-api-key', () => ({
+  useApiKeyStatus: () => ({ hasApiKey: mockHasApiKey, isLoading: false }),
+}));
+let mockHasApiKey = false;
 
 let mockSession: any = null;
 vi.mock('@/components/providers/auth-session-provider', () => ({
@@ -183,6 +208,7 @@ afterEach(() => {
   mockRouterPush.mockReset();
   mockPosthogCapture.mockReset();
   mockSession = null;
+  mockHasApiKey = false;
   mockEventsItems = [
     {
       id: 'evt-1',
@@ -213,7 +239,8 @@ afterEach(() => {
 
 let lastQueryClient: QueryClient | undefined;
 
-function renderWithProviders(locale: 'en' | 'id' = 'en', cardTimezone?: string) {
+function renderWithProviders(locale: 'en' | 'id' = 'en', viewerTimezone?: string) {
+  viewerZone.value = viewerTimezone;
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: {
@@ -235,7 +262,7 @@ function renderWithProviders(locale: 'en' | 'id' = 'en', cardTimezone?: string) 
       </QueryClientProvider>
     </NextIntlClientProvider>
   );
-  return render(cardTimezone ? <ScopedLocaleProvider locale="en-US" timezone={cardTimezone}>{page}</ScopedLocaleProvider> : page);
+  return render(page);
 }
 
 describe('HomeContent', () => {
@@ -662,11 +689,11 @@ describe('HomeContent - Story 11.14 (distance from the displayed row)', () => {
     ];
   }
 
-  async function metaLineAt(instant: string, timezoneStatus: 'RESOLVED' | 'NEEDS_CLARIFICATION', cardTimezone?: string) {
+  async function metaLineAt(instant: string, timezoneStatus: 'RESOLVED' | 'NEEDS_CLARIFICATION', viewerTimezone?: string) {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(instant));
     mockFlaggedEvent(timezoneStatus);
-    const { container } = renderWithProviders('en', cardTimezone);
+    const { container } = renderWithProviders('en', viewerTimezone);
     await waitFor(() => {
       expect(screen.getByText('Flagged Event')).toBeInTheDocument();
     });
@@ -681,8 +708,9 @@ describe('HomeContent - Story 11.14 (distance from the displayed row)', () => {
     expect(await metaLineAt(instant, 'RESOLVED')).toBe(line);
   });
 
-  it('a row without a resolved zone is picked in the card zone, as the list picks it', async () => {
-    // Nov 7 in the card zone (UTC+14), still Nov 6 in the zone of the test runner.
+  it('a row without a resolved zone is picked in the viewer zone, as the list picks it', async () => {
+    // Story 16.2: this case used a scoped provider's zone; the list now takes the viewer's zone (`viewerTimezone`) from the page.
+    // Nov 7 in the viewer zone (UTC+14), still Nov 6 in the zone of the test runner.
     expect(await metaLineAt('2026-11-06T12:00:00Z', 'NEEDS_CLARIFICATION', 'Pacific/Kiritimati')).toBe('Nov 20 • 11 km');
   });
 });
@@ -785,5 +813,113 @@ describe('HomeContent - Story 9.4a (AI filter expression wiring)', () => {
 
     const secondQuery = mockRequestSpy.mock.calls[mockRequestSpy.mock.calls.length - 1][1].query;
     expect(secondQuery).not.toEqual(firstQuery);
+  });
+});
+
+describe('HomeContent - Story 11.28 (the three new values are offered)', () => {
+  async function openAccordion(user: ReturnType<typeof userEvent.setup>, name: RegExp) {
+    renderWithProviders();
+    await waitFor(() => expect(screen.getByText('Event Home 1')).toBeInTheDocument());
+    // The filters sit in the collapsed drawer of the discovery header.
+    await user.click(screen.getByTestId('filter-drawer-toggle'));
+    await user.click(screen.getByRole('button', { name }));
+  }
+
+  it('offers Activity, Parenting and Nature & Adventure next to the old values', async () => {
+    const user = userEvent.setup();
+    await openAccordion(user, /^Type/);
+    expect(await screen.findByText('Competition')).toBeInTheDocument();
+    expect(screen.getByText('Activity')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+
+    await user.click(screen.getByRole('button', { name: /^Category/ }));
+    expect(await screen.findByText('Family & Kids')).toBeInTheDocument();
+    expect(screen.getByText('Parenting')).toBeInTheDocument();
+    expect(screen.getByText('Nature & Adventure')).toBeInTheDocument();
+  });
+
+  // Story 11.40: the Story 11.39 web hold on PUBLIC_SERVICE is lifted; the type is offered and a pick reaches the query.
+  it('offers Public Service as a type', async () => {
+    const user = userEvent.setup();
+    await openAccordion(user, /^Type/);
+    expect(await screen.findByText('Competition')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Public Service' })).toBeInTheDocument();
+  });
+
+  it('picking the type Public Service reaches the query as PUBLIC_SERVICE', async () => {
+    const user = userEvent.setup();
+    await openAccordion(user, /^Type/);
+    mockRequestSpy.mockClear();
+    await user.click(await screen.findByRole('button', { name: 'Public Service' }));
+    await waitFor(() => expect(JSON.stringify(mockRequestSpy.mock.calls.at(-1)?.[1]?.query)).toContain('PUBLIC_SERVICE'));
+  });
+
+  it('picking the type Activity reaches the query', async () => {
+    const user = userEvent.setup();
+    await openAccordion(user, /^Type/);
+    mockRequestSpy.mockClear();
+    await user.click(await screen.findByRole('button', { name: 'Activity' }));
+    await waitFor(() => expect(JSON.stringify(mockRequestSpy.mock.calls.at(-1)?.[1]?.query)).toContain('ACTIVITY'));
+  });
+
+  it.each([
+    ['Parenting', 'PARENTING'],
+    ['Nature & Adventure', 'NATURE_AND_ADVENTURE'],
+  ])('picking the category %s reaches the query', async (label, value) => {
+    const user = userEvent.setup();
+    await openAccordion(user, /^Category/);
+    mockRequestSpy.mockClear();
+    await user.click(await screen.findByRole('button', { name: label }));
+    await waitFor(() => expect(JSON.stringify(mockRequestSpy.mock.calls.at(-1)?.[1]?.query)).toContain(value));
+  });
+});
+
+describe('HomeContent - Story 11.40 (a Public Service event is shown mixed with the others)', () => {
+  const eventAt = (n: number, types: string[]) => ({
+    id: `evt-mixed-${n}`,
+    eventName: `Fictional Mixed Event ${n}`,
+    slug: `fictional-mixed-event-${n}`,
+    isFavorited: false,
+    imageUrl: null,
+    location: 'Location 1',
+    types,
+    categories: ['MUSIC'],
+    schedules: [
+      { id: `evt-mixed-${n}-schedule`, isMainSchedule: true, eventStartDate: new Date('2026-08-12T12:00:00Z').toISOString(), ticketPrice: '100' },
+    ],
+  });
+
+  it('renders it as an ordinary card at its returned position, with no default condition that would exclude it', async () => {
+    mockEventsItems = [eventAt(1, ['FESTIVAL']), eventAt(2, ['PUBLIC_SERVICE']), eventAt(3, ['WORKSHOP'])];
+    renderWithProviders();
+    await waitFor(() => expect(screen.getByText('Fictional Mixed Event 2')).toBeInTheDocument());
+
+    const titles = ['Fictional Mixed Event 1', 'Fictional Mixed Event 2', 'Fictional Mixed Event 3'].map((name) => screen.getByText(name));
+    expect(titles[0].compareDocumentPosition(titles[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(titles[1].compareDocumentPosition(titles[2]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Same card markup as its neighbours: each title sits in an article card, and the cards are three distinct elements.
+    const cards = titles.map((title) => title.closest('article'));
+    expect(cards.every((card) => card !== null)).toBe(true);
+    expect(new Set(cards).size).toBe(3);
+
+    const listCall = mockRequestSpy.mock.calls.find((args: any[]) => args[1]?.timezone);
+    const serialized = JSON.stringify(listCall?.[1]);
+    expect(serialized).toContain('"timezone"');
+    expect(serialized).not.toContain('PUBLIC_SERVICE');
+    expect(serialized).not.toContain('"types"');
+    expect(serialized).not.toContain('"categories"');
+  });
+});
+
+describe('HomeContent - Story 11.28 (the AI button says coming soon)', () => {
+  it('shows the message on click and sends no resolvePromptToEventFilter request', async () => {
+    mockHasApiKey = true;
+    const user = userEvent.setup();
+    renderWithProviders();
+    await waitFor(() => expect(screen.getByText('Event Home 1')).toBeInTheDocument());
+    await user.click(screen.getByTestId('filter-drawer-toggle'));
+    await user.click(screen.getByRole('button', { name: 'Filter with AI' }));
+    expect(await screen.findByText('AI filters are coming soon.')).toBeInTheDocument();
+    expect(mockRequestSpy.mock.calls.some((args: any[]) => /resolvePromptToEventFilter/.test(String(args[0])))).toBe(false);
   });
 });

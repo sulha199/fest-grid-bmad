@@ -17,5 +17,7 @@ export interface RegistrationSheetProps {
   loading?: boolean;
   /** Already ordered by the caller (the domain ordering rule, packages/domain). */
   rows: readonly RegistrationOptionRowProps[];
+  /** Story 12.6 Part B: "From Rp 50,000" (the API's `fromPrice`, formatted by the caller); shown under the title. Null or absent: no line. */
+  fromPriceText?: string | null;
   labels: RegistrationSheetLabels;
 }

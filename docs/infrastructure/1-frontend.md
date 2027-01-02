@@ -5,6 +5,10 @@
 *   **Reasoning:** Vercel is the ideal platform for your React frontend. It offers a seamless Git-based workflow, automatic deployments, a global CDN, and a generous free tier that is perfect for a project like yours.
 
 
+## Which branches deploy
+
+Vercel deploys only `master` (production) and branches whose name ends in `-preview` (`git.deploymentEnabled` in `apps/web/vercel.json`), because the Hobby plan allows 100 deployments a day and a build skipped by the Ignored Build Step still counts. To get previews, end the branch name with `-preview`. A commit already pushed to another branch deploys nothing when it is pushed again. The rule for agents is section 7 of `CLAUDE.md`.
+
 ## Web and API deploy order
 
 Vercel deploys the web from Git on its own, and `deploy-infrastructure` (AWS) runs only after `ci`, `e2e` and `db-migrate` on a push to master, so the web is live about 2.5 to 3 minutes before the API. GraphQL rejects a whole document that names an unknown field or argument, so in that window a page whose query reads something the live API does not serve yet breaks (PR #293 broke for 2m41s).

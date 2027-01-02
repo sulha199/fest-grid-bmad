@@ -62,6 +62,7 @@ export function parseAmount(text: string): number | null {
 export const TYPE_RULES = {
   PROMOTION: { ladder: ['promo', 'priceHook', 'prize', 'inclusions', 'free', 'performers'], people: 'Bintang tamu', free: 'Gratis', includes: 'Gratis', prizeRank: { ITEM: 3, MONEY: 2, DOORPRIZE: 3 } },
   COMPETITION: { ladder: ['prize', 'free', 'inclusions', 'promo'], people: 'Juri', free: 'Pendaftaran gratis', includes: 'Peserta dapat', skipCommonPerks: true, prizeRank: { MONEY: 4, ITEM: 3, SCHOLARSHIP: 3 } },
+  ACTIVITY: { ladder: ['inclusions', 'prize', 'free', 'promo', 'performers'], people: 'Bersama', free: 'Gratis', includes: 'Peserta dapat', prizeRank: { DOORPRIZE: 4, ITEM: 3, MONEY: 2 } },
   PERFORMANCE: { ladder: ['performers', 'promo', 'free', 'prize', 'inclusions'], people: 'Penampil', free: 'Gratis masuk', includes: 'Termasuk', prizeRank: { MONEY: 2, ITEM: 2, DOORPRIZE: 3 } },
   SEMINAR: { ladder: ['performers', 'inclusions', 'free', 'promo', 'prize'], people: 'Pembicara', free: 'Gratis', includes: 'Dapat', prizeRank: { CERTIFICATE: 3, SCHOLARSHIP: 3, ITEM: 2, DOORPRIZE: 2, MONEY: 1 } },
   WORKSHOP: { ladder: ['inclusions', 'performers', 'free', 'promo', 'prize'], people: 'Instruktur', free: 'Gratis', includes: 'Sudah termasuk', prizeRank: { CERTIFICATE: 3, ITEM: 2, DOORPRIZE: 2 } },
@@ -71,13 +72,15 @@ export const TYPE_RULES = {
   MARKET: { ladder: ['free', 'promo', 'prize', 'performers', 'inclusions'], people: 'Hiburan', free: 'Gratis masuk', includes: 'Termasuk', prizeRank: { DOORPRIZE: 4, ITEM: 3, MONEY: 2 } },
   CIVIC: { ladder: ['free', 'performers', 'inclusions'], people: 'Narasumber', free: 'Gratis', includes: 'Dapat', prizeRank: {} },
   GATHERING: { ladder: ['free', 'performers', 'prize', 'promo', 'inclusions'], people: 'Bersama', free: 'Gratis masuk', includes: 'Termasuk', prizeRank: { DOORPRIZE: 4, ITEM: 3, MONEY: 2 } },
+  // Story 11.39 (owner, 2026-12-27, gate A-1): a notice of a public service. No prize headlines it; "Pelaksana" (organiser) replaces the performers copy.
+  PUBLIC_SERVICE: { ladder: ['free', 'inclusions'], people: 'Pelaksana', free: 'Gratis', includes: 'Termasuk', prizeRank: {} },
   OTHER: { ladder: ['prize', 'promo', 'performers', 'free', 'inclusions'], people: 'Penampil', free: 'Gratis', includes: 'Termasuk', prizeRank: { MONEY: 4, ITEM: 3, SCHOLARSHIP: 3, DOORPRIZE: 2, CERTIFICATE: 1 } },
 } as const satisfies Record<string, TypeRule>;
 
 export type HighlightRuleType = keyof typeof TYPE_RULES;
 
 /** First of these present in an event's types decides its rule row (an event can carry several types). */
-export const TYPE_PRECEDENCE: readonly HighlightRuleType[] = ['PROMOTION', 'COMPETITION', 'PERFORMANCE', 'SEMINAR', 'WORKSHOP', 'FUNDRAISER', 'FESTIVAL', 'EXHIBITION', 'MARKET', 'CIVIC', 'GATHERING', 'OTHER'];
+export const TYPE_PRECEDENCE: readonly HighlightRuleType[] = ['PROMOTION', 'COMPETITION', 'ACTIVITY', 'PERFORMANCE', 'SEMINAR', 'WORKSHOP', 'FUNDRAISER', 'FESTIVAL', 'EXHIBITION', 'MARKET', 'CIVIC', 'GATHERING', 'PUBLIC_SERVICE', 'OTHER'];
 
 export function ruleTypeOf(types: readonly string[]): HighlightRuleType {
   return TYPE_PRECEDENCE.find((t) => types.includes(t)) ?? 'OTHER';

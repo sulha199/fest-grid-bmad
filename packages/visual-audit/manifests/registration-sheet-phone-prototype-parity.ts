@@ -22,6 +22,9 @@ function documentTemplate(dark: boolean) {
     `<body class="bg-background text-foreground font-sans" style="margin:0"><div>${bodyHtml}</div></body></html>`;
 }
 
+/** Story 12.6 Part B: the sheet header's "Mulai dari" line, fictional price (the frames draw "Mulai dari Rp 25.000"). */
+const FROM_PRICE_TEXT = 'Mulai dari Rp 25.000';
+
 const LABELS = {
   registrationSheetTitle: 'Pilih pendaftaran',
   registrationSheetDescription: 'Pilih salah satu pendaftaran.',
@@ -81,7 +84,7 @@ const SHELL: PrototypeParityRule['anchors'] = [
   { name: 'handle-bar', selector: '[data-sheet-handle] > div', referenceSelector: '#sheetDragHandle > div', properties: ['background-color', 'border-top-left-radius'] },
   { name: 'header', selector: '[data-sheet-header]', referenceSelector: '#sheetDragHandle + div', properties: [...SKIN, ...PAD, 'justify-content', 'align-items'] },
   { name: 'title', selector: '[data-sheet-header] h2', referenceSelector: '#sheetTitle', measure: 'text', compareBox: ['y', 'height'], properties: TEXT },
-  { name: 'subtitle', selector: '[data-sheet-header] .font-mono', referenceSelector: '#sheetSubtitle', properties: [] },
+  { name: 'subtitle', selector: '[data-sheet-header] [data-from-price]', referenceSelector: '#sheetSubtitle', measure: 'text', compareBox: ['y', 'height'], properties: [...TEXT, 'font-family'] },
   { name: 'close', selector: '[data-sheet-header] button', referenceSelector: '#sheetDragHandle + div > button', properties: SKIN },
   { name: 'body', selector: '[data-sheet-body]', referenceSelector: '#sheetBody', properties: PAD },
 ];
@@ -133,7 +136,7 @@ export const PHONE_VARIANTS: PhoneVariant[] = [
 ];
 
 export function buildRegistrationSheetPhoneEntry(v: PhoneVariant, acceptedDeviations: PrototypeParityRule['acceptedDeviations'] = []): ManifestEntry {
-  const props = { labels: LABELS, loading: v.loading ?? false, rows: v.rows.map((spec, i) => rowProps(spec, i + 1)) };
+  const props = { labels: LABELS, fromPriceText: FROM_PRICE_TEXT, loading: v.loading ?? false, rows: v.rows.map((spec, i) => rowProps(spec, i + 1)) };
   const shell = v.layout === 'dialog' ? SHELL.filter((a) => !a.name.startsWith('handle')) : SHELL;
   const anchors = v.loading ? [...shell, ...loadingAnchors()] : [...shell, ...v.rows.flatMap((spec, i) => rowAnchors(i + 1, spec))];
   const viewport = v.viewport ?? { width: 390, height: 844 };

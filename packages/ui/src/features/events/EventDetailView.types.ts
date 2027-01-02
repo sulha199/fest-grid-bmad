@@ -1,5 +1,7 @@
 import type { Ref, RefObject, ReactNode } from 'react';
+import type { EventTiersSectionProps } from './EventTiersSection.types';
 import type { DayOfWeek as DomainDayOfWeek } from '@festgrid/domain/events';
+import type { EventStatusLabels } from './format-event-date';
 
 /**
  * One organizer link of an event as the page may know it (Story 12.4 part B, AD-57 Rule 3): an opaque public id, the safe label and the
@@ -44,6 +46,8 @@ export interface ScheduleDetail {
   displayStartDate?: string | null;
   displayEndDate?: string | null;
   displayIsDummy?: boolean | null;
+  /** Story 11.33 part B: `day` or `month` (absent means `day`). A `month` row shows the sentence and has no calendar toggle. */
+  datePrecision?: string | null;
 }
 
 /**
@@ -87,6 +91,8 @@ export interface EventDetailViewLabels {
   linkOpensNewTabLabel: string;
   /** "Opens Google Maps": part of the place chip link's accessible name (the same text as the action bar's Directions trust line). */
   directionsTrustLine: string;
+  /** "from your location": follows a place pill's distance in its accessible name ("2,4 km from your location"). Optional: without it the distance is still shown, but not spoken with the words. */
+  distanceFromYouLabel?: string;
   /** Link text when an event link has neither a label nor a host (Story 12.4 part B). English default "Event link". */
   linkFallbackLabel: string;
   today?: string;
@@ -103,6 +109,12 @@ export interface EventDetailViewLabels {
   relatedEventsSeeAllLabel?: (count: number) => string;
   /** `aria-label` for the Related Events section's wrapper region. */
   relatedEventsSectionAriaLabel?: string;
+  /** The status pill words, the TILL tag and the repeat badge words of the related-event cards' day rows (BUG-261224-wu4), resolved by the caller. Absent: the compact card's English defaults. */
+  relatedCardLabels?: EventStatusLabels & {
+    tillLabel?: string;
+    dayOfWeekLabels?: Partial<Record<DomainDayOfWeek, string>>;
+    repeatBadgeAriaLabel?: (dayLabels: string[]) => string;
+  };
 
   // Story 11.25 (PB1 to PB9): the page body. Every visible word is REQUIRED and resolved by the caller (no English fallback in the components: RTL / i18n rule); `stageLabels` and `dummyDateSentence` stay optional because their absence has a defined non-text behaviour.
   highlightsHeading: string;
@@ -119,6 +131,12 @@ export interface EventDetailViewLabels {
   scheduleStatusNow: string;
   scheduleStatusUpcoming: string;
   scheduleStatusEnded: string;
+  /** Story 11.33 part B: the badge words of a `month` row (owner, 2026-12-24: the card words). Each falls back to the plain badge word when absent. */
+  scheduleStatusThisMonth?: string;
+  scheduleStatusMonthUpcoming?: string;
+  scheduleStatusMonthEnded?: string;
+  /** Story 11.33 part B: the full sentence of a `month` row ("The exact date has not been announced; planned for May 2027."); `month` is the long month and year. Absent: a `month` row shows its normal date line. */
+  monthDateSentence?: (month: string) => string;
   /** The visible word on the per-schedule calendar toggle ("Remind me" / "Ingatkan", 10 px by rule A-11); the accessible name is "{word}: {addToCalendarButtonLabel}". */
   scheduleRemindLabel: string;
   /** Stage labels by the stored `stage`; `other` has none. */
@@ -198,6 +216,8 @@ export interface EventDetailViewRelatedEvent {
   favoriteCount?: number;
   isAddedToCalendar?: boolean;
   isMainSchedule: boolean;
+  /** Story 11.33: `month` when the date is only a month (the compact card then shows the month and year, never a day, and never reads live). Absent means `day`. */
+  datePrecision?: string | null;
   eventStartDate: string;
   eventStartTime?: string | null;
   eventEndDate?: string | null;
@@ -241,6 +261,8 @@ export interface EventDetailViewProps {
   location: string;
   /** Event-level place-name keywords; used when a schedule has none. */
   locationKeywords?: string[] | null;
+  /** Owner request 2026-12-24: the coordinate of the event's own place (the title block pill and the schedule heading chip show the distance to it). `null` or omitted: those pills show no distance. */
+  locationCoordinates?: { lat: number; lng: number } | null;
   
   // Optional meta
   types?: EventDetailViewTagOption[];
@@ -325,6 +347,8 @@ export interface EventDetailViewProps {
   labels: EventDetailViewLabels;
   /** Story 12.10 part B: the "Contact the organizer" section, rendered after "Information and files". No hook inside the view. */
   registrationContacts?: ReactNode;
+  /** Story 12.6 Part B: the "Harga" section (between "About" and "Information and files"); omitted or an empty `rows` draws nothing. */
+  tiersSection?: EventTiersSectionProps | null;
 
   // Handlers (AC11)
   isAddedToCalendar?: boolean;

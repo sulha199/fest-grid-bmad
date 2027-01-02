@@ -680,7 +680,8 @@ describe('EventDetailView', () => {
       const ref = React.useRef<HTMLButtonElement>(null);
       return (
         <>
-          <button type="button" data-event-actions-menu="" aria-label="Kebab" />
+          <button type="button" data-event-actions-menu="" aria-label="List card dots behind the modal" />
+          <button type="button" data-event-detail-menu="" aria-label="Kebab" />
           {!openerGone && (
             <button ref={ref} type="button" onClick={() => setOpen(true)}>
               Open calendar dialog
@@ -696,7 +697,7 @@ describe('EventDetailView', () => {
               open,
               onOpenChange: setOpen,
               triggerRef: ref,
-              getFallbackFocus: () => document.querySelector<HTMLElement>('[data-event-actions-menu]'),
+              getFallbackFocus: () => document.querySelector<HTMLElement>('[data-event-detail-menu]'),
             }}
           />
         </>
@@ -1121,6 +1122,8 @@ describe('EventDetailView', () => {
         <EventDetailView
           {...fullProps}
           coauthors={[coauthor1, coauthor2]}
+          onSubscribeToCoauthor={vi.fn()}
+          onUnsubscribeFromCoauthor={vi.fn()}
           labels={{ ...fullProps.labels, coauthorsListAriaLabel: 'Co-authors' }}
         />
       );
@@ -1128,6 +1131,22 @@ describe('EventDetailView', () => {
       const list = screen.getByRole('list', { name: 'Co-authors' });
       const toggles = within(list).getAllByTestId('subscribe-toggle');
       expect(toggles).toHaveLength(2);
+    });
+
+    it('shows a viewer who may not follow every co-author, with a toggle only where they already follow', () => {
+      render(
+        <EventDetailView
+          {...fullProps}
+          coauthors={[coauthor1, coauthor2]}
+          onUnsubscribeFromCoauthor={vi.fn()}
+          labels={{ ...fullProps.labels, coauthorsListAriaLabel: 'Co-authors' }}
+        />
+      );
+
+      const items = within(screen.getByRole('list', { name: 'Co-authors' })).getAllByRole('listitem');
+      expect(within(items[0]).getByText('Coauthor One')).toBeInTheDocument();
+      expect(within(items[0]).queryByTestId('subscribe-toggle')).not.toBeInTheDocument();
+      expect(within(items[1]).getByTestId('subscribe-toggle')).toBeInTheDocument();
     });
 
     it('renders nothing when coauthors is empty/absent (no empty-state placeholder)', () => {
@@ -1145,6 +1164,8 @@ describe('EventDetailView', () => {
         <EventDetailView
           {...fullProps}
           coauthors={[coauthor1, { ...coauthor2, isTogglePending: true }]}
+          onSubscribeToCoauthor={vi.fn()}
+          onUnsubscribeFromCoauthor={vi.fn()}
           labels={{ ...fullProps.labels, coauthorsListAriaLabel: 'Co-authors' }}
         />
       );
@@ -1264,6 +1285,8 @@ describe('EventDetailView', () => {
           {...fullProps}
           sourcePosts={[primaryPost]}
           coauthors={[primaryCoauthor]}
+          onSubscribeToCoauthor={vi.fn()}
+          onUnsubscribeFromCoauthor={vi.fn()}
           labels={{ ...fullProps.labels, coauthorsListAriaLabel: 'Co-authors' }}
         />
       );
@@ -1310,6 +1333,8 @@ describe('EventDetailView', () => {
           {...fullProps}
           sourcePosts={[primaryPost, manualPostEarly, manualPostLate]}
           coauthors={[]}
+          onSubscribeToCoauthor={vi.fn()}
+          onUnsubscribeFromCoauthor={vi.fn()}
           labels={{ ...fullProps.labels, coauthorsListAriaLabel: 'Co-authors', sourcePostsPrimaryLabel: 'Primary' }}
         />
       );
@@ -1568,3 +1593,161 @@ function DialogHarness(props: React.ComponentProps<typeof EventDetailView>) {
     </>
   );
 }
+
+// Story 11.33 part B: the add-to-calendar dialog does not list a `month` row (the API refuses its id).
+describe('EventDetailView add-to-calendar dialog and month rows (Story 11.33 part B)', () => {
+  afterEach(() => {
+    cleanup();
+  });
+  it('lists the day rows and leaves the month row out', () => {
+    render(
+      <EventDetailView
+        eventName="Fictional Fest"
+        location="Fictional Hall"
+        schedules={[
+          { id: 'day-1', eventStartDate: '2027-05-10', title: 'Day row', datePrecision: 'day' },
+          { id: 'month-1', eventStartDate: '2027-05-01', eventEndDate: '2027-05-31', title: 'Month row', datePrecision: 'month' },
+        ]}
+        labels={{ ...bodyTestLabels, addToCalendarDialogTitle: 'Select Schedules', addToCalendarConfirmLabel: 'Confirm', addToCalendarCancelLabel: 'Cancel', defaultScheduleTitle: 'Schedule' } as never}
+        onAddToCalendar={vi.fn()}
+        addToCalendarDialog={{ open: true, onOpenChange: vi.fn() }}
+      />,
+    );
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('Day row')).toBeInTheDocument();
+    expect(within(dialog).queryByText('Month row')).toBeNull();
+  });
+
+  it('keeps the ticks when the parent re-renders while the dialog is open (the filtered list is memoized)', () => {
+    const schedules = [
+      { id: 'day-1', eventStartDate: '2027-05-10', title: 'Day row', datePrecision: 'day' },
+      { id: 'day-2', eventStartDate: '2027-05-12', title: 'Second row', datePrecision: 'day' },
+      { id: 'month-1', eventStartDate: '2027-05-01', eventEndDate: '2027-05-31', title: 'Month row', datePrecision: 'month' },
+    ] as never;
+    const labels = { ...bodyTestLabels, addToCalendarDialogTitle: 'Select Schedules', addToCalendarConfirmLabel: 'Confirm', addToCalendarCancelLabel: 'Cancel', defaultScheduleTitle: 'Schedule' } as never;
+    const view = (eventName: string) => (
+      <EventDetailView
+        eventName={eventName}
+        location="Fictional Hall"
+        schedules={schedules}
+        labels={labels}
+        onAddToCalendar={vi.fn()}
+        addToCalendarDialog={{ open: true, onOpenChange: vi.fn() }}
+      />
+    );
+    const { rerender } = render(view('Fictional Fest'));
+    const box = within(screen.getByRole('dialog')).getAllByRole('checkbox')[0];
+    fireEvent.click(box);
+    expect(within(screen.getByRole('dialog')).getAllByRole('checkbox')[0]).toBeChecked();
+    rerender(view('Fictional Fest, renamed'));
+    expect(within(screen.getByRole('dialog')).getAllByRole('checkbox')[0]).toBeChecked();
+  });
+});
+
+// Story 11.33 part B review: the related-events compact card never prints the first day of a month as a day and never reads live.
+describe('EventDetailView related events and month rows (Story 11.33 part B review)', () => {
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+  const month = { id: 'ev-m', slug: 'ev-m', eventName: 'Month Event', isMainSchedule: true, datePrecision: 'month', eventStartDate: '2027-05-01', eventEndDate: '2027-05-31' };
+  const day = { id: 'ev-d', slug: 'ev-d', eventName: 'Day Event', isMainSchedule: true, eventStartDate: '2027-05-01', eventEndDate: '2027-05-31' };
+  const labels = {
+    ...bodyTestLabels,
+    scheduleStatusThisMonth: 'This month',
+    scheduleStatusMonthUpcoming: 'Upcoming',
+    scheduleStatusMonthEnded: 'Ended',
+  } as never;
+  const renderRelated = (events: object[]) =>
+    render(
+      <EventDetailView
+        eventName="Fictional Fest"
+        location="Fictional Hall"
+        schedules={[]}
+        labels={labels}
+        locale="en-US"
+        relatedEventGroups={[{ postId: 'p1', accountLabel: 'Events from Acme', events: events as never, totalCount: events.length }]}
+      />,
+    );
+
+  it('shows the month and year in the date box and "This month" during the month, not a day or a live status', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-05-10T10:00:00Z'));
+    renderRelated([month]);
+    const card = screen.getByTestId('event-card-compact');
+    expect(within(card).getByText('May')).toBeInTheDocument();
+    expect(within(card).getByText('2027')).toBeInTheDocument();
+    expect(within(card).queryByText('1')).toBeNull();
+    expect(within(card).getByText('This month')).toBeInTheDocument();
+    expect(within(card).queryByText(/Ends|Happening|Today/i)).toBeNull();
+  });
+
+  it('reads Upcoming the day before the month and Ended the day after its last day', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-04-30T10:00:00Z'));
+    const { unmount } = renderRelated([month]);
+    expect(screen.getByText('Upcoming')).toBeInTheDocument();
+    unmount();
+    // After the last day the related list hides the row (ended), so the pill is not reachable here: the card test pins "Ended".
+    vi.setSystemTime(new Date('2027-06-01T10:00:00Z'));
+    renderRelated([month]);
+    expect(screen.queryByTestId('event-card-compact')).toBeNull();
+  });
+
+  it('a month row never sorts as happening now: a day event that started earlier comes first, a day row is unchanged', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-05-10T10:00:00Z'));
+    const running = { ...day, id: 'ev-r', slug: 'ev-r', eventName: 'Running Event', eventStartDate: '2027-05-08', eventEndDate: '2027-05-20' };
+    renderRelated([month, running]);
+    const names = screen.getAllByTestId('event-card-compact').map((c) => c.textContent ?? '');
+    expect(names[0]).toContain('Running Event');
+    expect(names[1]).toContain('Month Event');
+  });
+
+  it('a day row with the same dates keeps its date box and live status (unchanged)', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-05-10T10:00:00Z'));
+    renderRelated([day]);
+    const card = screen.getByTestId('event-card-compact');
+    expect(within(card).queryByText('2027')).toBeNull();
+    expect(within(card).queryByText('This month')).toBeNull();
+  });
+
+  it('a malformed month row (not one whole month) falls back to the normal box', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-05-10T10:00:00Z'));
+    renderRelated([{ ...month, eventEndDate: '2027-05-28' }]);
+    expect(within(screen.getByTestId('event-card-compact')).queryByText('This month')).toBeNull();
+  });
+});
+
+// BUG-261224-wu4: the related-event cards of a day row take the caller's words, not the compact card's English defaults.
+describe('EventDetailView related events: localized words of day rows', () => {
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+  const future = { id: 'ev-f', slug: 'ev-f', eventName: 'Future Event', isMainSchedule: true, eventStartDate: '2027-05-08' };
+  const running = { id: 'ev-r', slug: 'ev-r', eventName: 'Running Event', isMainSchedule: true, eventStartDate: '2027-04-28', eventEndDate: '2027-05-20', applicableDaysOfWeek: ['MON'] };
+
+  it('shows the Indonesian status words and TILL tag it is given', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-05-01T10:00:00Z'));
+    render(
+      <EventDetailView
+        eventName="Fictional Fest"
+        location="Fictional Hall"
+        schedules={[]}
+        labels={{ ...bodyTestLabels, relatedCardLabels: { tillLabel: 's.d.', statusInDays: '{n} hari lagi', statusHappeningNow: 'Hari ini', dayOfWeekLabels: { MON: 'Senin' }, repeatBadgeAriaLabel: (days: string[]) => `Berulang setiap ${days.join(', ')}` } } as never}
+        locale="id-ID"
+        relatedEventGroups={[{ postId: 'p1', accountLabel: 'Events from Acme', events: [future, running] as never, totalCount: 2 }]}
+      />,
+    );
+    expect(screen.getByText(/hari lagi/)).toBeInTheDocument();
+    expect(screen.getByText('s.d.')).toBeInTheDocument();
+    expect(screen.getByText('Hari ini')).toBeInTheDocument();
+    expect(screen.getByLabelText('Berulang setiap Senin')).toBeInTheDocument();
+    expect(screen.queryByText(/^In \d+ days$|^till$|^Now$/i)).toBeNull();
+  });
+});
+

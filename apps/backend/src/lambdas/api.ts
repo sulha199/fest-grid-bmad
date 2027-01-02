@@ -1,8 +1,12 @@
 import { buildServer } from '../server.js';
 import { beginRequest, endRequest, startWatchdog } from '../lib/observability/request-tracker.js';
+import { beginPortInvocation, flushPortComparisons } from '../lib/ports/remote.js';
 import type { APIGatewayProxyEvent, APIGatewayProxyResult, Context } from 'aws-lambda';
 
 const yogaServer = buildServer();
+
+// How long all remote port calls of one request may wait together: the request has about 28 s.
+const PORT_CALL_BUDGET_MS = 8_000;
 
 export const handler = async (
   event: APIGatewayProxyEvent,
@@ -22,6 +26,7 @@ export const handler = async (
 
   const tracked = beginRequest(context.awsRequestId);
   const stopWatchdog = startWatchdog(tracked, context.getRemainingTimeInMillis?.() ?? NaN);
+  beginPortInvocation({ fn: 'api', context, budgetMs: PORT_CALL_BUDGET_MS });
   try {
     const response = await yogaServer.handleRequest(request, { event, context } as any);
 
@@ -36,6 +41,7 @@ export const handler = async (
       body: await response.text(),
     };
   } finally {
+    await flushPortComparisons();
     stopWatchdog();
     endRequest(tracked);
   }

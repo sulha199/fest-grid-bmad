@@ -134,8 +134,8 @@ wording, including the 40-character rule of input sections 2 and 8). Status stay
    4.4, Stories 11.3, 11.7 and 11.14, decision 3, handoff F, backlog note). Removing academic degrees after the
    first comma of a name stays. The production code has no highlight column and no length limit today (checked,
    read only); the limit lives only in the POC composer (`MAX = 40` in `compose-highlight.mjs`), so Story 11.7
-   ports the composer **without** it. The 0.86 composer precision was measured with the length rule: the first
-   release with this change sets a new baseline (A4, Story 11.2).
+   ports the composer **without** it. The first release with this change sets a new
+   baseline (A4, Story 11.2).
 2. **Dummy dates, option A (Q2):** `display_is_dummy` = flagged and stage neither `event` nor `other`; the card
    label comes from the stage; a competition `submission` row keeps its real start and end dates and shows "Submit
    s/d"; only a flagged `registration` row uses its end date as the start date (section 3.5, C6, AD-58, Stories 11.3
@@ -235,28 +235,8 @@ inclusions, free flag, stage, tiers, highlight, display flag or core name.
 match in the wrong city, registration windows winning the card date). Revision 6 adds the owner's time filter
 "next 7 days" (input 15).
 
-**Evidence (from the POC, all redacted, sample ids only).**
-- QR: 14.8% of posts carry a decodable QR, 43% of codes sit on later slides, 68% of URL codes are behind
-  redirectors; a model "QR option" was a support/donation/link-in-bio code in 12 of 15 runs (findings 9.3-9.4).
-- Stage: required `stage` filled on 191 of 191 rows; the model's own main flag sat on a non-counting row on
-  11% of main rows and 2-3 events had no main row; one post collapsed 3 events to 1 (findings 10.1, 11.1).
-- Highlight composer: first-look precision 0.86 / recall 0.85 on a fresh 60-caption set; facts vary between
-  runs on 23% of captions (findings 11.15, 11.17). Measured with the 40-character rule that revision 4 drops, so
-  it is not the baseline for the first release with the change (A4).
-- Tiers: separate call equal to the merged call on 58 of 59 posts; the merged call put prices on the wrong
-  event in 1 of 7 multi-event posts (findings 11.10, 11.12).
-- Tier input (findings 11.22): amounts found 32 of 68 from the caption alone, 67 of 68 with the extraction's
-  price strings, 68 of 68 with images; tiers emitted when due 12, 20 and 20 of 20. No missed ticket price in 40
-  posts without a stored price (images call; 95% upper bound about 7%).
-- Prices only on the poster: 131 of 417 priced events with a caption (31%) in production; this corrects the
-  earlier "1 of 53" of findings 11.9, which came from a sample picked by caption price cues.
-- Stepped path (findings 11.18): the image tier call found one real tier list in 32 long carousels and read
-  promo price lists as tiers on 3; the caption-only call found nothing.
-- Button-to-tier pairing (findings 11.19): no caption in 2,992 states "audience X registers through channel Y".
-- Core event name (findings 11.21): same-series pairs found 88% (raw names 43%, code rule 73%), precision 1.00;
-  13 of 15 activity items find their main event by exact core name; it changes 6 of 13 ordinary names, so it is
-  a matching field only.
-- OCR for the slide map (findings 11.20): 1 of 5 dedicated slides found (model 5 of 5).
+**Evidence.** The POC findings (`_bmad-output/poc/registration-extraction/findings.md`, sections 9 to 11.22) back each
+change below.
 - Online locations: all 72 online-only schedules in production carry a wrong pin (handoff L).
 - Dates: 103 stored events have only non-counting rows by title rule v2 (handoff M).
 - Pins of active schedules (production read-only, 2026-11-26, active by Jakarta date): 1,436 active schedules,
@@ -504,7 +484,7 @@ Every item lists: PRD effect, epics/stories affected, new stories (ids in sectio
      reading 2026-11-26: 0 of 40 (findings 11.22), so option B is not built.
   2. **Multi-event tiers:** count events with a missing or an extra tier on multi-event posts.
   3. **Core event name inside the merged call** (Story 11.8): same-series pairs found and activity type
-     stability compared with the separate-call POC figures (88% pairs, precision 1.00, 29 of 30 repeats).
+     stability compared with the separate-call POC.
   4. **Peak memory** of the AI-processor Lambda on the replay, with and without QR decoding, for the Story 12.2
      gate (at most +10% and below 80% of the configured memory; owner answer Q3).
 - Stories affected: every story that changes the prompt or schema (11.4 Stage on write, 11.6 Facts, 11.8
@@ -956,8 +936,7 @@ the revision 6 stories take 11.19 to 11.22, so no earlier id moves.
 Acceptance criteria to carry into `bmad-create-story`:
 - **11.2 (Replay gate):** interleaved A/B, 6+ runs, events and schedules counted against production; fresh caption
   set with labels written first; zero output-cap hits; A4 criteria (accepted by the owner 2026-11-26). The first
-  release with the no-limit composer (11.7) sets a new composer precision baseline; 0.86 was measured with the
-  40-character rule. Reports every release: (1) ticket prices visible on the images of 40 fresh posts, read by eye
+  release with the no-limit composer (11.7) sets a new composer baseline. Reports every release: (1) ticket prices visible on the images of 40 fresh posts, read by eye
   (Claude first, doubtful posts to the owner), that the main extraction did not return; two or more trigger
   option B (`IDEA-261124-ofm`), one is reported and watched, a price label on a single product is not a ticket
   price (first reading 2026-11-26: 0 of 40); (2) events with a missing or extra tier on multi-event posts; (3) for
@@ -1021,11 +1000,9 @@ Acceptance criteria to carry into `bmad-create-story`:
   validated separately; a failed part leaves the others. Not run on the stepped path (decision 6). Before release,
   the gate (11.2) measures the core name inside the merged call against the separate-call POC figures.
 - **11.10 (New race-pack posts):** a new event with `activityType = RACE_PACK_COLLECTION` is first matched against
-  stored main events through the AD-30 Rule 7 dedup scoring, with `coreEventName` as the name-similarity input and
-  the dates; never an exact key. High tier merges, mid tier queues a suggestion; no main event: shown as it is with
+  stored main events through the AD-30 dedup; high tier merges, mid tier queues a suggestion; no main event: shown as it is with
   its dummy date (end of registration, else the pickup date) and label. Stored main events without a core name are
-  matched on their raw name until 11.11 and 11.15 fill it. The Rule 7 candidate window (2 days) may miss a pickup
-  several days before the race: the story measures it and proposes a wider window for race-pack candidates only.
+  matched on their raw name until 11.11 and 11.15 fill it.
   `coreEventName` is never displayed (test: no UI or GraphQL list field exposes it).
 - **11.11 (Layer-1 backfill, active events only):** selects active events (at least one schedule whose end date,
   else start date, is not past in its own time zone; the BUG-096 per-schedule cutoff gives that day); past events are
@@ -1316,8 +1293,7 @@ the pin, event-link ids derived at read time, an old `UPCOMING` link reads as "K
 - **A4** Release gate pass criteria, **accepted by the owner as written on 2026-11-26** (input section 12): the new arm must not lose events or schedules on any gate post more often than
   the production arm does on the same post; first-look composer precision on that release's fresh, never-read
   caption set must be **not worse than the previous release** on its own fresh set, read with the sampling noise of
-  a 60-caption set in mind (0.86 was measured with the 40-character rule, so the first release with the no-limit
-  composer sets a new baseline); zero output-cap hits; performer/prize extraction variance, the B-trigger count,
+  a 60-caption set in mind (the first release with the no-limit composer sets a new baseline); zero output-cap hits; performer/prize extraction variance, the B-trigger count,
   multi-event tier errors and the core-name figures are reported, not gated.
 - **A7** The backlog row is registered with status `triaged` (analysed, no story); this is not an approval.
 - **A8** (revised in revision 6, input 15) The time filter of handoff 9 is in scope as Story 11.22 (C12). The other
@@ -1517,8 +1493,7 @@ recommendation is kept next to each answer for the record.
   that fits. **Answer: no cut and no skip for length.** The card highlight is the first item of the detail list,
   stored whole; the UI shows an ellipsis when it does not fit. No 40-character limit in the data or the composer
   (column, validation, acceptance criteria, PRD and UX text). The buy-get cut at the condition word is dropped;
-  removing academic degrees after the first comma of a name stays. The composer precision of 0.86 was measured
-  with the length rule, so the first release with this change sets a new baseline. Applied in C4, 3.3, 4.1, 4.3,
+  removing academic degrees after the first comma of a name stays. The first release with this change sets a new baseline. Applied in C4, 3.3, 4.1, 4.3,
   4.4, Stories 11.2, 11.3, 11.7, 11.14, decision 3, A4, handoff F and the backlog note.
 - **Q2. Which flagged rows are dummy dates** (I9). **Answer: option A, as recommended.** `display_is_dummy` =
   flagged and stage neither `event` nor `other`; the card label comes from the stage. A competition `submission`

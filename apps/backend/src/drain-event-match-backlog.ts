@@ -22,6 +22,10 @@
  * with the clue ON and prints counts by `coreGate` and by tier change plus the lifted pairs by event id only. SELECT only; it refuses a role that cannot bypass
  * row level security; `--moderator-id` is not needed. No session runs it against production.
  *
+ * `--month-rule-shadow --evaluate-only` (Story 11.35): the read-only evaluation of rule M, the month-placeholder match. It re-scores the active pairs of a month event and a day event
+ * (or two month events) of one month with the switch at `all` and prints counts by case, by gate and by tier change plus the lifted pairs by event id only. Same read-only
+ * rules as above; `--moderator-id` is not needed. No session runs it against production.
+ *
  * `--evaluate-only`: does not merge at all, so it needs only SELECT (the read-only prod role works).
  * `--apply`: commits every qualifying merge in one transaction (all or none), minus any
  * `--exclude`d suggestion. Spot-check the dry-run output before using it.
@@ -43,11 +47,13 @@ export interface DrainArgs {
   scanStubs: boolean;
   /** Story 11.30: evaluate the core-name clue (read only; needs `--evaluate-only`, no moderator id). */
   coreNameShadow: boolean;
+  /** Story 11.35: evaluate rule M (read only; needs `--evaluate-only`, no moderator id). */
+  monthRuleShadow: boolean;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const USAGE =
-  'Usage: --moderator-id <uuid> [--scan-stubs] [--exclude <suggestion uuid, or event uuid with --scan-stubs> ...] [--evaluate-only | --apply]  |  --core-name-shadow --evaluate-only';
+  'Usage: --moderator-id <uuid> [--scan-stubs] [--exclude <suggestion uuid, or event uuid with --scan-stubs> ...] [--evaluate-only | --apply]  |  --core-name-shadow --evaluate-only  |  --month-rule-shadow --evaluate-only';
 
 export function parseArgs(argv: string[]): DrainArgs {
   const excludeSuggestionIds: string[] = [];
@@ -57,12 +63,14 @@ export function parseArgs(argv: string[]): DrainArgs {
   let apply = false;
   let scanStubs = false;
   let coreNameShadow = false;
+  let monthRuleShadow = false;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--apply') apply = true;
     else if (arg === '--evaluate-only') evaluateOnly = true;
     else if (arg === '--scan-stubs') scanStubs = true;
     else if (arg === '--core-name-shadow') coreNameShadow = true;
+    else if (arg === '--month-rule-shadow') monthRuleShadow = true;
     else if (arg === '--moderator-id') {
       sawModeratorId = true;
       moderatorId = argv[++i];
@@ -70,18 +78,26 @@ export function parseArgs(argv: string[]): DrainArgs {
     else if (arg === '--exclude') excludeSuggestionIds.push(argv[++i]);
     else throw new Error(`Unknown argument: ${arg}`);
   }
+  if (coreNameShadow && monthRuleShadow) throw new Error('--core-name-shadow and --month-rule-shadow cannot be combined.');
+  if (monthRuleShadow) {
+    if (!evaluateOnly) throw new Error('--month-rule-shadow is read only and needs --evaluate-only.');
+    if (apply || scanStubs || excludeSuggestionIds.length > 0 || sawModeratorId) {
+      throw new Error('--month-rule-shadow cannot be combined with --apply, --scan-stubs, --exclude or --moderator-id.');
+    }
+    return { moderatorId: '', excludeSuggestionIds, evaluateOnly, apply, scanStubs, coreNameShadow, monthRuleShadow };
+  }
   if (coreNameShadow) {
     if (!evaluateOnly) throw new Error('--core-name-shadow is read only and needs --evaluate-only.');
     if (apply || scanStubs || excludeSuggestionIds.length > 0 || sawModeratorId) {
       throw new Error('--core-name-shadow cannot be combined with --apply, --scan-stubs, --exclude or --moderator-id.');
     }
-    return { moderatorId: '', excludeSuggestionIds, evaluateOnly, apply, scanStubs, coreNameShadow };
+    return { moderatorId: '', excludeSuggestionIds, evaluateOnly, apply, scanStubs, coreNameShadow, monthRuleShadow };
   }
   if (!moderatorId) throw new Error(USAGE);
   if (!UUID.test(moderatorId)) throw new Error('--moderator-id must be a users.id uuid.');
   if (excludeSuggestionIds.some((id) => !id || !UUID.test(id))) throw new Error('--exclude must be a uuid.');
   if (apply && evaluateOnly) throw new Error('--apply and --evaluate-only cannot be combined.');
-  return { moderatorId, excludeSuggestionIds, evaluateOnly, apply, scanStubs, coreNameShadow };
+  return { moderatorId, excludeSuggestionIds, evaluateOnly, apply, scanStubs, coreNameShadow, monthRuleShadow };
 }
 
 export function formatReport(report: DrainReport, args: DrainArgs): string[] {
@@ -144,6 +160,17 @@ async function main(): Promise<void> {
       return evaluateCoreNameShadow(tx);
     });
     for (const line of formatCoreNameShadowReport(report)) console.log(line);
+    return;
+  }
+  if (args.monthRuleShadow) {
+    // Read only by construction, the role checked first (as above).
+    const { assertRoleBypassesRls, runInReadOnlyTransaction } = await import('./lib/events/dedup-review-export.js');
+    const { evaluateMonthRuleShadow, formatMonthRuleShadowReport } = await import('./lib/events/month-rule-shadow-evaluation.js');
+    const report = await runInReadOnlyTransaction(db, async (tx) => {
+      await assertRoleBypassesRls(tx);
+      return evaluateMonthRuleShadow(tx);
+    });
+    for (const line of formatMonthRuleShadowReport(report)) console.log(line);
     return;
   }
   if (args.scanStubs) {

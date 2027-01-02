@@ -1,18 +1,22 @@
-import { EventCategory } from '@festgrid/shared-types';
+import { EventCategory, EventType } from '@festgrid/shared-types';
 
 /**
- * Story 0.52/0.53/0.54 (AD-44 Rule 10, AC7/AC12/AC15). The 12 posts (plus optional bonus fixtures
+ * Story 0.52/0.53/0.54/11.27 (AD-44 Rule 10, AC7/AC12/AC15; Story 11.27 AC 15 adds five fictional fixtures for PARENTING and NATURE_AND_ADVENTURE). The 12 posts (plus optional bonus fixtures
  * 6b and 16, and the two mandatory SCIENCE_AND_ENGINEERING fixtures 14 and 15 added by Story 0.54)
  * from `reviews/review-adversarial-pair.md` §2 ("Ten (plus two) realistic Indonesian posts
  * against Rule 4"), re-derived against AD-44's amended Rule 2 (safety cap 6, non-exclusive OTHER)
  * and Rule 5 (ordered boundary procedure, now including SCIENCE_AND_ENGINEERING) across the full
- * 23-value taxonomy -- see `0-54-amend-event-category-cardinality-and-add-science-and-engineering.md`'s
- * Dev Notes ("Golden category corpus re-derivation for the 23-value taxonomy") for the full
+ * 25-value taxonomy -- see `0-54-amend-event-category-cardinality-and-add-science-and-engineering.md`'s
+ * Dev Notes ("Golden category corpus re-derivation for the 25-value taxonomy") for the full
  * per-row rationale, live-Gemini evidence, and confidence notes (this story resolved backlog
  * finding FIND-098); `0-53-add-home-living-fashion-finance-and-gadget-event-categories.md`'s Dev
  * Notes for the 22-value derivation this one supersedes; and
  * `0-52-build-the-event-category-definitions-source-renderer-and-ratchet.md`'s Dev Notes for the
  * original 18-value-interim derivation.
+ *
+ * Story 11.39 (gate A-4) adds a TYPE axis: the optional `expectedTypes` and `mustNotIncludeTypes`, and four fictional fixtures (a SIM-service notice,
+ * a road closure, a vehicle-tax discount, a town hall). A fixture with a type axis is also run through the post-extraction call by the live test,
+ * because `PUBLIC_SERVICE` is set by code from that call's `publicService` answer and the main call never offers it.
  *
  * Consumed only by the opt-in `event-category-golden-corpus.live-eval.test.ts` (gated by
  * RUN_LIVE_GEMINI_TESTS=true) -- never part of the default CI test run (AD-44 Rule 10: "a manual
@@ -24,12 +28,19 @@ export interface EventCategoryGoldenFixture {
   id: string;
   /** The post caption text, verbatim from the source review (or its sketch). */
   caption: string;
-  /** Categories the extraction is expected to include, under the 23-value taxonomy. */
+  /** Categories the extraction is expected to include, under the 25-value taxonomy. */
   expected: EventCategory[];
   /** Categories the extraction must NOT include. */
   mustNotInclude: EventCategory[];
   /** Which AD-44 Rule 5 clause this fixture tests, and why. */
   rationale: string;
+  /**
+   * Story 11.39: types the event is expected to carry AFTER the post-extraction call (the main call never offers `PUBLIC_SERVICE`: code adds it
+   * from the second call's `publicService` answer). Optional: a fixture without it has no type axis and its second call is not run.
+   */
+  expectedTypes?: EventType[];
+  /** Story 11.39: types the event must NOT carry after the post-extraction call. */
+  mustNotIncludeTypes?: EventType[];
 }
 
 export const EVENT_CATEGORY_GOLDEN_CORPUS: readonly EventCategoryGoldenFixture[] = [
@@ -176,5 +187,86 @@ export const EVENT_CATEGORY_GOLDEN_CORPUS: readonly EventCategoryGoldenFixture[]
     mustNotInclude: [EventCategory.SCIENCE_AND_ENGINEERING, EventCategory.OTHER],
     rationale:
       'Direct negative test: a hackathon (developer/startup event) stays TECHNOLOGY, not SCIENCE_AND_ENGINEERING, per AC7\'s boundary clause ("software, AI, startups, developer events, tech conferences, and hackathons stay TECHNOLOGY").'
+  },
+  // Story 11.27 (AD-44 Rule 3/5, sixth and seventh additions): fictional fixtures for PARENTING and
+  // NATURE_AND_ADVENTURE and their boundaries against FAMILY_AND_KIDS, SPORTS_AND_FITNESS and
+  // SCIENCE_AND_ENGINEERING. The live run is the owner's and never gates CI.
+  {
+    id: '17-parenting-seminar',
+    caption: 'Seminar Parenting: MPASI dan tumbuh kembang balita bersama dr. Sinta, Sabtu 14 Maret, Aula Kelurahan Mawar. Terbuka untuk ibu hamil dan orang tua.',
+    expected: [EventCategory.PARENTING],
+    mustNotInclude: [EventCategory.FAMILY_AND_KIDS, EventCategory.OTHER],
+    rationale:
+      'Boundary parenting-vs-family: content aimed at parents (MPASI, tumbuh kembang, ibu hamil) routes to PARENTING, not FAMILY_AND_KIDS.'
+  },
+  {
+    id: '18-kids-play-day-parent-talk',
+    caption: 'Hari Bermain Anak Ceria: area bermain, mewarnai dan pentas boneka, Minggu 15 Maret. Ada talk singkat untuk orang tua tentang pengasuhan positif.',
+    expected: [EventCategory.FAMILY_AND_KIDS, EventCategory.PARENTING],
+    mustNotInclude: [],
+    rationale:
+      'Boundary parenting-vs-family: a family event that also holds a talk for parents may carry both, headline first (FAMILY_AND_KIDS).'
+  },
+  {
+    id: '19-guided-hike',
+    caption: 'Pendakian Santai Bukit Cemara: guided hike 6 km untuk pemula, Sabtu 21 Maret, kumpul 05.30 di pos satu. Bawa air dan jas hujan.',
+    expected: [EventCategory.NATURE_AND_ADVENTURE],
+    mustNotInclude: [EventCategory.SCIENCE_AND_ENGINEERING],
+    rationale:
+      'Boundary nature-and-adventure: hiking routes to NATURE_AND_ADVENTURE and not to SCIENCE_AND_ENGINEERING. SPORTS_AND_FITNESS and TRAVEL_AND_TOURISM are tolerated co-tags (neither array).'
+  },
+  {
+    id: '20-trail-run-race',
+    caption: 'Bukit Cemara Trail Run 2027: kategori 10K dan 21K, hadiah juara per kategori, finisher medal, 28 Maret. Daftar sekarang.',
+    expected: [EventCategory.SPORTS_AND_FITNESS],
+    mustNotInclude: [],
+    rationale:
+      'Boundary nature-and-adventure: a trail run race keeps SPORTS_AND_FITNESS as the headline; NATURE_AND_ADVENTURE is optional and appears in neither array.'
+  },
+  {
+    id: '21-ecology-research-seminar',
+    caption: 'Seminar Nasional Ekologi Hutan Tropis: presentasi riset peneliti, makalah dan poster ilmiah, 3 April, Fakultas Biologi Universitas Fiktif.',
+    expected: [EventCategory.SCIENCE_AND_ENGINEERING],
+    mustNotInclude: [EventCategory.NATURE_AND_ADVENTURE],
+    rationale:
+      'Boundary nature-vs-science: a scientific research seminar stays SCIENCE_AND_ENGINEERING even when its subject is ecology.'
+  },
+  // ---- Story 11.39: the type axis (fictional captions: no real post, account, event or phone number)
+  {
+    id: '22-sim-service-notice',
+    caption: 'Pemberitahuan Layanan Kartu SIM Zeta: mulai 5 Mei 2027 aktivasi ulang kartu dilakukan di gerai resmi, bawa KTP. Info lanjut di situs resmi operator.',
+    expected: [],
+    mustNotInclude: [],
+    expectedTypes: [EventType.PUBLIC_SERVICE],
+    rationale:
+      'Story 11.39 type axis: an operator notice that people read to act on is PUBLIC_SERVICE. The caption does not decide a subject, so the category arrays are empty.'
+  },
+  {
+    id: '23-road-closure-notice',
+    caption: 'Pengumuman Dinas Perhubungan Kota Fiktif: jalan Melati ditutup untuk perbaikan pada 12-14 Mei 2027, pengendara dialihkan lewat jalan Kenanga.',
+    expected: [],
+    mustNotInclude: [],
+    expectedTypes: [EventType.PUBLIC_SERVICE],
+    rationale:
+      'Story 11.39 type axis: a road closure or traffic change announced by a government body is PUBLIC_SERVICE. Categories are not decided by the caption.'
+  },
+  {
+    id: '24-vehicle-tax-discount',
+    caption: 'Diskon Pajak Kendaraan Provinsi Fiktif: pemutihan denda dan diskon 50% pajak kendaraan bermotor, 1-30 Juni 2027, di kantor Samsat resmi.',
+    expected: [],
+    mustNotInclude: [],
+    expectedTypes: [EventType.PROMOTION, EventType.PUBLIC_SERVICE],
+    rationale:
+      'Story 11.39 type axis (owner, 2026-12-25): a vehicle-tax discount may be PROMOTION and PUBLIC_SERVICE together; the type is added and none is removed. Whether the main call also names PROMOTION is checked by the live run, not here by hand.'
+  },
+  {
+    id: '25-town-hall',
+    caption: 'Dialog Warga Kecamatan Fiktif: bertemu camat dan perangkat kelurahan, tanya jawab soal anggaran lingkungan, Aula Kecamatan, 20 Mei 2027, terbuka untuk umum.',
+    expected: [EventCategory.CIVIC_AND_COMMUNITY],
+    mustNotInclude: [],
+    expectedTypes: [EventType.CIVIC],
+    mustNotIncludeTypes: [EventType.PUBLIC_SERVICE],
+    rationale:
+      'Story 11.39 type axis: a town hall is an event people attend, so it stays CIVIC and is not PUBLIC_SERVICE even though a government body runs it.'
   }
 ];

@@ -30,32 +30,44 @@ interface Pair {
 const TEXT = 4.5;
 const UI = 3;
 const PAIRS: Pair[] = [
-  { fg: 'foreground', bg: 'background', min: TEXT, what: 'body text' },
+  { fg: 'foreground', bg: 'background', min: TEXT, what: 'body text, the contact row\'s phone icon tile and the message preview box (Story 12.6 Part C); the rows, badge, chips and captions of the price section (Story 12.6 Part B)' },
   { fg: 'card-foreground', bg: 'card', min: TEXT, what: 'card text, also the side card\'s status and low-confidence lines (Story 12.5a)' },
   { fg: 'popover-foreground', bg: 'popover', min: TEXT, what: 'popover and menu text' },
+  { fg: 'muted-foreground', bg: 'popover', min: TEXT, what: 'the MODERATOR tag of the Feed row in the user menu (Story 16.12); on its hover fill it is the `muted-foreground` on `muted` pair' },
   { fg: 'primary-foreground', bg: 'primary', min: TEXT, what: 'primary button text, the Directions trust line inside the phone bar primary and the modal footer primary (Story 12.5, G2 and L4)' },
   { fg: 'secondary-foreground', bg: 'secondary', min: TEXT, what: 'secondary button text' },
   { fg: 'accent-foreground', bg: 'accent', min: TEXT, what: 'accent text' },
   { fg: 'success-foreground', bg: 'success', min: TEXT, what: 'success text' },
   { fg: 'destructive-foreground', bg: 'destructive', min: TEXT, what: 'destructive button text' },
-  { fg: 'muted-foreground', bg: 'muted', min: TEXT, what: 'muted text on a muted surface' },
-  { fg: 'muted-foreground', bg: 'background', min: TEXT, what: 'muted text on the page' },
+  { fg: 'muted-foreground', bg: 'muted', min: TEXT, what: 'muted text on a muted surface; the rows, badge, chips and captions of the price section (Story 12.6 Part B); the hint of an unchosen row on its hover fill in the Scout location dialog (Story 16.7)' },
+  { fg: 'muted-foreground', bg: 'background', min: TEXT, what: 'muted text on the page; the status lines, the "Saved places" heading, the radius value and the optional-map sentence of the Scout location dialog body (Story 16.7)' },
   // Neobrutalist theme (2026-12-20): the yellow call-to-action, its hover, and the pastel category pills all carry ink text.
-  { fg: 'brand-foreground', bg: 'brand', min: TEXT, what: 'Button default (yellow) text' },
-  { fg: 'highlight-foreground', bg: 'highlight', min: TEXT, what: 'hover of the yellow button, star and climax pills' },
+  { fg: 'brand-foreground', bg: 'brand', min: TEXT, what: 'Button default (yellow) text, the contact sheet and message preview headers, the "Main" mark and the bracket placeholders (Story 12.6 Part C); the rows, badge, chips and captions of the price section (Story 12.6 Part B)' },
+  { fg: 'highlight-foreground', bg: 'highlight', min: TEXT, what: 'hover of the yellow button, star and climax pills, the hover of the list menu\'s "Segarkan" brand row (Story 15.7)' },
   { fg: 'cta-bar-foreground', bg: 'cta-bar', min: TEXT, what: 'text on the event action bar (phone, detail page, modal): the 12 px registration caption and status, the host line, the caution text and the low-confidence line (Story 12.5a)' },
   // Story 12.6 Part A: the sheet of registration options adds no new colour pair. A closed row's chip is `bg-muted text-muted-foreground`
   // (the `muted-foreground` on `muted` pair above), the chip of an open row is `bg-background` with `text-foreground` (`foreground` on
   // `background`, already listed), the caution box is `bg-pastel-amber` with `text-pastel-foreground` (the pair above), and the row's
   // action is `bg-brand` with `text-brand-foreground` (open row) or `bg-card` with `text-card-foreground` (closed row; both pairs above).
-  { fg: 'muted-foreground', bg: 'card', min: TEXT, what: 'the side card\'s host line and caution text (Story 12.5a)' },
+  { fg: 'muted-foreground', bg: 'card', min: TEXT, what: 'the side card\'s host line and caution text (Story 12.5a); the rows, badge, chips and captions of the price section (Story 12.6 Part B)' },
   { fg: 'pastel-foreground', bg: 'pastel-pink', min: TEXT, what: 'category pill on pink' },
   { fg: 'pastel-foreground', bg: 'pastel-violet', min: TEXT, what: 'category pill on violet' },
-  { fg: 'pastel-foreground', bg: 'pastel-amber', min: TEXT, what: 'category pill on amber' },
-  { fg: 'pastel-foreground', bg: 'pastel-mint', min: TEXT, what: 'category pill on mint' },
+  { fg: 'pastel-foreground', bg: 'pastel-amber', min: TEXT, what: 'category pill on amber; the rows, badge, chips and captions of the price section (Story 12.6 Part B)' },
+  { fg: 'pastel-foreground', bg: 'pastel-mint', min: TEXT, what: 'category pill on mint, the main contact row\'s icon tile and the preview\'s Open WhatsApp button (Story 12.6 Part C)' },
   { fg: 'ink', bg: 'background', min: UI, what: 'ink outline and hard shadow against the page' },
   { fg: 'ink', bg: 'card', min: UI, what: 'ink outline and hard shadow against a card or dialog' },
+  { fg: 'ink', bg: 'muted', min: UI, what: 'ink outline of an ended row and its price chip on the muted surface (Story 12.6 Part B)' },
   { fg: 'accent-foreground', bg: 'accent', min: TEXT, what: 'accent hover surface text (yellow)' },
+  // Story 16.8: the Scout filter editor. A chosen chip is `bg-ink text-background`; an unchosen one is `bg-card text-card-foreground`
+  // (already listed) with the ink outline against the card (`ink` on `card`, listed). The Delete button is `text-destructive` on the card in
+  // the light theme (the dark theme uses `dark:text-red-400`, a palette colour, not a token). The focus ring is read on the cream page
+  // and on the yellow Save button. The switch pair is below (BUG-261230-6hx).
+  { fg: 'background', bg: 'ink', min: TEXT, what: 'a chosen chip of the Scout filter editor (Story 16.8)' },
+  { fg: 'ring', bg: 'brand', min: UI, what: 'the focus ring on the yellow Save button and sheet header (Story 16.8); dark theme: the ring token is the yellow itself, so there the ring is read through its 2 px page-coloured offset (`ring-offset-2`), the pair above', only: 'light' },
+  // BUG-261230-6hx: a switch that is off is a `muted` track with an ink outline and an ink knob (`ink` on `card` and on `muted` are
+  // listed above); on, it is a `primary` track with a page-colour knob.
+  { fg: 'background', bg: 'primary', min: UI, what: 'the knob of a switch that is on' },
+  { fg: 'primary', bg: 'muted', min: UI, what: 'the track of a switch that is on against the track of one that is off' },
   { fg: 'wizard-secondary', bg: 'background', min: TEXT, what: 'wizard secondary text' },
   { fg: 'wizard-primary', bg: 'background', min: UI, what: 'wizard primary as a UI colour' },
   { fg: 'ring', bg: 'background', min: UI, what: 'focus ring' },
@@ -67,11 +79,23 @@ const PAIRS: Pair[] = [
   { fg: 'field-border', bg: 'card', min: UI, what: 'text-entry control border on a card or dialog' },
   // Story 11.25 (page body): the highlight callout (title and list), the About card, the Information tiles, the source rows, the chips,
   // the schedule badges (Upcoming, Ended) and the ended notice.
-  { fg: 'foreground', bg: 'muted', min: TEXT, what: 'highlight callout title, Upcoming badge and ended notice text on a muted surface (Story 11.25)' },
+  { fg: 'foreground', bg: 'muted', min: TEXT, what: 'highlight callout title, Upcoming badge and ended notice text on a muted surface (Story 11.25); the name of an unchosen row on its hover fill in the Scout location dialog (Story 16.7)' },
   { fg: 'foreground', bg: 'card', min: TEXT, what: 'tag and place chips, Information tiles, source row names, labelled follow button (Story 11.25)' },
-  { fg: 'muted-foreground', bg: 'card', min: TEXT, what: 'About text, schedule details and source dates on a card (Story 11.25)' },
+  { fg: 'muted-foreground', bg: 'card', min: TEXT, what: 'About text, schedule details and source dates on a card (Story 11.25); the rows, badge, chips and captions of the price section (Story 12.6 Part B); the hint of an unchosen row and the footer reason of the Scout location dialog (Story 16.7)' },
   { fg: 'primary', bg: 'card', min: TEXT, what: 'source-post links as text on a card (Story 11.25)' },
   { fg: 'destructive', bg: 'card', min: TEXT, what: 'destructive text on a card or menu (light only: the dark theme uses text-red-400)', only: 'light' },
+  // Story 16.7 (`ScoutLocationDialog`): the hint line of the chosen row is `brand-foreground` on the yellow fill (muted grey there is 1.5:1 in the
+  // dark theme, so the dialog does not use it), its check mark is a
+  // destructive icon on it, an error line is destructive text on the dialog body (`background`, light only like the pair above),
+  // and "Use this place" is yellow text on ink (light) or on the dark background (`dark:bg-background`). The close button's hover
+  // is `secondary-foreground` on `secondary` (a pair above), not white.
+  { fg: 'destructive', bg: 'brand', min: UI, what: 'the check mark of the chosen row of the Scout location dialog (Story 16.7)' },
+  { fg: 'destructive', bg: 'background', min: TEXT, what: 'error and refusal lines in the body of the Scout location dialog (Story 16.7; light only, the dark theme uses text-red-400)', only: 'light' },
+  // Story 16.10 review: `destructive-text` is the error text of the Scout page and rows, both themes, on the page and on a card.
+  { fg: 'destructive-text', bg: 'background', min: TEXT, what: 'error text of the Scout page and filter rows (Story 16.10)' },
+  { fg: 'destructive-text', bg: 'card', min: TEXT, what: 'error text of the Scout page and filter rows on a card (Story 16.10)' },
+  { fg: 'brand', bg: 'ink', min: TEXT, what: '"Use this place" of the Scout location dialog (Story 16.7)', only: 'light' },
+  { fg: 'brand', bg: 'background', min: TEXT, what: '"Use this place" of the Scout location dialog in the dark theme (Story 16.7)', only: 'dark' },
 ];
 
 /**
@@ -113,6 +137,15 @@ describe('design token contrast', () => {
   });
 });
 
+// Story 16.7 (round 2): the dark-theme error and refusal lines of the Scout location dialog are `text-red-400` (a palette value, not a
+// token: the dark `--destructive` is a button fill) on the dark `background` of the dialog body.
+describe('Scout location dialog error colour (Story 16.7)', () => {
+  const RED_400: [number, number, number] = [248, 113, 113]; // #f87171
+  it('red-400 on the dark background is at least 4.5:1', () => {
+    expect(contrastRatio(RED_400, hslTripleToRgb(THEMES.dark.background))).toBeGreaterThanOrEqual(TEXT);
+  });
+});
+
 // Layout fix L3 (AC 18, answer S2, approved 2026-12-16): the LIVE status line is `text-emerald-700` in light and
 // `dark:text-emerald-400` in dark, on the bar's `background`. Tailwind palette values (not design tokens), so they are pinned here.
 describe('live status line colours (Story 12.5, L3)', () => {
@@ -140,5 +173,26 @@ describe('highlight prize tile colours (Story 11.25, Task 10)', () => {
   });
   it('dark: emerald-300 on emerald-950 is at least 4.5:1', () => {
     expect(contrastRatio(EMERALD_300, EMERALD_950)).toBeGreaterThanOrEqual(TEXT);
+  });
+});
+
+// Story 16.8 (round 2): the Scout filter editor's Delete button and error lines in the dark theme are `dark:text-red-400` (a palette value,
+// not a token) on the dark `card` (the footer, the alert) and on the dark `background`; the Delete hover is the yellow `accent` fill with
+// `accent-foreground` text in both themes (pair `accent-foreground` on `accent`, listed above), never red on yellow.
+describe('Scout filter editor colours (Story 16.8)', () => {
+  const RED_400: [number, number, number] = [248, 113, 113]; // #f87171
+  it('dark: red-400 on the card is at least 4.5:1', () => {
+    expect(contrastRatio(RED_400, hslTripleToRgb(THEMES.dark.card))).toBeGreaterThanOrEqual(TEXT);
+  });
+  it('light: destructive on the yellow accent is what the old hover used, and it is under 4.5:1 (so the hover uses accent-foreground)', () => {
+    expect(contrastRatio(hslTripleToRgb(THEMES.light.destructive), hslTripleToRgb(THEMES.light.accent))).toBeLessThan(TEXT);
+  });
+  it('dark: red-400 on the yellow accent is under 4.5:1 (so the hover uses accent-foreground)', () => {
+    expect(contrastRatio(RED_400, hslTripleToRgb(THEMES.dark.accent))).toBeLessThan(TEXT);
+  });
+  it('the disabled-looking Save is muted-foreground on muted at 4.5:1 or more, in both themes', () => {
+    for (const theme of ['light', 'dark'] as const) {
+      expect(contrastRatio(hslTripleToRgb(THEMES[theme]['muted-foreground']), hslTripleToRgb(THEMES[theme].muted))).toBeGreaterThanOrEqual(TEXT);
+    }
   });
 });

@@ -194,6 +194,24 @@ function messageWithSchedules(schedules: ExtractedEventMessage['schedules']): Ex
   };
 }
 
+test('buildEventInsertValues - Story 11.34: datePrecision is copied only when the message carries it; the key stays absent for a day row', () => {
+  const result = buildEventInsertValues(messageWithSchedules([
+    { isMainSchedule: false, eventStartDate: '2027-05-01', eventEndDate: '2027-05-31', datePrecision: 'month' },
+    { isMainSchedule: false, eventStartDate: '2027-06-02' },
+  ]), null);
+  assert.strictEqual(result.schedules[0].datePrecision, 'month');
+  assert.ok(!('datePrecision' in result.schedules[1]), 'a day row leaves the key physically absent so the column default fires');
+});
+
+test('buildEventInsertValues - an end date before the start never reaches the insert', () => {
+  const result = buildEventInsertValues(messageWithSchedules([
+    { isMainSchedule: false, eventStartDate: '2026-12-25', eventEndDate: '2026-01-03' },
+    { isMainSchedule: false, eventStartDate: '2026-07-01', eventEndDate: '2026-06-01' },
+    { isMainSchedule: false, eventStartDate: '2026-07-01', eventEndDate: '2026-06-01', eventStartTime: '21:00', eventEndTime: '02:00' },
+  ]), null);
+  assert.deepStrictEqual(result.schedules.map((s) => s.eventEndDate), ['2027-01-03', null, '2026-07-02']);
+});
+
 test('buildEventInsertValues - every inserted schedule is isMainSchedule false, whatever the model said', () => {
   const result = buildEventInsertValues(messageWithSchedules([
     { isMainSchedule: true, eventStartDate: '2026-09-01' },

@@ -283,17 +283,17 @@ test("enqueuePostForProcessing integration tests", async (t) => {
     assert.strictEqual(reloaded.queuedForExtractionAt, null, "claim should be released on send failure");
   });
 
-  await t.test("(i) Story 3.6z (AC2/Task 10): the manual path (resolvers.ts) and the auto-enqueue path (process-scrape-job.ts) both call this exact enqueuePostForProcessing -- no second, parallel message-building/enqueue function exists", async () => {
+  await t.test("(i) Story 3.6z (AC2/Task 10): the manual path (resolver-modules/extraction.ts) and the auto-enqueue path (process-scrape-job.ts) both call this exact enqueuePostForProcessing -- no second, parallel message-building/enqueue function exists", async () => {
     // Static-source checks rather than a runtime double-call: both call sites are proven to
     // import from this exact module, and this module is the only place in apps/backend that
     // constructs a ProcessingJobMessage -- which is what makes AC2's "multi-event/roundup
     // rules and CURATOR_GUIDE minimization apply unchanged to auto-extracted posts" true by
     // construction rather than by assertion alone.
-    const resolversSource = fs.readFileSync(path.resolve(__dirname, "../../schema/resolvers.ts"), "utf8");
+    const resolversSource = fs.readFileSync(path.resolve(__dirname, "../../schema/resolver-modules/extraction.ts"), "utf8");
     assert.match(
       resolversSource,
-      /import\s*\{\s*enqueuePostForProcessing\s*\}\s*from\s*['"]\.\.\/lib\/posts\/enqueue-post-for-processing\.js['"]/,
-      "resolvers.ts (manual selectPostsForExtraction path) must import enqueuePostForProcessing from this module"
+      /import\s*\{\s*enqueuePostForProcessing\s*\}\s*from\s*['"]\.\.\/\.\.\/lib\/posts\/enqueue-post-for-processing\.js['"]/,
+      "resolver-modules/extraction.ts (manual selectPostsForExtraction path) must import enqueuePostForProcessing from this module"
     );
 
     // The auto-enqueue path goes through the shared helper (auto-enqueue-new-post.ts), which is
@@ -352,11 +352,12 @@ test("enqueuePostForProcessing integration tests", async (t) => {
       "exactly one ProcessingJobMessage-building site should exist (this file) -- a second site would mean a parallel enqueue path"
     );
     // The allowed non-enqueue sites, listed by name and count: the moderator re-extract's preview handler builds two in-memory preview
-    // messages (a stored post, a held post / URL) that are read by the extraction and never enqueued. A new entry here is a review decision.
+    // messages (a stored post, a held post / URL) that are read by the extraction and never enqueued. The re-extract bridge's preview
+    // builds one the same way. A new entry here is a review decision.
     assert.deepStrictEqual(
       sitesByForm(FORMS.satisfies),
-      { "lib/ai-processor/reextract-preview-handler.ts": 2, "lib/layer2/read-post.ts": 1 },
-      "ProcessingJobMessage literals written with `satisfies` are limited to the re-extract preview handler's two in-memory messages and the local layer 2 reader's one in-memory message (Story 11.15, never enqueued)"
+      { "lib/ai-processor/reextract-preview-handler.ts": 2, "lib/layer2/read-post.ts": 1, "lib/moderation-bridge/reextract/run.ts": 1 },
+      "ProcessingJobMessage literals written with `satisfies` are limited to the re-extract preview handler's two in-memory messages the local layer 2 reader's one (Story 11.15) and the re-extract bridge preview's one, none of them enqueued"
     );
     assert.deepStrictEqual(sitesByForm(FORMS.cast), {}, "no ProcessingJobMessage literal may be written as a cast");
   });

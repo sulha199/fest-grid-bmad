@@ -1,24 +1,32 @@
 "use client"
 
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
-import { useGetEventBySlugQuery, useGetInstagramEmbedBySlugQuery, useGetInstagramEmbedForEventQuery, useGetRelatedEventIdsQuery, useGetEventsQuery, useToggleFavoriteMutation, useSetCalendarAdditionsMutation, useResolveScheduleTimezoneMutation, useMeQuery, useGetMySubscriptionsQuery, useSubscribeToAccountMutation, useRemoveSubscriptionMutation, SoftDeleteAction } from "@/generated/graphql"
+import { useGetEventBySlugQuery, useGetInstagramEmbedBySlugQuery, useGetInstagramEmbedForEventQuery, useGetRelatedEventIdsQuery, useGetEventsQuery, useToggleFavoriteMutation, useSetCalendarAdditionsMutation, useResolveScheduleTimezoneMutation, useMeQuery, useGetMySettingsQuery, useGetMySubscriptionsQuery, useSubscribeToAccountMutation, useRemoveSubscriptionMutation, SoftDeleteAction } from "@/generated/graphql"
 import { graphqlClient } from "@/lib/graphql-client"
 import { useQueryClient } from "@tanstack/react-query"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
-import { BottomBarSlot, EventActionPanel, EventActionsMenu, EventHeaderActions, EventActionPanelSkeleton, EventDetailView, PageContainer, getEventActionTimeState, getEventActionLiveEnd, getOpenRegistrationWindow, getRegistrationWindowStatus, RegistrationSheet, useVisibleOnce, type EventDetailViewRelatedEvent, type EventDetailViewRelatedEventGroup } from "@festgrid/ui"
-import { mapGraphQLEventToDetailViewProps, useEventDetailViewLabels, useEventActionPanelLabels, useRegistrationSheetLabels, ResolvedInstagramEmbed } from "./mapper"
+import { discoveryCardAnalytics, FROM_DISCOVERY } from "@/features/discovery/discovery-card-analytics"
+import { confirmFavorite } from "@/features/discovery/favorite-cache"
+import { useLoginPrompt } from "@/components/providers/login-prompt-provider"
+import { useNotInterested } from "@/features/discovery/use-not-interested"
+import { canReturnToList } from "@/features/discovery/can-return-to-list"
+import { BottomBarSlot, EventActionPanel, EventActionsMenu, EventHeaderActions, EventActionPanelSkeleton, EventDetailView, PageContainer, getEventActionTimeState, getEventActionLiveEnd, getOpenRegistrationWindow, getRegistrationWindowStatus, RegistrationSheet, formatScheduleDateRange, useVisibleOnce, type EventDetailViewRelatedEvent, type EventDetailViewRelatedEventGroup } from "@festgrid/ui"
+import { mapGraphQLEventToDetailViewProps, useEventDetailViewLabels, useEventActionPanelLabels, useRegistrationSheetLabels, useEventTiersSectionLabels, ResolvedInstagramEmbed } from "./mapper"
+import { buildEventTiersSection, buildFromPriceText, todayIsoInZone, pickEventTierZone } from "./event-tiers-section"
 import { buildEventSharePayload, shareEvent } from "./share-event"
 import { useViewerTimezoneState } from "./use-viewer-timezone"
 import { getRegisterButtonLabelKey, pickDirectionsPlace, resolveEventActions } from "@festgrid/domain/events"
 import { buildLocationMapUrl, buildLocationSearchQuery } from "@festgrid/domain/geolocation"
 import { useListNavigationForEvent } from "./navigation-hook"
+import { useKeepViewHistory } from "@/features/history/use-keep-view-history"
+import { useRecordEventView } from "@/features/history/use-record-event-view"
 import { useRouter } from "@/i18n/navigation"
 import { useSearchParams } from "next/navigation"
 import { useTranslations, useLocale } from "next-intl"
 import { usePostHog } from "@festgrid/analytics"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
-import { ChevronLeft, ChevronRight, Flag, Home, PencilLine } from "lucide-react"
+import { ChevronLeft, ChevronRight, EyeOff, Flag, Home, PencilLine } from "lucide-react"
 import { EventPageHeader, MODAL_LOADING_REGION_CLASS, MODAL_SCROLL_REGION_CLASS, PAGE_BODY_TOP_PADDING_CLASS, PAGE_HEADER_ROW_CLASS, PAGE_HEADER_SCROLL_PADDING, PAGE_HEADER_SELECTOR, PAGE_NAV_BUTTON_CLASS, PAGE_ROUND_BUTTON_CLASS } from "./EventPageHeader"
 import { CorrectionDialog } from "./correction-dialog"
 import { ReportDialog } from "./report-dialog"
@@ -26,6 +34,8 @@ import { ModeratorSourcePostsPanel } from "@/features/moderation/moderator-sourc
 import { Carousel, CarouselContent, CarouselItem, CarouselPrevious, CarouselNext, type CarouselApi } from "@/components/ui/carousel"
 import { EventPreviewCard } from "./event-preview-card"
 import { RegistrationContacts } from "./RegistrationContacts"
+import { CalendarExportSheet, type CalendarExportTarget } from "./CalendarExportSheet"
+import { detectCalendarPlatform, type CalendarPlatform } from "@/lib/calendar/detectCalendarPlatform"
 import { useRegisterOptions } from "./use-registration-contact-options"
 import { buildDestinationCaution } from "./destination-caution"
 import { getPlatformSlug } from "@festgrid/domain/scraper"
@@ -89,8 +99,11 @@ const getServerNowSnapshot = (): number | null => null
 export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, isModal = false }) => {
   const router = useRouter()
   const searchParams = useSearchParams()
+  // Story 15.7: `position` and `source` only when this page was opened from the Discovery list.
+  const fromDiscovery = searchParams?.get("fromList") === FROM_DISCOVERY
   const queryClient = useQueryClient()
   const { session } = useAuthSession()
+  const { requestLogin } = useLoginPrompt()
   const [liveMessage, setLiveMessage] = useState("")
   const [isCorrectionDialogOpen, setIsCorrectionDialogOpen] = useState(false)
   const [isReportDialogOpen, setIsReportDialogOpen] = useState(false)
@@ -99,6 +112,10 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
   const [pendingCoauthorAccountId, setPendingCoauthorAccountId] = useState<string | null>(null)
   const [isCalendarDialogOpen, setIsCalendarDialogOpen] = useState(false)
   const calendarTriggerRef = useRef<HTMLButtonElement | null>(null)
+  // The sheet of calendar choices that follows an add: which event and schedules, and what had focus when it opened.
+  const [calendarExport, setCalendarExport] = useState<{ eventId: string; scheduleIds: string[]; platform: CalendarPlatform } | null>(null)
+  const calendarExportOpenerRef = useRef<HTMLElement | null>(null)
+  const savingCalendarIdsRef = useRef(new Set<string>())
   // Story 12.6: the sheet of registration options is mounted ONCE here (three panels, one visible), like the calendar dialog. Its open flag
   // holds the event id it was opened for, so it can never show another event's options; the opener is kept for the focus return.
   const [registrationSheetEventId, setRegistrationSheetEventId] = useState<string | null>(null)
@@ -107,9 +124,17 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
   const viewerTimezone = useViewerTimezoneState()
   const posthog = usePostHog()
   const t = useTranslations("EventDetailsPage")
+  const tNotInterested = useTranslations("NotInterested")
+  // Story 15.8 AC 15: "Not interested" is offered to a signed-in user while the server switch is on (the same `getMySettings` read, one request per
+  // user and key, as the Discovery list).
+  const { markNotInterested } = useNotInterested()
+  // One return to the list per page, however often the item is activated (review 2026-12-27: a second `back()` can leave the list or the site).
+  const returnedToListRef = useRef(false)
+  const mySettings = useGetMySettingsQuery(graphqlClient, undefined, { enabled: !!session })
   const labels = useEventDetailViewLabels()
   const panelLabels = useEventActionPanelLabels()
   const sheetLabels = useRegistrationSheetLabels()
+  const tiersLabels = useEventTiersSectionLabels()
   // The page route's header row is sticky (h-14): keep a focused control from being hidden under it (WCAG 2.4.11), as AppShell does
   // for the bottom. Set while the page route is mounted and restored on unmount.
   useEffect(() => {
@@ -281,6 +306,8 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
       posthog.capture(data.toggleFavorite.isFavorited ? "event_favorited" : "event_unfavorited", {
         eventId: variables.eventId,
         eventName: data.toggleFavorite.eventId ? typedCached?.eventBySlug?.eventName || "" : "",
+        // Story 15.7: position and source, only when this page was opened from the Discovery list.
+        ...discoveryCardAnalytics(String(variables.eventId), session, fromDiscovery),
       })
       setLiveMessage(data.toggleFavorite.isFavorited ? t("favoriteSuccessAnnouncement") : t("unfavoriteSuccessAnnouncement"))
       
@@ -297,39 +324,9 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
         }
       })
 
-      // Sync whichever list (feed/home/favorites) the user opened this detail view
-      // from -- each list owns its own react-query cache entry, and none of them
-      // are otherwise touched by this mutation.
-      const patchListCache = (queryKeyPrefix: unknown[]) => {
-        queryClient.setQueriesData({ queryKey: queryKeyPrefix }, (old: unknown) => {
-          const typedOld = old as any
-          if (!typedOld?.pages) return typedOld
-          return {
-            ...typedOld,
-            pages: typedOld.pages.map((page: any) => {
-              if (!page?.events?.items) return page
-              return {
-                ...page,
-                events: {
-                  ...page.events,
-                  items: page.events.items.map((item: any) => {
-                    if (item.id !== variables.eventId) return item
-                    return { ...item, isFavorited: data.toggleFavorite.isFavorited, favoriteCount: data.toggleFavorite.favoriteCount }
-                  }),
-                },
-              }
-            }),
-          }
-        })
-      }
-
-      // `setQueriesData` matches by key PREFIX (no `exact: true` given), so the
-      // ["events"] filter already reaches both home's ["events", {...}] queries
-      // AND feed's ["events", "feed", {...}] queries in one call -- patching
-      // ["events", "feed"] separately would double-apply the favoriteCount
-      // delta to the feed cache.
-      patchListCache(["events"])
-      patchListCache(["favoriteEvents"])
+      // Sync every cached list (feed, home, favorites, the pinned Discovery list) through the one helper the list page uses too
+      // (`favorite-cache.ts`), with the server's own count: one mechanism, so the list behind an open modal and this page cannot diverge.
+      confirmFavorite(queryClient, String(variables.eventId), data.toggleFavorite.isFavorited, data.toggleFavorite.favoriteCount)
     },
   })
 
@@ -394,6 +391,8 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
         posthog.capture(result.isAddedToCalendar ? "event_added_to_calendar" : "event_removed_from_calendar", {
           eventId: variables.eventId,
           scheduleId: result.scheduleId,
+          // Story 15.7 AC 11 names added-to-calendar only (not removed): position and source when opened from Discovery.
+          ...(result.isAddedToCalendar ? discoveryCardAnalytics(String(variables.eventId), session, fromDiscovery) : {}),
         })
       })
     },
@@ -604,6 +603,10 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
 
   const eventId = data?.eventBySlug?.id || ""
   const nav = useListNavigationForEvent(eventId, isModal)
+
+  // Story 15.3 (AC 12, 13): record the opening for the viewed-history page. Nothing is sent signed out or until the keep switch is known to be on.
+  const keepViewHistory = useKeepViewHistory()
+  useRecordEventView({ eventId, enabled: !!session && keepViewHistory === true })
 
   // Story 3.7i (AC1, AC3, AC4) -- merge the two/three-hook embed result into the one
   // resolved shape mapGraphQLEventToDetailViewProps needs. A network error on either embed
@@ -840,16 +843,28 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
   const registerOptions = registerRead.data ?? []
   const registerPrimary = registerOptions[0] ?? null
   const panelActions = timeState
-    ? resolveEventActions({ timeState, hasPlace: directionsHref !== null, canAddToCalendar: detailSchedules.length > 0, hasRegisterOption: registerPrimary !== null })
+    ? resolveEventActions({ timeState, hasPlace: directionsHref !== null, canAddToCalendar: detailSchedules.some((s) => s.datePrecision !== "month"), hasRegisterOption: registerPrimary !== null })
     : null
   // "Loading": the event query is pending, or the event is here but `now` or the viewer zone is not settled yet. An error is neither.
   const isPanelLoading = !error && (isPending || (!!mappedEventDetailProps && panelActions === null))
   const isEndedEvent = !!panelActions && !panelActions.stickyBar
   const showAside = !isModal && !error
 
+  // Opens a dialog that needs a session: at once when signed in, else after the sign-in popup succeeds (closing it changes nothing).
+  const openAfterSignIn = (open: () => void) => {
+    if (session) {
+      open()
+      return
+    }
+    void requestLogin().then((signedIn) => {
+      if (signedIn) open()
+    })
+  }
+
   const handleFavoriteToggle = () => {
+    // A toggle: sign in only. The signed-out page does not know whether it is already a favorite, so the visitor presses again.
     if (!session) {
-      router.push("/login")
+      void requestLogin()
       return
     }
     if (eventId) {
@@ -858,14 +873,10 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
   }
 
   const handleCalendarOpen = (trigger: HTMLButtonElement) => {
-    if (!session) {
-      router.push("/login")
-      return
-    }
     // Focus returns to the control that opened the dialog: the bar, the card and the footer share this one dialog, and only the
     // visible one can be clicked (the others are display:none).
     calendarTriggerRef.current = trigger
-    setIsCalendarDialogOpen(true)
+    openAfterSignIn(() => setIsCalendarDialogOpen(true))
   }
 
   const handleOpenRegistrationSheet = (trigger: HTMLButtonElement) => {
@@ -873,23 +884,10 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
     setRegistrationSheetEventId(eventId)
   }
 
-  // Focus returns to the control that opened the sheet when it is still on screen; the bar and the side card swap at `lg`, so a hidden opener
-  // hands focus to the visible sibling, then to the page heading, never to <body> (Safari does not focus a button on click).
-  const handleRegistrationSheetCloseAutoFocus = (event: Event) => {
-    event.preventDefault()
-    const isVisible = (el: HTMLElement | null): el is HTMLElement => !!el && el.isConnected && el.getClientRects().length > 0
-    const opener = registrationOpenerRef.current
-    if (isVisible(opener)) {
-      opener.focus()
-      return
-    }
-    // Only this event's own buttons (they carry its id), and only its own heading (the popup's scrolling region, else the page's <main>): a
-    // trigger or an h1 of the page BEHIND the popup, or of another mounted wrapper, is never a focus target (review 2026-12-24).
-    const sibling = Array.from(document.querySelectorAll<HTMLElement>("[data-registration-options-trigger]")).find((el) => el.getAttribute("data-registration-options-trigger") === eventId && isVisible(el))
-    if (sibling) {
-      sibling.focus()
-      return
-    }
+  const isVisibleElement = (el: HTMLElement | null): el is HTMLElement => !!el && el.isConnected && el.getClientRects().length > 0
+
+  // The fallback of a closing sheet: this event's own heading, never <body> and never a heading of the page behind the popup.
+  const focusPageHeading = (options?: FocusOptions) => {
     const scope: ParentNode = modalScrollRef.current ?? document.querySelector("main") ?? document
     const heading = scope.querySelector<HTMLElement>("h1")
     if (heading) {
@@ -898,7 +896,73 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
         heading.tabIndex = -1
         heading.addEventListener("blur", () => heading.removeAttribute("tabindex"), { once: true })
       }
-      heading.focus()
+      heading.focus(options)
+    }
+  }
+
+  // Focus returns to the control that opened the sheet when it is still on screen; the bar and the side card swap at `lg`, so a hidden opener
+  // hands focus to the visible sibling, then to the page heading, never to <body> (Safari does not focus a button on click).
+  const handleRegistrationSheetCloseAutoFocus = (event: Event) => {
+    event.preventDefault()
+    const opener = registrationOpenerRef.current
+    if (isVisibleElement(opener)) {
+      opener.focus()
+      return
+    }
+    // Only this event's own buttons (they carry its id), and only its own heading (the popup's scrolling region, else the page's <main>): a
+    // trigger or an h1 of the page BEHIND the popup, or of another mounted wrapper, is never a focus target (review 2026-12-24).
+    const sibling = Array.from(document.querySelectorAll<HTMLElement>("[data-registration-options-trigger]")).find((el) => el.getAttribute("data-registration-options-trigger") === eventId && isVisibleElement(el))
+    if (sibling) {
+      sibling.focus()
+      return
+    }
+    focusPageHeading()
+  }
+
+  const handleCalendarExportCloseAutoFocus = (event: Event) => {
+    event.preventDefault()
+    const opener = calendarExportOpenerRef.current
+    if (isVisibleElement(opener)) {
+      opener.focus()
+      return
+    }
+    focusPageHeading({ preventScroll: true })
+  }
+
+  const openCalendarExport = (scheduleIds: string[]) => {
+    const focused = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
+    calendarExportOpenerRef.current = isCalendarDialogOpen ? calendarTriggerRef.current : focused
+    // The choices replace the selection dialog: two modals are never stacked.
+    setIsCalendarDialogOpen(false)
+    setCalendarExport({ eventId, scheduleIds, platform: detectCalendarPlatform(navigator.userAgent, navigator.maxTouchPoints) })
+  }
+
+  // Pressing a calendar choice is what adds the schedule to the visitor's calendar. The link itself is followed by the
+  // browser; the save runs beside it.
+  const handleCalendarExportSelect = async (target: CalendarExportTarget, scheduleIds: string[]) => {
+    posthog.capture("calendar_export_selected", { eventId, scheduleIds, target })
+    if (target === "apple" || target === "file") posthog.capture("calendar_ics_downloaded", { eventId, scheduleIds })
+
+    // Already added, or being saved by an earlier press: a second choice for the same schedule records nothing more.
+    const changes = (data?.eventBySlug?.schedules || [])
+      .filter((s) => scheduleIds.includes(s.id) && !s.isAddedToCalendar && !savingCalendarIdsRef.current.has(s.id))
+      .map((s) => ({ scheduleId: s.id, isAddedToCalendar: true }))
+    if (changes.length === 0) return
+    if (!session) {
+      void requestLogin()
+      return
+    }
+
+    changes.forEach((c) => savingCalendarIdsRef.current.add(c.scheduleId))
+    try {
+      await setCalendarAdditions({ eventId, changes })
+      // At the top: at the bottom it would cover the choices on a phone.
+      toast.success(t("addToCalendarSuccessAnnouncement"), { position: "top-center" })
+    } catch {
+      console.error("Failed to update calendar additions", { scheduleIds: changes.map((c) => c.scheduleId) })
+      toast.error(t("calendarErrorAnnouncement"))
+    } finally {
+      changes.forEach((c) => savingCalendarIdsRef.current.delete(c.scheduleId))
     }
   }
 
@@ -965,6 +1029,19 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
   // Pending: the event is here but its options are not (a new event after Next or Previous is pending again, never the old option).
   const registrationPending = !!mappedEventDetailProps && registerRead.isPending
 
+  // Story 12.6 Part B (owner gate 2026-12-24): the "Harga" section and the "from" line. The API's `fromPrice` is shown as served, never recomputed;
+  // "ended" is read in the event's own zone (the API's rule for `fromPrice`), else the viewer's. The section waits until the clock and the zone
+  // are known, so its rows never re-sort after first paint.
+  const servedFromPrice = data?.eventBySlug?.fromPrice ?? null
+  const fromPriceFormat = (price: string) => t("priceFromText", { price })
+  const fromPriceText = buildFromPriceText(servedFromPrice, locale, fromPriceFormat)
+  const tiersToday =
+    nowMs !== null && viewerTimezone.settled
+      ? todayIsoInZone(nowMs, pickEventTierZone(data?.eventBySlug?.schedules) ?? viewerTimezone.timezone)
+      : null
+  const tiersSection =
+    tiersToday === null ? null : buildEventTiersSection(data?.eventBySlug?.eventTiers, servedFromPrice, tiersToday, locale, tiersLabels, fromPriceFormat)
+
   // Story 12.6: rows of the sheet. The window chip is the event's and the same on every row; a closed event dims every row and keeps every
   // link (owner answer 2026-12-23). The sheet never opens while the options are pending and shows only this event's options.
   const sheetClosed = windowStatus.status === "CLOSED"
@@ -1002,14 +1079,70 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
       }}
       onCloseAutoFocus={handleRegistrationSheetCloseAutoFocus}
       loading={registrationPending}
+      fromPriceText={fromPriceText}
       rows={sheetRows}
       labels={sheetLabels}
+    />
+  )
+
+  // Next and Previous close the sheet for good (set during render, like the registration sheet below).
+  if (calendarExport !== null && calendarExport.eventId !== eventId) setCalendarExport(null)
+  const calendarStages: Partial<Record<string, string>> = {
+    event: t("stageMainEvent"),
+    registration: t("stageRegistration"),
+    submission: t("stageSubmission"),
+    announcement: t("stageAnnouncement"),
+    preparation: t("stagePreparation"),
+  }
+  const calendarRows = detailSchedules.flatMap((schedule, index) =>
+    calendarExport?.scheduleIds.includes(schedule.id)
+      ? [{
+          id: schedule.id,
+          heading:
+            schedule.title ||
+            (schedule.stage && schedule.stage !== "event" ? calendarStages[schedule.stage] : undefined) ||
+            `${labels.defaultScheduleTitle} ${index + 1}`,
+          dateText: formatScheduleDateRange(schedule, locale),
+          title: schedule.title,
+          stage: schedule.stage,
+        }]
+      : [],
+  )
+  const calendarSheet = (
+    <CalendarExportSheet
+      open={calendarExport !== null && calendarExport.eventId === eventId && calendarRows.length > 0}
+      onOpenChange={(next) => {
+        if (!next) setCalendarExport(null)
+      }}
+      onCloseAutoFocus={handleCalendarExportCloseAutoFocus}
+      platform={calendarExport?.platform ?? "desktop"}
+      eventId={eventId}
+      eventSlug={data?.eventBySlug?.slug ?? ""}
+      locale={locale}
+      schedules={calendarRows}
+      onSelect={handleCalendarExportSelect}
+      labels={{
+        title: t("calendarSheetTitle"),
+        hints: { ios: t("calendarSheetHintIos"), android: t("calendarSheetHintAndroid"), desktop: t("calendarSheetHintDesktop") },
+        options: {
+          apple: t("calendarOptionApple"),
+          google: t("calendarOptionGoogle"),
+          outlook: t("calendarOptionOutlook"),
+          file: t("calendarOptionFile"),
+        },
+        allApple: t("calendarAllApple"),
+        allFile: t("calendarAllFile"),
+        close: t("calendarSheetClose"),
+        opensNewTab: labels.linkOpensNewTabLabel,
+        stages: calendarStages,
+      }}
     />
   )
 
   const panelProps = panelActions
     ? {
         statusLine,
+        fromPriceText,
         registration,
         registrationPending,
         onOpenRegistrationSheet: handleOpenRegistrationSheet,
@@ -1030,60 +1163,50 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
     : null
 
   const handleAddToCalendar = async (selectedIds: string[]) => {
+    // The schedule's Remind button (a toggle, like the heart: sign in only), or a session that ended while the dialog was open.
     if (!session) {
-      router.push("/login")
+      void requestLogin()
+      // The dialog closes on success: reject so that it stays open.
+      if (isCalendarDialogOpen) throw new Error("add to calendar needs a session")
       return
     }
 
     if (!eventId) return
 
-    const changes: { scheduleId: string; isAddedToCalendar: boolean }[] = []
+    const removals: { scheduleId: string; isAddedToCalendar: boolean }[] = []
     const addedIds: string[] = []
 
     ;(data?.eventBySlug?.schedules || []).forEach((s) => {
+      // A month row is not in the dialog and the API refuses its id, so its stored addition is left as it is: sending the
+      // removal would make the API refuse the whole batch (Story 11.33, part B review round 3).
+      if (s.datePrecision === "month") return
       const isCurrentlyAdded = !!s.isAddedToCalendar
       const isNewlySelected = selectedIds.includes(s.id)
-      if (isCurrentlyAdded !== isNewlySelected) {
-        changes.push({ scheduleId: s.id, isAddedToCalendar: isNewlySelected })
-        if (isNewlySelected) {
-          addedIds.push(s.id)
-        }
-      }
+      if (isCurrentlyAdded && !isNewlySelected) removals.push({ scheduleId: s.id, isAddedToCalendar: false })
+      if (!isCurrentlyAdded && isNewlySelected) addedIds.push(s.id)
     })
 
-    if (changes.length === 0) return
+    // A toggle-on only offers the calendar choices: nothing is recorded as added until one is pressed
+    // (handleCalendarExportSelect), so closing the sheet leaves the schedule as it was.
+    if (addedIds.length > 0) openCalendarExport(addedIds)
+    // Confirming the dialog unchanged: the visitor wants the calendar choices again.
+    else if (removals.length === 0 && isCalendarDialogOpen && selectedIds.length > 0) openCalendarExport(selectedIds)
 
-    // Every toggle-ON always downloads its .ics, started right away: the file is built from the
-    // event's own data (the /api/calendar/ics route never reads calendar state), so it neither
-    // needs nor waits for the mutation -- the user is not held up by the save, and still gets the
-    // file if the save fails (the error announcement/rollback below covers the save itself).
-    // Navigating to an attachment response does not unload the page, so the in-flight mutation
-    // below is unaffected.
-    if (addedIds.length > 0) {
-      const queryParams = new URLSearchParams()
-      queryParams.set("eventId", eventId)
-      addedIds.forEach((id) => {
-        queryParams.append("scheduleId", id)
-      })
-      window.location.assign(`/api/calendar/ics?${queryParams.toString()}`)
-
-      posthog.capture("calendar_ics_downloaded", {
-        eventId,
-        scheduleIds: addedIds,
-      })
-    }
+    if (removals.length === 0) return
 
     try {
-      await setCalendarAdditions({ eventId, changes })
+      await setCalendarAdditions({ eventId, changes: removals })
     } catch (err) {
       // The mutation's own onError already announced the failure and rolled back the optimistic
       // flip. Re-throw so the dialog's awaited onConfirm keeps itself open instead of closing on
       // a false-success basis, and so no success toast is shown.
-      console.error("Failed to update calendar additions", { scheduleIds: changes.map((c) => c.scheduleId) })
+      console.error("Failed to update calendar additions", { scheduleIds: removals.map((c) => c.scheduleId) })
+      // The dialog has already given way to the sheet, so the failure is also said on screen.
+      if (addedIds.length > 0) toast.error(t("calendarErrorAnnouncement"))
       throw err
     }
 
-    toast.success(t("addToCalendarSuccessAnnouncement"))
+    toast.success(t("addToCalendarSuccessAnnouncement"), addedIds.length > 0 ? { position: "top-center" } : undefined)
   }
 
   // Story 3.6u (Task 6, AC6) — groups built from the already-loaded `sourcePosts` account data
@@ -1131,6 +1254,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
               isFavorited: e.isFavorited,
               favoriteCount: e.favoriteCount,
               isMainSchedule: mainSchedule?.isMainSchedule ?? false,
+              datePrecision: mainSchedule?.datePrecision,
               eventStartDate: mainSchedule?.eventStartDate ?? "",
               eventStartTime: mainSchedule?.eventStartTime,
               eventEndDate: mainSchedule?.eventEndDate,
@@ -1153,13 +1277,14 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
   const mappedProps = mappedEventDetailProps
     ? {
         ...mappedEventDetailProps,
+        tiersSection,
         onAddToCalendar: handleAddToCalendar,
         addToCalendarDialog: {
           open: isCalendarDialogOpen,
           onOpenChange: setIsCalendarDialogOpen,
           triggerRef: calendarTriggerRef,
           // The opening control can be gone on close (the event ended, the panel variant swapped): focus goes to the header kebab.
-          getFallbackFocus: () => document.querySelector<HTMLElement>("[data-event-actions-menu]"),
+          getFallbackFocus: () => document.querySelector<HTMLElement>("[data-event-detail-menu]"),
         },
         // Ended event (owner, 2026-12-05): the notice above the title and a favorite and share row under it; the page route hides
         // both at lg, where the side card shows the ended state.
@@ -1195,32 +1320,29 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
           : undefined,
         isSubscribedToAccount: !!isSubscribedToAccount,
         isSubscribingToAccount: isSubscribingToAccount,
-        onSubscribeToAccount: () => {
-          if (!session) {
-            router.push("/login")
-            return
-          }
-          handleSubscribeToAccount()
-        },
+        onSubscribeToAccount: isModerator
+          ? () => {
+              handleSubscribeToAccount()
+            }
+          : undefined,
         isSubscriptionStatusLoading,
         isUnsubscribingFromAccount,
         onUnsubscribeFromAccount: () => {
           if (!session) {
-            router.push("/login")
+            void requestLogin()
             return
           }
           handleUnsubscribeFromAccount()
         },
-        onSubscribeToCoauthor: (accountId: string) => {
-          if (!session) {
-            router.push("/login")
-            return
-          }
-          handleSubscribeToCoauthor(accountId)
-        },
+        // Only moderators follow accounts (owner, 2026-12-25): without the handler nobody else gets a follow button. Unfollowing stays open.
+        onSubscribeToCoauthor: isModerator
+          ? (accountId: string) => {
+              handleSubscribeToCoauthor(accountId)
+            }
+          : undefined,
         onUnsubscribeFromCoauthor: (accountId: string) => {
           if (!session) {
-            router.push("/login")
+            void requestLogin()
             return
           }
           handleUnsubscribeFromCoauthor(accountId)
@@ -1271,20 +1393,42 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
   )
 
   // Layout fix L8: the "More actions" kebab sits in the top header row (the page's sticky row, the modal's header before Close). The
-  // wrapper owns the two flows: a signed-out visitor goes to /login, otherwise the dialog opens. Only a loaded event shows it.
-  const openAfterSignIn = (open: () => void) => () => {
+  // wrapper owns the two flows: a signed-out visitor gets the sign-in popup first, then the dialog. Only a loaded event shows it.
+  const openFromKebab = (open: () => void) => () => {
+    // The menu item unmounts with the menu: the kebab is what a closed sign-in popup hands focus back to.
     if (!session) {
-      router.push("/login")
-      return
+      // The event popup can sit on top of the event page: its kebab is the last one in the document.
+      const kebabs = document.querySelectorAll<HTMLElement>("[data-event-detail-menu]")
+      kebabs[kebabs.length - 1]?.focus()
     }
-    open()
+    openAfterSignIn(open)
   }
   const kebabItems = [
-    { label: t("correctDataMenuItemLabel"), onClick: openAfterSignIn(() => setIsCorrectionDialogOpen(true)), icon: <PencilLine aria-hidden="true" /> },
-    { label: t("reportMenuItemLabel"), onClick: openAfterSignIn(() => setIsReportDialogOpen(true)), icon: <Flag aria-hidden="true" />, destructive: true },
+    { label: t("correctDataMenuItemLabel"), onClick: openFromKebab(() => setIsCorrectionDialogOpen(true)), icon: <PencilLine aria-hidden="true" /> },
+    { label: t("reportMenuItemLabel"), onClick: openFromKebab(() => setIsReportDialogOpen(true)), icon: <Flag aria-hidden="true" />, destructive: true },
   ]
+  // Story 15.8 AC 15: the item comes after the existing ones, so their order and keyboard behaviour stay. It sends the mutation, then
+  // returns to the list the page was opened from (`fromList=discovery`), where the card is already gone; with no list context the user stays.
+  if (session && eventId && mySettings.data?.mySettings?.personalizationAvailable === true) {
+    kebabItems.push({
+      label: tNotInterested("menuItem"),
+      onClick: () => {
+        // A repeated activation gets the first call's answer (one save, one toast) and a ref lets only one of them go back. `back()` only when
+        // the list is really behind this page (a reload or a pasted link keeps `fromList=discovery` in the URL but has no list to return to).
+        // The page is the one at the tap: if the user closed the modal or moved on while the save ran, `back()` would pop another page.
+        const pathAtTap = window.location.pathname
+        void markNotInterested(eventId).then((stored) => {
+          if (!stored || !fromDiscovery || returnedToListRef.current || !canReturnToList() || window.location.pathname !== pathAtTap) return
+          returnedToListRef.current = true
+          router.back()
+        })
+      },
+      icon: <EyeOff aria-hidden="true" />,
+      destructive: false,
+    })
+  }
   const showKebab = !isPending && !error && !!mappedProps
-  const pageKebab = showKebab ? <EventActionsMenu items={kebabItems} triggerLabel={t("moreActionsButtonLabel")} triggerClassName={PAGE_ROUND_BUTTON_CLASS} /> : null
+  const pageKebab = showKebab ? <EventActionsMenu items={kebabItems} triggerLabel={t("moreActionsButtonLabel")} triggerClassName={PAGE_ROUND_BUTTON_CLASS} detail /> : null
   // Owner prototype 2026-12-20: on phones Share and Favorite sit in the floating header (the bar is status + CTA); from `lg` the side card has them.
   const pageHeaderActions = (
     <>
@@ -1299,6 +1443,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
       items={kebabItems}
       triggerLabel={t("moreActionsButtonLabel")}
       triggerClassName={PAGE_ROUND_BUTTON_CLASS}
+      detail
     />
   ) : null
 
@@ -1409,6 +1554,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
           {isCorrectionDialogOpen && data?.eventBySlug && (
             <CorrectionDialog
               isOpen={isCorrectionDialogOpen}
+              isModerator={isModerator}
               onClose={() => setIsCorrectionDialogOpen(false)}
               event={data.eventBySlug as any}
             />
@@ -1432,6 +1578,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
         ))}
         {/* Story 12.6: inside this tree, so inside the popup's DialogContent: Escape closes the sheet only (Radix layer stack). */}
         {registrationSheet}
+        {calendarSheet}
       </>
     )
   }
@@ -1468,6 +1615,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
         {isCorrectionDialogOpen && data?.eventBySlug && (
           <CorrectionDialog
             isOpen={isCorrectionDialogOpen}
+            isModerator={isModerator}
             onClose={() => setIsCorrectionDialogOpen(false)}
             event={data.eventBySlug as any}
           />
@@ -1484,6 +1632,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
       {asideNode && <div className="mb-6 lg:self-stretch">{asideNode}</div>}
       </div>
       {registrationSheet}
+      {calendarSheet}
     </PageContainer>
     </>
   )

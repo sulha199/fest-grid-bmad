@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import ts from 'typescript';
-import { mapGraphQLEventToDetailViewProps } from './mapper';
-import { GetEventBySlugQuery, PostGroupingReason, ScheduleStage } from '@/generated/graphql';
+import { mapGraphQLEventToDetailViewProps, eventPlaceCoordinates } from './mapper';
+import { DatePrecision, GetEventBySlugQuery, PostGroupingReason, ScheduleStage } from '@/generated/graphql';
 import { EventDetailViewLabels } from '@festgrid/ui';
 
 /**
@@ -95,6 +95,7 @@ function buildEvent(
         displayStartDate: '2026-09-20',
         displayEndDate: '2026-09-20',
         displayIsDummy: false,
+        datePrecision: DatePrecision.Day,
         ...scheduleOverrides,
       },
     ],
@@ -618,6 +619,8 @@ describe('EventDetailViewLabels locale parity ratchet', () => {
     'sourcesCountLabel',
     'stageLabels',
     'dummyDateSentence',
+    // BUG-261224-wu4: a group wired from the `EventCard` namespace; the "related card words" test below proves each key exists in both files.
+    'relatedCardLabels',
   ] as const;
 
   /**
@@ -678,6 +681,15 @@ describe('EventDetailViewLabels locale parity ratchet', () => {
   const enLocale = JSON.parse(readFileSync(EN_LOCALE_PATH, 'utf-8'));
   const idLocale = JSON.parse(readFileSync(ID_LOCALE_PATH, 'utf-8'));
 
+  it('related card words: every EventCard key the mapper reads for them exists in both locale files (BUG-261224-wu4)', () => {
+    const mapperSource = readFileSync(join(__dirname, 'mapper.ts'), 'utf-8');
+    const block = mapperSource.slice(mapperSource.indexOf('relatedCardLabels: {'));
+    const keys = [...block.slice(0, block.indexOf('},')).matchAll(/tEventCard(?:\.raw)?\('([A-Za-z]+)'/g)].map((match) => match[1]!);
+    expect(keys).toHaveLength(10);
+    expect(findMissingKeys(keys, enLocale.EventCard)).toEqual([]);
+    expect(findMissingKeys(keys, idLocale.EventCard)).toEqual([]);
+  });
+
   it('finds at least one real property on EventDetailViewLabels (sanity check the extractor is reading the real file)', () => {
     expect(extractedKeys.length).toBeGreaterThan(0);
     expect(extractedKeys).toContain('loadingText');
@@ -720,6 +732,23 @@ describe('EventDetailViewLabels locale parity ratchet', () => {
     }
     expect(enLocale.EventDetailsPage.registrationChooseButton).toContain('{count}');
     expect(idLocale.EventDetailsPage.registrationChooseButton).toContain('{count}');
+  });
+
+  // Story 12.6 Part B: the price section's own label interface follows the same rule; the wrapper-only keys exist in both locales too.
+  it('every EventTiersSectionLabels key exists in both locales and is read by useEventTiersSectionLabels', () => {
+    const source = readFileSync(join(__dirname, '../../../../../packages/ui/src/features/events/EventTiersSection.types.ts'), 'utf-8');
+    const keys = extractInterfacePropertyNames(source, 'EventTiersSectionLabels');
+    expect(keys.length).toBe(8);
+    expect(findMissingKeys(keys, enLocale.EventDetailsPage)).toEqual([]);
+    expect(findMissingKeys(keys, idLocale.EventDetailsPage)).toEqual([]);
+    const mapperSource = readFileSync(join(__dirname, 'mapper.ts'), 'utf-8');
+    for (const key of keys) expect(mapperSource).toContain(`${key}:`);
+    for (const key of ['pricesShowAll', 'priceFromText']) {
+      expect(enLocale.EventDetailsPage[key]).toContain(key === 'priceFromText' ? '{price}' : '{count}');
+      expect(idLocale.EventDetailsPage[key]).toContain(key === 'priceFromText' ? '{price}' : '{count}');
+    }
+    expect(idLocale.EventDetailsPage.pricesHeading).toBe('Harga');
+    expect(idLocale.EventDetailsPage.priceFromText).toBe('Mulai dari {price}');
   });
 
   // Story 11.25: the page-body keys that the label interface reaches through a resolver or a map.
@@ -822,6 +851,11 @@ describe('mapGraphQLEventToDetailViewProps display fields and highlight (Story 1
     expect(schedule).toMatchObject({ isDisplay: false, displayStartDate: null, displayEndDate: null, displayIsDummy: true, stage: 'event' });
   });
 
+  it('passes the date precision of each schedule on (Story 11.33 part B)', () => {
+    expect(toSchedule(buildEvent({}))).toMatchObject({ datePrecision: 'day' });
+    expect(toSchedule(buildEvent({ datePrecision: DatePrecision.Month }))).toMatchObject({ datePrecision: 'month' });
+  });
+
   it('passes highlightEntries on with their kinds (a whitelist copy), and null when the server sent none (Story 11.25, decision HA)', () => {
     const entries = [
       { kind: 'PRIZE', text: 'Hadiah: Rp 1 juta' },
@@ -841,5 +875,23 @@ describe('mapGraphQLEventToDetailViewProps display fields and highlight (Story 1
     expect(props.highlightItems).toEqual(['Pilihan (3): 3K, 5K, 10K']);
     const empty = mapGraphQLEventToDetailViewProps({ ...buildEvent({}), highlight: null }, LABELS, 'en', (k) => k, (k) => k);
     expect(empty.highlight).toBeNull();
+  });
+});
+
+describe('eventPlaceCoordinates (owner request 2026-12-24, distance in the place pills)', () => {
+  const at = (lat: number, lng: number) => ({ coordinates: { lat, lng } });
+  it('takes the first schedule that has no place of its own, or the event place, and a coordinate', () => {
+    expect(
+      eventPlaceCoordinates('Balai Contoh', [
+        { id: 'a', eventStartDate: '2026-12-01', location: 'Gedung Lain', locationDetails: at(1, 1) },
+        { id: 'b', eventStartDate: '2026-12-01', location: 'Balai Contoh', locationDetails: at(-7.8, 110.4) },
+      ]),
+    ).toEqual({ lat: -7.8, lng: 110.4 });
+    expect(eventPlaceCoordinates('Balai Contoh', [{ id: 'a', eventStartDate: '2026-12-01', location: null, locationDetails: at(2, 3) }])).toEqual({ lat: 2, lng: 3 });
+  });
+  it('is null without an event place, without a coordinate, or when only another place is located', () => {
+    expect(eventPlaceCoordinates('', [{ id: 'a', eventStartDate: '2026-12-01', locationDetails: at(2, 3) }])).toBeNull();
+    expect(eventPlaceCoordinates('Balai Contoh', [{ id: 'a', eventStartDate: '2026-12-01', locationDetails: null }])).toBeNull();
+    expect(eventPlaceCoordinates('Balai Contoh', [{ id: 'a', eventStartDate: '2026-12-01', location: 'Gedung Lain', locationDetails: at(2, 3) }])).toBeNull();
   });
 });

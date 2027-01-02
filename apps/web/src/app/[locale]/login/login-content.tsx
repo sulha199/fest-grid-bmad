@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { GoogleLoginButton, BlockingLoader } from '@festgrid/ui';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
-import { usePathname } from '@/i18n/navigation';
+import { Link, usePathname } from '@/i18n/navigation';
 import { startGoogleLogin, type PopupLogin } from '@/lib/auth/login-flow';
 
 interface LoginContentProps {
@@ -20,6 +20,7 @@ interface LoginContentProps {
 
 export function LoginContent({ variant = 'page', onSignedIn }: LoginContentProps = {}) {
   const t = useTranslations('Auth');
+  const tConsent = useTranslations('Consent');
   const searchParams = useSearchParams();
   const pathname = usePathname();
   const errorParam = searchParams.get('error');
@@ -76,6 +77,14 @@ export function LoginContent({ variant = 'page', onSignedIn }: LoginContentProps
     }
   };
 
+  // Story 17.1a (AC 16): acceptance happens on the consent screen after the sign-in, so this says "will be asked", not "you accept".
+  const legalLink = (href: '/terms' | '/privacy') => (chunks: React.ReactNode) => (
+    <Link href={href} target="_blank" rel="noopener noreferrer" className="inline-block min-h-6 font-semibold underline underline-offset-2">
+      {chunks}
+      <span className="sr-only"> {tConsent('opensInNewTab')}</span>
+    </Link>
+  );
+
   const hasError = errorParam === 'auth_failed' || localError;
 
   return (
@@ -106,6 +115,9 @@ export function LoginContent({ variant = 'page', onSignedIn }: LoginContentProps
           <GoogleLoginButton onClick={variant === 'dialog' ? handlePopupLogin : handleGoogleLogin} disabled={isLoading || isWaiting}>
             {t('googleButtonLabel')}
           </GoogleLoginButton>
+          <p className="text-center text-xs text-gray-600 dark:text-zinc-300">
+            {t.rich('legalNotice', { terms: legalLink('/terms'), privacy: legalLink('/privacy') })}
+          </p>
           {isWaiting && (
             <div role="status" className="space-y-2 text-center text-sm text-gray-600 dark:text-zinc-300">
               <p>{t('popupWaiting')}</p>

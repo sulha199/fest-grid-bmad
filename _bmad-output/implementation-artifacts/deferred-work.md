@@ -8,7 +8,7 @@ This file tracks work deferred from development stories, code reviews, and plann
   summary: Golden-corpus fixture `11-wedding-expo`'s `mustNotInclude: []` gives it no negative-boundary coverage, unlike its sibling amended fixtures (3, 5, 9, 10), which each keep at least one exclusion — a live run returning the 4 expected categories plus an unrelated one would still pass.
   evidence: Surfaced by the Edge Case Hunter review pass. The story's own re-derivation table didn't specify `mustNotInclude` for this row and already flags fixture 11 "confirm on next live run" for the same wedding-expo boundary — best strengthened together once live-run evidence lands.
 - source_spec: `_bmad-output/implementation-artifacts/0-54-amend-event-category-cardinality-and-add-science-and-engineering.md`
-  summary: Ratchet Check D's "<3 distinct `EventCategory` names outside the glossary block" margin in the extraction prompt is now 1 of 3 (from this story's new `build-gemini-request.ts` item-3 prose naming `OTHER`), with no dedicated test pinned to this specific sentence's consumption of that margin.
+  summary: Ratchet Check D's margin on category names in the extraction prompt is now nearly used up by this story's new `build-gemini-request.ts` prose, with no dedicated test pinned to this sentence.
   evidence: Surfaced by the Edge Case Hunter review pass. Check D passes today (no violation) — this is a forward-looking margin observation for whoever next edits that prose, not a current defect.
 
 ## Deferred from: bmad-quick-dev IDEA-015 review (2026-09-18)
@@ -323,7 +323,7 @@ This file tracks work deferred from development stories, code reviews, and plann
     summary: With the glob bug fixed and the full `apps/backend` test suite finally running as one combined process for the first time, 23–25 of 570 tests fail — but only when run together; individually, several of these files were independently reverified passing 100% earlier this same session (e.g. `brightdata-record-mapper.test.ts`, 13/13 in isolation, twice). The failing suites, from a real full run: `geolocation/adapter.test.ts` ("adapter resolveLocation integration"), `geoapify-client.test.ts` (3 subtests: geocodeAddress/reverseGeocode/getPlaceDetails, each "Expected values to be strictly deep-equal"), `get-subscribers-for-notification.test.ts` ("Must have at least three seeded users"), `send-dangerous-report-moderator-alerts.test.ts` (expects exactly 2/0 moderators, gets 3/1), `brightdata-record-mapper.test.ts` (asserts the entire `unprocessedScraperPayloads` table is empty via a bare `db.select().from(unprocessedScraperPayloads)` with no filter — true only in isolation), `stale-job-sweep.test.ts` and `subscribe-to-account.test.ts` (non-UUID test fixture IDs, e.g. `"profile-1788020202153"` / `"user-1788020240317"` — same bug class as `trigger-apify-for-target.test.ts`, already fixed twice this session), and `api-keys.test.ts` ("createApiKey ... fail-open" gets a real `INTERNAL_SERVER_ERROR` GraphQL error instead of its expected mocked outcome — the strongest single signal of in-memory seam/mock state leaking across files sharing one Node process, not just DB state).
     evidence: Surfaced directly by fixing the glob bug above; confirmed via two independent full-suite runs (cline's own capture, and a separate fresh run by Claude), which produced slightly different fail counts/sets (23 vs 25) for the identical code — strong evidence of run-order/state-dependent flakiness rather than deterministic per-file bugs. Needs a dedicated pass: likely candidates are (a) auditing every test file with shared-fixture-count or whole-table-emptiness assertions and scoping them to the file's own rows/IDs instead (the `brightdata-record-mapper.test.ts`/`send-dangerous-report-moderator-alerts.test.ts`/`get-subscribers-for-notification.test.ts` class), (b) auditing every test file that overrides a module-level seam/mock function (e.g. `setAttemptApifyAsyncTrigger`-style patterns) for a `t.after`-style restore to prevent leaking into the next file in the same process, and (c) the two already-diagnosed non-UUID-fixture files, which are trivial fixes matching an established pattern and worth doing separately from (a)/(b).
     **PARTIALLY RESOLVED (2026-08-30):** Fixed the (c) sub-item — `stale-job-sweep.test.ts` and `subscribe-to-account.test.ts` — via cline-cli (gemini-3.1-pro-preview) in an isolated worktree (`fix/stale-job-sweep-subscribe-fixtures`), independently reviewed and reverified before merge (commit `3516aa9`, merged to master). Both were more than a bare `randomUUID()` swap: `stale-job-sweep.test.ts` inserted a `socialMediaAccountProfiles` row but never captured its real generated `id`, then wrongly reused the fake `accountId` string as if it were that `id` — including in its own cleanup query, which had therefore never actually deleted anything, a second bug beyond the UUID syntax error. `subscribe-to-account.test.ts` needed a real seeded `users` row (`subscriptions.userId` has a cascading FK). Both fixed via `.returning()`-captured real ids, matching the established `apify-pending-jobs-store.test.ts` pattern. Getting the code path to actually execute for the first time surfaced two further, legitimate requirements: `subscribe-to-account.test.ts` needed `SCRAPING_QUEUE_URL` set to a dummy value (an already-established pattern, identical to `enqueue-scrape-job.test.ts`/`trigger-scrape-for-account.test.ts`) so its mocked Apify trigger actually gets invoked, plus an adapter-registration import for the one subtest that exercises the real, unmocked Bright Data fallback path — independently verified that real Bright Data/SQS calls in that path fail fast with clean client-side errors (missing token, invalid dummy address) rather than hanging. Also widened one assertion in `stale-job-sweep.test.ts` (added `PENDING` alongside `EXPIRED`/`COMPLETED`) — verified this is correct, not scope creep: the sweep only updates job status after a successful vendor fetch, and this file's real vendor call is expected to fail in this environment per its own pre-existing comment, so `PENDING` is a legitimately reachable outcome that was simply never exercised before the fixture bug hid it. Independently reran both files directly both pre- and post-merge: 7/7 pass, tsc/lint clean (one new lint warning, `SCRAPING_QUEUE_URL is not listed as a dependency in turbo.json`, confirmed to already exist identically in two sibling test files). (a) and (b) — the broader test-isolation hardening — remain open.
-    **(a) also RESOLVED (2026-08-30):** Fixed all three files via cline-cli (gemini-3.1-pro-preview) across two isolated worktrees, independently reviewed and reverified before merge (commits `3bcf704` + `c636d0c`/merge for `brightdata-record-mapper.test.ts`/`get-subscribers-for-notification.test.ts`; `1cf5742` for `send-dangerous-report-moderator-alerts.test.ts`, on a second dispatch attempt after the first crashed mid-edit with real syntax errors and was discarded rather than patched). `brightdata-record-mapper.test.ts`'s whole-table-emptiness assertions converted to count-delta checks (also improved to look up the specific new row by `postUrl` instead of assuming index `[0]`, since other files' rows can now legitimately be present). `get-subscribers-for-notification.test.ts` now creates and cleans up three dedicated test users instead of borrowing `db.select().from(users).limit(3)`. `send-dangerous-report-moderator-alerts.test.ts` was the hardest of the three: the function under test queries ALL `users` with `role='moderator'` globally with no scoping possible, and this project's own seed data includes a real moderator account (`shulha.y@gmail.com`) — so the "exactly 2" and "exactly 0" moderator-count assertions across all four subtests were checking claims that were never actually true against a properly-seeded shared DB. Fixed by relaxing exact counts to `>=` (the real seed moderator legitimately reappears in later subtests once restored — confirmed directly in the test's own log output) and, for the zero-moderators case, temporarily demoting any other real moderators' `role` to `'user'` (an UPDATE, never a delete+reinsert, so no row `id` is ever touched) inside a `try`/`finally`. Independently verified with extra care given this touches real account data: the file run directly twice back-to-back post-merge (5/5 pass both times, proving the restore leaves the DB re-runnable), plus a separate raw query confirming the real seed moderator row is intact afterward with `role` correctly restored and its original `id` unchanged. Only (b) — auditing for leaked module-level seam/mock state across files, evidenced by `api-keys.test.ts` and possibly `geolocation/adapter.test.ts`/`geoapify-client.test.ts` — remains open.
+    **(a) also RESOLVED (2026-08-30):** Fixed all three files via cline-cli (gemini-3.1-pro-preview) across two isolated worktrees, independently reviewed and reverified before merge (commits `3bcf704` + `c636d0c`/merge for `brightdata-record-mapper.test.ts`/`get-subscribers-for-notification.test.ts`; `1cf5742` for `send-dangerous-report-moderator-alerts.test.ts`, on a second dispatch attempt after the first crashed mid-edit with real syntax errors and was discarded rather than patched). `brightdata-record-mapper.test.ts`'s whole-table-emptiness assertions converted to count-delta checks (also improved to look up the specific new row by `postUrl` instead of assuming index `[0]`, since other files' rows can now legitimately be present). `get-subscribers-for-notification.test.ts` now creates and cleans up three dedicated test users instead of borrowing `db.select().from(users).limit(3)`. `send-dangerous-report-moderator-alerts.test.ts` was the hardest of the three: the function under test queries ALL `users` with `role='moderator'` globally with no scoping possible, and this project's own seed data includes a real moderator account — so the "exactly 2" and "exactly 0" moderator-count assertions across all four subtests were checking claims that were never actually true against a properly-seeded shared DB. Fixed by relaxing exact counts to `>=` (the real seed moderator legitimately reappears in later subtests once restored — confirmed directly in the test's own log output) and, for the zero-moderators case, temporarily demoting any other real moderators' `role` to `'user'` (an UPDATE, never a delete+reinsert, so no row `id` is ever touched) inside a `try`/`finally`. Independently verified with extra care given this touches real account data: the file run directly twice back-to-back post-merge (5/5 pass both times, proving the restore leaves the DB re-runnable), plus a separate raw query confirming the real seed moderator row is intact afterward with `role` correctly restored and its original `id` unchanged. Only (b) — auditing for leaked module-level seam/mock state across files, evidenced by `api-keys.test.ts` and possibly `geolocation/adapter.test.ts`/`geoapify-client.test.ts` — remains open.
     **(b) scoped via a full audit (2026-08-30):** Dispatched an investigation-only pass via cline-cli (gemini-3.1-pro-preview) that produced `_bmad-output/implementation-artifacts/spec-test-isolation-seam-audit.md` (merged `21bcc20`) — every one of the 22 `export function set<X>(...)` seam-mocking functions in `apps/backend/src` audited for restore hygiene: 3 SAFE, 3 N/A (never called from a test), 9 LEAK (mocked, never restored), 6 LEAK RISK (restored, but to a hardcoded mock instead of the real implementation). 16 distinct test files affected — full per-seam evidence and recommended fix in the report; being worked through in batches, tracked as new entries below as each batch lands. Independently spot-checked before merge, not trusted blind: reran both `geolocation/adapter.test.ts` and `geoapify-client.test.ts` standalone myself and confirmed the report's surprising conclusion — **neither is actually a seam leak**, both fail even in complete isolation. Traced the real root cause deeper than the report's own suggested fix: `geoapify-client.ts`'s three mapping functions unconditionally assign `city`/`province` even when `undefined`, so a live-fetch result and the same result re-read from a `geolocation_cache` hit (jsonb round-trip silently drops `undefined` keys) return different shapes for equivalent data — a real source inconsistency, not just an overly-strict test assertion.
     **RESOLVED (2026-08-30) — geolocation piece:** Fixed via cline-cli in an isolated worktree (commit `b770b06`, merged to master). Conditionally omits `city`/`province` in all three functions (`geocodeAddress`/`reverseGeocode`/`getPlaceDetails`), matching the conditional-spread convention already used elsewhere in this codebase for optional fields; deliberately left `timezone` untouched (same latent shape, but not currently failing anything, out of scope) and neither test file needed changes (both already expected the now-correct shape). Independently reran both files pre- and post-merge: 15/15 pass, tsc/lint clean.
     **RESOLVED (2026-08-30) — seam batch A (5 of 16 files):** Fixed via cline-cli in an isolated worktree (commit `37eb15f`, merged to master) — `enqueue-post-for-processing.test.ts`, `enqueue-scrape-job.test.ts` (both `setSendSqsMessage`), `email/adapter.test.ts` (`setSesClient` + `setDecryptApiKey`), `system-errors.test.ts` (`setSesClient`), `ai-processor/rehost-post-image.test.ts` (`setS3ClientInstance`). Diff matched the specified fix exactly with zero deviations across all 5 files. Independently reran all 5 together (21/21 pass) both pre- and post-merge, tsc/lint clean. 11 files remain across the rest of the audit's LEAK/LEAK RISK list.
@@ -728,8 +728,8 @@ Not implemented here per this investigation's explicit scope (investigation only
   summary: `findMatchingEvent`'s shared-link candidate SQL casts `(events.links #>> '{}')::jsonb`, which throws on a stored string that starts with `[` but is not valid JSON, aborting the whole candidate query and so all matching for any new event that has links.
   evidence: Surfaced by Edge Case Hunter. Rows are written from sanitized arrays so none exist today, but one bad row would degrade dedup everywhere. Needs a savepoint or `pg_input_is_valid` (PG16+).
 - source_spec: `_bmad-output/implementation-artifacts/spec-moderator-reextract-post-preview.md`
-  summary: The candidate query's `LIMIT 20` counts (event, schedule) rows ordered by name similarity only, so the widened shared-link pool can push an in-window candidate out of the top 20 for events with many schedules.
-  evidence: Surfaced by Edge Case Hunter. Ordering in-window candidates first would remove the risk.
+  summary: The candidate query's `LIMIT 20` counts (event, schedule) rows, so for events with many schedules a relevant candidate can fall outside the limit.
+  evidence: Surfaced by Edge Case Hunter. A different ordering would remove the risk.
 - source_spec: `_bmad-output/implementation-artifacts/spec-moderator-reextract-post-preview.md`
   summary: Post lookup by URL is exact equality, so a trailing slash, tracking query string or `/reel/` versus `/p/` variant of a stored post is treated as an unknown post (scraped again, no account signal) and bypasses the per-URL rescrape cooldown.
   evidence: Surfaced by Blind Hunter and Edge Case Hunter. Same behavior as the existing `extractEventDataFromUrl`; normalizing via the platform identity parser is the fix.
@@ -993,12 +993,12 @@ Not implemented here per this investigation's explicit scope (investigation only
   evidence: `schema/resolvers.ts` CASE expressions vs `set-event-primary-post.ts` `resolveKeywordsPatch`; the cost is only that slice 2 falls back to the text ladder for that row.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-location-keywords-extraction.md`
-  summary: The prompt rule against "various locations" as an event `location` is the only guard; a stored `events.location` of "Berbagai lokasi ..." is not checked in code (only keywords are).
-  evidence: `SUMMARY_OF_PLACES` in `normalize-location-keywords.ts` is applied to keywords only; the Samsat failure came from exactly this string in `location`.
+  summary: A stored `events.location` that only summarises several places is not checked in code (only keywords are).
+  evidence: `SUMMARY_OF_PLACES` in `normalize-location-keywords.ts` is applied to keywords only; one observed failure came from such a string in `location`.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-location-keywords-extraction.md`
-  summary: Prompt rule 5 says the event-level `location` is left absent when the schedules share no common area; the transform then falls back to the account's default location, so a multi-city single event from a Jakarta account stores "Jakarta" as its location.
-  evidence: `build-gemini-request.ts` rule 5; `transform-gemini-response-to-event-info.ts:52-54` (`payload.location || defaultLocation`). Rare after rule a2 (parallel venues are separate events); changing the wording needs a live A/B on a multi-city single-event post first.
+  summary: When the extraction leaves the event-level `location` absent, the transform falls back to the account's default location, so a multi-city single event stores the account's city as its location.
+  evidence: `transform-gemini-response-to-event-info.ts:52-54` (`payload.location || defaultLocation`). Rare; changing the prompt needs a live A/B on a multi-city single-event post first.
 
 ## Deferred from: code review of 11-9-skip-geocoding-for-online-only-locations (2026-11-28)
 
@@ -1006,7 +1006,7 @@ Not implemented here per this investigation's explicit scope (investigation only
   summary: EXPERIENCE.md's Story 11.9 online-only exception sentence was added to the "Related Events Area" paragraph, which (unchanged) says every item there renders via `{components.event_card_compact}` — but `EventCardCompact.tsx` renders its `locationName` prop as a plain clamped text line, never a map link. The actual `LocationLink`/`isOnlineOnlyLocation` code this diff touches lives in `EventDetailView.tsx`'s own "Schedules" block (the primary event's own schedule address), a different section this paragraph doesn't describe.
   evidence: AC 9 named this exact sentence to edit, so the diff did what was asked; read `EventCardCompact.tsx` (locationName renders as plain text, no `<a>`/`LocationLink`) against the "always renders as a map link" premise of the paragraph it sits in — the mismatch predates this story.
 - source_spec: `_bmad-output/implementation-artifacts/11-9-skip-geocoding-for-online-only-locations.md`
-  summary: `GENERIC_KEYWORDS` (the filter `normalizeLocationKeywords` applies to a `locationKeywords` entry before the geocoder's keyword ladder runs) recognizes only `zoom, online, daring, virtual, via zoom, google meet` as online-sounding — it was not extended alongside this story's much richer `ONLINE_WORDS` (23 entries, including `instagram, youtube, live, teams, microsoft, webinar, meeting/meetings, link, privat/private`). A `locationKeywords` entry such as "Instagram Live" or "Teams Meeting" survives `normalizeLocationKeywords` untouched and is geocoded via the keyword ladder, the same wrong-pin outcome this story prevents for free text.
+  summary: `GENERIC_KEYWORDS` (the filter `normalizeLocationKeywords` applies to a `locationKeywords` entry before the geocoder's keyword ladder runs) was not extended alongside this story's `ONLINE_WORDS`, so a `locationKeywords` entry naming an online platform can survive `normalizeLocationKeywords` and be geocoded via the keyword ladder, the same wrong-pin outcome this story prevents for free text.
   evidence: Raised by the Blind Hunter review. Read `normalize-location-keywords.ts:7-31` (the two word lists) and `buildKeywordQueries`'s consumption of `normalizeLocationKeywords`'s output; this path predates Story 11.9 and is unchanged by it.
 
 
@@ -1023,19 +1023,19 @@ Not implemented here per this investigation's explicit scope (investigation only
 ## Deferred from: code review (2026-11-30)
 
 - source_spec: `_bmad-output/implementation-artifacts/11-5-port-title-rule-v2-with-its-three-fixes-to-the-domain-package.md`
-  summary: Unanchored POC substrings (`check-?in`, `load[- ]?in`, `gladi`, `konser`, `congress`, `redeem`, `pengambilan`, `grand final`, `day \d+ (main|music|stage)`) match longer words ("Checking", "Download instructions", "Konservasi").
-  evidence: Inherited verbatim from the POC, which the story says to port unchanged (`classify-stage.ts`, `MAIN_DAY_RE` and `PREPARATION_RE`). Pre-existing.
+  summary: Some unanchored patterns of the POC title rule also match longer, unrelated words.
+  evidence: Inherited verbatim from the POC, which the story says to port unchanged (`classify-stage.ts`). Pre-existing.
 - source_spec: `_bmad-output/implementation-artifacts/11-5-port-title-rule-v2-with-its-three-fixes-to-the-domain-package.md`
-  summary: Separator variants fall to the default `event` ("Check In", "Early-Bird", "Pre Sale", "Race-Pack", "Ticket-Sale", "Re registration", double spaces or NBSP in literal-space phrases); "Announced" is not matched.
-  evidence: POC behaviour (`classify-stage.ts`, the word lists). Pre-existing.
+  summary: Some spelling and separator variants of stage words fall to the default `event`.
+  evidence: POC behaviour (`classify-stage.ts`). Pre-existing.
 - source_spec: `_bmad-output/implementation-artifacts/11-5-port-title-rule-v2-with-its-three-fixes-to-the-domain-package.md`
-  summary: Rule order is the POC's: a main-day word beats ticket-sale ("Presale Tiket Konser" is `event` by title, so it also counts as an event row for `classifyEventStages` and blocks the promotion of the event's other ticket-sale rows) and `REGISTRATION_RE` beats `SUBMISSION_RE` ("Last Call for Papers" is `registration`).
+  summary: The POC rule order gives some titles a different stage than a reader would, which can also affect the stages of the event's other rows in `classifyEventStages`.
   evidence: POC rule order (`classifyByTitle` in `classify-stage.ts`). Pre-existing.
 - source_spec: `_bmad-output/implementation-artifacts/11-5-port-title-rule-v2-with-its-three-fixes-to-the-domain-package.md`
-  summary: `congress` and `pengambilan` in the preparation list win over registration and submission rows ("Call for Papers - Congress", "Pengambilan Keputusan").
-  evidence: POC word list (`PREPARATION_RE` in `classify-stage.ts`). Pre-existing.
+  summary: Two words of the preparation list win over registration and submission rows.
+  evidence: POC word list (`classify-stage.ts`). Pre-existing.
 - source_spec: `_bmad-output/implementation-artifacts/11-5-port-title-rule-v2-with-its-three-fixes-to-the-domain-package.md`
-  summary: Test strength: "Registration Batch 2" and "Pendaftaran Gelombang 3" also match the plain `registration` / `pendaftaran` words, so they do not isolate the `batch|gelombang` alternatives (AC 3, minor).
+  summary: Test strength: the two batch fixtures also match the plain registration words, so they do not isolate the batch alternatives (AC 3, minor).
   evidence: `classify-stage.test.ts`, the POC parity test for batch and gelombang. Pre-existing.
 
 ## Deferred from: code review of 11-22-replace-the-temporal-toggle-with-a-time-dropdown-with-the-next-7-days-and-use-the-viewers-date (2026-12-01)
@@ -1140,8 +1140,8 @@ Not implemented here per this investigation's explicit scope (investigation only
 - Fact columns (`types`, `prizes`, `promos`, `inclusions`, `is_free`) written without a schedule write (`submitCorrection` event fields, moderator edits, data scripts) leave `events.highlight` stale until a rules-version bump; no ratchet covers them (`resolvers.ts:1972,2045,2080`).
 - The write-path ratchets (`schedule-write-paths-refresh`, `derived-fields-writers`, `schedule-display-columns-write`) match by file and allowlist whole files; `onConflictDoUpdate`, `schema.events` and raw SQL are not seen.
 - `highlightItems` is recomputed live while stored `highlight` can be stale; events returned by other paths get `[]`.
-- `backfill-overnight-end-dates` is allowlisted from the refresh although competition rule 3 reads end dates.
-- A stored `OTHER`-kind prize can never headline (to Story 11.4).
+- `backfill-overnight-end-dates` is allowlisted from the refresh although the highlight derivation reads end dates.
+- Some stored prize kinds can never appear in the highlight (to Story 11.4).
 - `buildEventInsertValues` no longer forces a main row; `scripts/poc-ingestion-preview.ts` and future callers must call the refresh.
 - No length cap on highlight text; no highlight test for `submitCorrection` childrensData suppression; Story 11.13 tests depend on shared-database state (`limit: 1000`).
 - `drizzle-where.ts` coarse bound can build an inverted daterange for a past `to` (the existing `fromSql` has the same exposure).
@@ -1172,8 +1172,8 @@ Not implemented here per this investigation's explicit scope (investigation only
 ## Deferred from: code review of story-11-4 round 2 (2026-12-14)
 
 - `mergeSchedules` pairs an incoming row with a stored row by start date only (`findScheduleByStartDate`); when two stored rows share a date (event day and an announcement) the incoming stage can land on the wrong one, and `mergeEvents` does not copy a loser's `moderator` stage onto a winner row of the same date. Nothing writes `moderator` yet, so it bites with its first writer. (`set-event-primary-post.ts`, `merge-events.ts`)
-- Tier union: the stored tier always wins a label collision, so a tier stored as `lowConfidence` (price only on the poster) never becomes confident when a later caption states the same label and amount. (`event-tiers.ts` `unionEventTiers`)
-- Two events with the same name each take every tier option carrying that name, and an option whose event name is not in the list counts as `GENERAL` for every event; same root as the round 1 duplicate-name deferral. (`event-tiers.ts` `decideEventTiers`)
+- Tier union: a tier stored as `lowConfidence` never becomes confident when a later caption states the same tier. (`event-tiers.ts` `unionEventTiers`)
+- Two events with the same name can take each other's tier options, and an option naming an unknown event can land on every event; same root as the round 1 duplicate-name deferral. (`event-tiers.ts` `decideEventTiers`)
 
 ## Deferred from: slice review 1 of C6a (story 12.5 with 12.5b), 2026-12-16
 
@@ -1194,14 +1194,14 @@ Not implemented here per this investigation's explicit scope (investigation only
 
 ## Deferred from: code review of story-11-23 (2026-12-16)
 
-- `splitUmbrella` (`packages/domain/src/events/tier-merge.ts`) splits only on a spaced ASCII ` - ` and on any `:`: en and em dashes never split, and a time such as `Run 10:30` splits at the colon. It prefers a miss; Story 11.24 should read `no_shared_umbrella` with this in mind.
+- `splitUmbrella` (`packages/domain/src/events/tier-merge.ts`) misses some separators and can split inside a time. It prefers a miss; Story 11.24 should read `no_shared_umbrella` with this in mind.
 - An AI job redelivered after a partial enqueue, with `TIER_MERGE_ENABLED` flipped or the model grouping different between attempts, can enqueue a merged event next to already ingested unmerged ones (`process-ai-job.ts`). Matters only once the switch is on.
 - `TIER_MERGE_ENABLED` is forwarded only by the prod `cdk deploy` step of `ci.yml` and read as the exact string `true`; a dev deploy or `TRUE` stays off (same pattern as `STAGE_WRITES_ENABLED`).
 - No `processAiJob` test pins that the audit and `extracted_event_count` values use the pre-merge count with the switch on; the test post has no stored row, so the audit insert fails its foreign key.
 
 ## Deferred from: slice review of C4a (Story 11.23) (2026-12-16)
 
-- `applyTierMerge` builds the merged event with `...base` (the first non-vendor member), so facts the post-extraction call set per member (`coreEventName`, `activityType`, `isFree`) come from one variant while `eventName` becomes the umbrella; with the switch on, the highlight core name could name one tier only. Shadow mode hides it (the merged result is not used). Decide which of these the merged event keeps, drops or recomputes before Story 11.24 switches the merge on. (`packages/domain/src/events/tier-merge.ts` `applyTierMerge`)
+- `applyTierMerge`: some facts the post-extraction call set per member (`coreEventName`, `activityType`, `isFree`) are taken from one member while the merged event gets a new name; with the switch on, the highlight could describe only part of the merged event. Shadow mode hides it (the merged result is not used). Decide which of these the merged event keeps, drops or recomputes before Story 11.24 switches the merge on. (`packages/domain/src/events/tier-merge.ts` `applyTierMerge`)
 
 ## Deferred from: code review of story-12-5 (2026-12-17)
 
@@ -1229,14 +1229,14 @@ Not implemented here per this investigation's explicit scope (investigation only
 ## Deferred from: code review of story-11-10 (2026-12-16)
 
 - Redelivery or moderator Apply of an already linked race-pack pickup finds no `events` row for its (post, ordinal), and `buildSameSourcePostGuard` excludes the main event it linked, so a third event can be inserted; every `high` enrich has the same shape today.
-- The race-pack and ordinary candidate queries join `schedules`, so `CANDIDATE_LIMIT` caps event-schedule rows, not events; the wider race-pack window makes multi-schedule main events crowd the limit.
+- The race-pack and ordinary candidate queries join `schedules`, so `CANDIDATE_LIMIT` caps event-schedule rows, not events; multi-schedule main events can crowd the limit.
 - `activityType` helpers (`isRacePackEvent`, `isRacePackMainCandidate`) compare exact-case; a stored empty or differently cased value is never a pickup target.
 
 ## Deferred from: slice review of C4 (Story 11.10) (2026-12-17)
 
 - The re-extract Apply path (`applyPostReextraction`) calls `enrichAndPromoteEvent` without `racePackLink`, and logs no `racePack` field, so re-applying a pickup post that reuses its stored event gets the ordinary write and no race-pack log. (`apps/backend/src/lib/extraction/apply-post-reextraction.ts`)
 - Schedules a race-pack link inserts as non-main rows bypass correction protection: a pickup schedule a moderator removed comes back with the next pickup post. (`apps/backend/src/lib/events/set-event-primary-post.ts` `mergeSchedules`)
-- A main post that arrives after its pickup is matched on the ordinary path (2-day window, standard overwrite write); a `high` there writes main-event fields onto a row typed as a pickup. Accepted at gate item 5; Story 11.11's race-pack step is the planned home. No test covers the reversed order. (`apps/backend/src/lib/events/match-event-to-existing.ts`)
+- A main post that arrives after its pickup is matched on the ordinary path; a `high` there writes main-event fields onto a row typed as a pickup. Accepted at gate item 5; Story 11.11's race-pack step is the planned home. No test covers the reversed order. (`apps/backend/src/lib/events/match-event-to-existing.ts`)
 - The window-isolation ratchet is a source-string grep: it does not prove the drain or the AI reviewer never pass a pickup through `findMatchingEvent`, and a comment naming `activityType` in an evidence file fails it. (`race-pack-window-isolation.ratchet.test.ts`)
 
 ## Deferred from: code review of story-11-15 (2026-12-18)
@@ -1321,6 +1321,24 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `packages/visual-audit/manifests-proof.spec.ts` ("only the distance is cut" check is conditional on `metaClipped`; no negative canary for the new entry) and `event-card-grid-dummy-date-label.ts` has `rules: []`, so only the spec proves anything and CI has not yet run it (Blind Hunter 10, Acceptance Auditor 4). The sandbox-pinned widths stay in FIND-261223-53x.
 - Stale planned-text outside the diff: `EXPERIENCE.md:455-472` ("PLANNED, draft [ASSUMPTION]"), PRD FR136 (EN "Register by 6 Nov", shipped "Reg. by Nov 6"), `epics.md` lines "planned, not yet built" (about 1504, 2210), `docs/infrastructure/3-database.md` lines 60 and 67. The PRD and the UX source are the owner's documents; the next `bmad-ux` / PRD run syncs them. (Acceptance Auditor)
 
+## Deferred from: code review of story-11.33 (2026-12-24)
+
+- AI-review evidence (`dedup-review-export.ts`) has no date precision; adding it changes `evidenceHash`. Owner: belongs to Story 11.35.
+- Call sites that omit `datePrecision` or compare start dates alone (`tier-merge.ts` `mainRowOf`, re-extract preview, `apply-post-reextraction.ts` pairing, `shouldNewPostBecomePrimary` completeness, `withoutSupersededMonthRows` month-only comparison): harmless while every row is `day`; Story 11.34 closes them when it writes the first month rows.
+- A negated date filter includes month rows (the exclusion is inside the positive `overlaps` only): Story 11.34, owner decides.
+- Paths that give a month-only organizer event its first day row but never notify (`submitCorrection`, moderator date edit, re-extract apply): accepted gap.
+- The month-write ratchet is a regex scan with known blind spots; the extraction story owns the one allowed writer.
+
+## Deferred from: code review of story-11.33, round 2 (2026-12-24)
+
+- Latent edge cases for Story 11.34 (no `month` row exists until it writes one): `normalizeMonthSchedule` / `isWholeMonthRange` accept malformed dates; `compareRows` ranks a month row by its first day (can become the main row over a precise day row); a blocked vendor-registration day row can supersede a public month row; `readIsMonthOnly` blocks a new event with a month row and an undisplayed day row that notified before; `compose-highlight.ts` programme places a titled month row at the 1st; the calendar toggle also refuses removing an existing addition of a month row; the drain, the stub scan and `merge-events-by-slug` never notify an organizer teaser that gains its first day row; a merge undone after a notification keeps the copied month row (undo clause is Story 11.35).
+
+## Deferred from: code review of story-11.33, round 3 (2026-12-24)
+
+- Registration-stage month row passes the whole-month containment on its last day alone (`display_start_date` of a `registration` row is its end date): Differences item 3 of the story, Story 11.34 (read `event_start_date`/`event_end_date` for a month row).
+- Notification is transition-only: a month teaser whose first day row comes from a non-organizer post, `submitCorrection`, the re-extract apply, the drain, the stub scan or the AI-review apply is never announced later; the moderator-accept send after commit swallows errors. Assumption 1 and the owner's AI-review decision; Stories 11.34 / 11.35.
+- Month rows in scoring and primary selection, latent until 11.34 writes them: two month rows of one month read as the same date in matching (a 11.35 scoring question); `hasCompleteDateAndLocation` counts a month row as a complete date; a month-only post inserts month rows beside a stored same-month day row on every enrich; `normalizeMonthSchedule` accepts `2027-13-05`.
+
 ## Deferred from: code review of story 12-6 Part A (2026-12-24)
 
 - `EventDetailWrapper.tsx:329`: the low-confidence post link is the event's `originalPostUrl`, not the option's own source (no per-option source in the descriptor). Pre-existing from Story 12.5a.
@@ -1342,22 +1360,755 @@ Not implemented here per this investigation's explicit scope (investigation only
 
 ## Deferred from: code review of story-11.30 (2026-12-24)
 
-- Clue gate list has no venue-conflict gate (organizer match at a different venue queues a `mid`); promotion and the AI floor both refuse venue conflicts. Spec question for the Story 11.31 sample.
+- The core-name clue treats a venue conflict differently from the other decision paths. Spec question for the Story 11.31 sample.
 - Evaluation mode (`core-name-shadow-evaluation.ts` `listPairs`) self-joins `events` with `similarity()` as a function (no trigram index) and its cap keeps the oldest pairs; fix before the first production run.
-- `evaluateStoredPair` reads `DEDUP_CORE_NAME_CLUE` from the script's own environment; once Story 11.31 switches the Lambdas on, a clue-queued pair exports as `tier: low` and the floor answers `low-tier` before `core-name-only`.
+- `evaluateStoredPair` reads `DEDUP_CORE_NAME_CLUE` from the script's own environment; once Story 11.31 switches the Lambdas on, a clue-queued pair exports with the wrong tier and the floor gives the wrong refusal reason.
 - Core input trimmed three ways (SQL `btrim`, the `%` leg's `= ''`, JS `.trim()`): a whitespace-only core can differ between admission and scoring.
 - `dedup-tier-single-derivation.ratchet.test.ts` is shallow (regex comment strip, `process.cwd()`, only `apps/backend/src`, misses a destructured env read).
 - Spine AD-30 amended paragraph still names `buildRacePackNameCondition` (now `buildCoreNameCondition`).
 
 ## Deferred from: slice review 1 of C10 (Story 11.30) (2026-12-24)
 
-- `match-event-to-existing.ts` `runCoreNameShadow`: with the switch off every ingest opens a nested transaction and evaluates every core-only candidate (about 4 round trips each, up to 20); bound or batch before the shadow runs at volume.
-- `core-name-match.ts` `coreTokenCount`: a core in a script without spaces, or one normalising to one token, is always `short-core`; measure in the Story 11.31 sample.
-- `coreNameSimilarity` (a float) sits in `evidenceHash`: a core-name backfill between export and apply makes a pair `stale-evidence`; `coreLift` alone would serve the floor.
-- `core-name-shadow-evaluation.ts`: `NAME_SIMILARITY_FLOOR`, the core expression, the organizer and stub logic and `TIER_RANK` are written a second time; one derivation, one constant.
+- `match-event-to-existing.ts` `runCoreNameShadow`: with the switch off every ingest runs extra shadow queries; bound or batch before the shadow runs at volume.
+- `core-name-match.ts` `coreTokenCount`: names in scripts without spaces may never match through this path; measure in the Story 11.31 sample.
+- `coreNameSimilarity` (a float) sits in `evidenceHash`: a core-name backfill between export and apply makes a pair `stale-evidence`.
+- `core-name-shadow-evaluation.ts`: constants and logic of `match-event-to-existing.ts` are written a second time; one derivation, one constant.
 - `core-name-shadow-evaluation.test.ts`: `listPairs` cap (`LIMIT 5001`, oldest first) makes the test environment-dependent; add a `statement_timeout` before the first owner run.
 - The shadow error goes to `console.error` with the error class name only, not to the decision line; a SQLSTATE code would tell failures apart; document the line.
 - `dedup_report.py` `validate_signals`: `coreNameSimilarity` has no 0..1 or finiteness check.
 - `env.ts` `BackendEnv.dedupCoreNameClue` is never read in production (dead surface).
 - `7-event-dedup.md` Logs Insights query for `coreLift` and `coreGate` is not verified to run.
 - AC 9 is proven only by CI (infrastructure test did not run in the sandbox, `dev` stage only; `ci.yml` passes the variable on the prod deploy only).
+
+## Deferred from: code review of story 12-6 Part C (2026-12-24)
+
+- `RegistrationContactSection.tsx:77`: focus falls to `<body>` when the list empties without an UNAVAILABLE answer (a refetch returns `[]`); the section returns `null`. The page version had the same gap.
+- `RegistrationContactPreviewDialog.tsx` `MessageText`: the placeholder rule `\[[^\]\n]+\]` also marks bracketed text such as "[1]"; no negative test (nested, empty, newline). The API message has no placeholder today.
+- `RegistrationContactSection.tsx:122`: row names are positional and the main row is found by the untranslated label `'Register'`; a row removed mid-session renumbers the others and a renamed API label would drop "Utama" silently.
+- `wcag-screen-reader.test.tsx`: the trust line is asserted in the DOM, not in the spoken log (the virtual reader stops at two identical status phrases).
+
+## Deferred from: slice review 1 of C6 (Story 12.6 Part C) (2026-12-24)
+
+- `RegistrationContactTile.tsx` `press` / `inFlight`: the in-flight guard lives in the tile, and the sheet unmounts tiles on close, so close, reopen and a second "Show number" press can send a second reveal for the same option while the first runs (two counted against the rate limit; a RATE_LIMITED or ERROR notice of the first is lost).
+- `RegistrationContactTile.tsx`: a late UNAVAILABLE answer from an unmounted tile still calls `onUnavailable` with a stale index and count; after Next or Previous it can set the "no longer available" state for the new event.
+- `RegistrationContactPreviewDialog.tsx`: Cancel and Open WhatsApp moved from a fixed footer into the scrolling body; on a short viewport with a long message the action can scroll out of view.
+- `registration-contact-sheet-ledgers.ts`: the desktop frame is the prototype's phone sheet, so about 40 accepted deviations pin offsets (`box.y` +20, widths +32); a real dialog layout regression can hide behind them. The sheet `box-shadow` entry (ink hard shadow against `none`) is filed under the "format difference" reason. No dark desktop variants. Pinned fractional values depend on font metrics.
+- `registration-contact-sheet-prototype-parity.ts` LABELS are hard-coded copies of `id.json` that differ from it (truncated description, "membuka tab baru"); the audit measures text production never renders.
+- Both contact parity manifests use positional selectors (`nth-child`, `nth-of-type`): a wrapper added in the tile fails every anchor like a selector typo.
+- `apps/web/e2e/responsive-popups.spec.ts`: the contact-sheet scenario runs on the event page only, not in the popup route (AC 11 asks for both). `responsive-overflow.spec.ts` measures the revealed state inside the modal sheet only, not the section on the page.
+- `registration-sheet-parity-reasons.ts` cites internal decision-file paths (`decisions/s-C6*.md`) in committed reasons (process leakage, no personal data).
+- `RegistrationContactPreviewDialog.tsx` `MessageText` placeholder rule and `RegistrationContactSection.tsx` `'Register'` label match: already deferred by the Part C code review (see the section above); the slice review found no new facts.
+
+## Deferred from: quick-dev login-gates popup (2026-12-24)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-login-gates-popup.md`
+  summary: In the event popup (`@modal`) the three-dot menu cannot be clicked or reached by keyboard, so Report and Correct data only work on the full event page.
+  evidence: Headless Chromium on a local production build, phone and desktop, signed in and signed out, before and after the change: the open menu computes `pointer-events: none` and a click lands on the dialog under it. Cause not verified; two versions of `@radix-ui/react-dismissable-layer` are installed (1.1.17 and 1.1.19).
+  **Resolved 2026-12-24 (BUG-261224-bo3):** cause verified; `react-dialog` 1.1.21 pinned older copies of the overlay internals. It is 1.1.23 now (`spec-bug-261224-bo3-overlay-single-copy.md`).
+
+## Deferred from: quick-dev overlay single copy (2026-12-24)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-bug-261224-bo3-overlay-single-copy.md`
+  summary: After the Report or Correct data dialog closes, focus drops to the page body instead of the "More actions" button, now also in the event popup.
+  evidence: A reviewer reproduced it in headless Chromium with the real `EventActionsMenu` and web `DialogContent`; both dialogs are controlled with no `Dialog.Trigger`. Also noted under the story-12-5 code review, without a board row.
+- source_spec: `_bmad-output/implementation-artifacts/spec-bug-261224-bo3-overlay-single-copy.md`
+  summary: After a report sent from the event popup, the "hidden" card's only button goes to the home page, so a popup opened over a filtered list or an account page loses that place.
+  evidence: `EventDetailWrapper.tsx` calls `router.push("/")` on that card, which the popup can reach now that its menu works. Read from the code, not run.
+
+## Deferred from: code review of story-11.33 part B, rounds 2 and 3 (2026-12-24)
+
+- A malformed `month` row (not one whole month) or a month row with no `monthDateSentence` label is read differently by different readers: the card, the timeline badge and the compact card use `getMonthDateParts` (null gives the normal day line, so a "Now" badge), while the action panel, the remind button and the calendar dialog test `datePrecision !== 'month'` alone. No malformed row can be written; Story 11.34 decides whether such a row reads as `day` everywhere or `month` everywhere.
+- `selectAndSortRelatedEvents` sorts a `month` row by its placeholder first day (before a real day row later in the month), and `EventDetailView` builds the related box from the event's main row, not the displayed row. The same undecided question as the mixed-list difference of the part B follow-up; Story 11.34, owner decides.
+- The two calendar documents select `datePrecision`, but `WeeklyCalendarView.tsx` and `useWeeklyCalendarController.ts` do not read it: a `month` row that reached a view would be drawn as a day on the 1st. Not reachable today (the weekly fetch excludes `month` rows and one cannot be added to "my calendar"). Story 11.34 either records the server guarantee or gives the views the month rule. (round 3)
+- A `month` row of stage `event` shows two pills ("Upcoming" and "Main event") on an event that also has a registration row, where a `day` row shows "Main event" alone (`EventScheduleTimeline.tsx`). A visual and owner call for Story 11.34. (round 3)
+- Readers test a month row differently: the registration window and the action state look at `datePrecision` alone, the timeline and cards need `getMonthDateParts` to accept the row; the two modules also read `eventStartDate`/`eventEndDate` where the label rule reads the display dates first. Story 11.34 picks one shared predicate. (round 3)
+
+## Deferred from: code review of story-11.28 (2026-12-24)
+
+- The AI trigger button of the filter drawer keeps the old 40 px box (`w-10 h-10`), under the 44 px standard; inherited from the old button (`FilterHub.tsx`).
+- The hold-separation ratchet in `held-input-enum-values.ratchet.test.ts` scans only three AI-side roots, so a reader of either hold elsewhere is not seen.
+- The caveat text for a dropped value ("not supported") is misleading for a value the web offers while the AI prompt hold stays; fold into the re-enable story `IDEA-261224-oac`.
+
+## Deferred from: slice review 1 of C6 (Story 12.6 Part B API) (2026-12-24)
+
+- `resolvers.ts` `EVENT_FIELD_DEPENDENCIES.fromPrice` / `events-graphql-event-tiers` ratchet: the only guard against `fromPrice` on `Query.events` (1000 rows, one correlated `schedules` subquery each) is a scan of `apps/web/src/**/*.graphql`; inline `gql` strings and `packages/ui` are not scanned and the server accepts the field on any list. Consider a server-side guard or a wider scan. Also not checked: an index on `schedules (event_id)`.
+- `resolvers.ts` `fromPriceTimezone` subquery: only `RESOLVED` zones count, so an event whose schedules are all unresolved uses Asia/Jakarta (WITA/WIT events can be off by 1 to 2 hours at the day boundary); `is_display DESC` sorts before `stage = 'event'`, so a display-only row in another zone beats the event row.
+- `resolvers.ts` `toServedEventTiers`: an out-of-range, fractional or negative price becomes "no price" with no log; a `console.warn` with the event id only would surface bad stored data.
+- `resolvers.ts` `Event.eventTiers` + `Event.fromPrice`: when both are requested the jsonb is parsed twice per row and `new Date()` is read per row (rows of one page can straddle midnight).
+- `computeFromPrice` (merge rule, PUBLIC only) and `computeDisplayFromPrice` (shown rule) share a concept name with different results; PRD 4.23 and `epics.md` Stories 11.4 and 11.8 still describe only the PUBLIC rule (the gate named the spine only: owner to say whether to add a pointer).
+- `EventTier.label` and `conditions` are free caption text served by an uncached public field with no phone-number check and no retention window; not verified that extraction can put a number there.
+- `slice-ledgers/C6.md` entry for batch s-C6-partb-api omits `packages/graphql-select` from "Shared surfaces touched" and ends before commit `56b141b1` (the pipeline writes the ledger; fix in the pipeline).
+
+## Deferred from: code review of story-15.1 (2026-12-24)
+
+- `DiscoveryConfig` is not validated: an empty `slots*` array throws on `CHAINS[undefined]`, and `maxListSize` of 0 or `lowering.marks` below 2 misbehave silently. Only a caller-supplied config can do it.
+- `boundary.test.ts` is a regex over source text: it misses `require()`, dynamic `import()`, `performance.now` and subfolders, and accepts `../events/buildEventsQueryCondition.js` without checking it is itself pure.
+- The golden test pins the `buildBucket` signal path only; the anonymous and no-signal paths, `accumulateBucket`, `mergeBuckets` and `orderByProximity` can change order without bumping `DISCOVERY_ALGO_VERSION`.
+- `ListFiller.pickAllowed` rescans from the cursor start for each slot: worst case (thousands of candidates from one account) is O(slots x candidates); no worst-case fixture.
+- `selectDemotedIds`: a READ signal of a Not-interested event is dropped from interest but still exempts that event from demotion.
+- `seededHash` hashes UTF-16 code units, not UTF-8 bytes, and `|` is ambiguous between seed and id; harmless for uuids, relevant only if the order is ported to SQL.
+
+## Deferred from: slice review C13 (2026-12-24)
+
+- `buildBucket` throws a RangeError for `now = new Date(NaN)` (`resolveTodayISO` formats it), while `isStale` returns stale for the same input; an invalid or empty `timeZone` silently falls back to the UTC day.
+- `config.ts` comment says the golden test fails until `DISCOVERY_ALGO_VERSION` is bumped; it does not (the golden file holds its own hand-typed version). Only the failure message asks for the bump. Reword the comment or store a hash with the version.
+- Golden fixture has venues at exactly 10 and 30 km (`venueAt`, 111.195 km per degree); the golden order depends on last-ulp `Math.acos` behaviour.
+- `accountId: ''` counts as an account for the 2-in-10 and 20-per-list caps; only `null` is exempt. Religion or holiday cap treats a card with any neutral category as neutral (stricter than the signals side); undocumented.
+- Fallback chains (`CHAINS` in `build-bucket.ts`) and tier ordinals are code, not config; `orderByProximity` uses `Infinity - Infinity` (NaN) as an accidental tie fall-through for two null dates.
+- Example 5 ("A still leads" after lowering) is pinned at signals level only, not through `buildBucket` on the example-1 candidates.
+
+## Deferred from: slice review 1 of C6 (Story 12.6 Part B web) (2026-12-24)
+
+- `apps/web/src/features/events/EventDetailWrapper.tsx` (`tiersToday` hold): the "Harga" section is absent from the server HTML and appears after hydration (it waits for the clock and the zone), so a cold open of an event with tiers shifts the content below it; the skeleton does not draw it (accepted in the gate as data dependent); the section's "ended" zone (viewer's zone when no schedule is RESOLVED) can differ from the API's Asia/Jakarta for a few hours a day (recorded root decision).
+- `EventTiersSection.tsx` toggle "Lihat semua harga (N)": N counts every row, ended ones included, so 2 active and 3 ended tiers read "(5)"; product call, not recorded.
+- `EventTiersSection.tsx`: after "Ringkas" the toggle moves up and focus is not scrolled into view (a long page can leave it under the sticky header); the Free chip sorts first among priced tiers (an addition to the gate, tested, in `frontend-ui.md`).
+- `event-tiers-section.ts` `todayIsoInZone` relies on the `en-CA` locale giving `YYYY-MM-DD` with no guard; `startDate` is requested but unread (a tier that has not started shows as an ordinary active row).
+- "Mulai dari" line is drawn by `EventActionPanel.tsx` (standalone branch) and `RegistrationStatusBlock.tsx` with the same class string; a shared line component would remove the `!(!pending && REGISTER && registration)` coupling. The standalone branch (non-REGISTER primary, pending or failed read) has no test.
+- Tests cover the page route only for the wrapper cases (the popup path is covered by e2e written but not run); the sheet header line is tested from the side card only (not the bar); `seed.ts` has no assertion of its five tiers, which three e2e specs rely on; `mapper.test.ts` label parity uses substring checks on `mapper.ts` and a fixed count of 8.
+- Process: browser proof (e2e, a11y, parity) and the owner's screenshots (AC 13) were not run in the sandbox; `done` should wait for a green CI.
+
+## Deferred from: code review of story-11.34 (2026-12-25)
+
+- Two `month` rows of one event in the same month (for example two stages) become identical whole-month rows; `mergeSchedules` matches only one (`apply-month-precision.ts`). Rare model answer.
+- A re-extract of an event stored earlier with an invented day does not pair on date with the new first-of-month row and may become an orphan plus a new stub (`pair-post-events.ts`). Same class as duplicate paths D and E.
+- Local-only readers (`layer2/read-post.ts`, `poc-ingestion-preview.ts`, `gate-highlight.ts`) call the transform without `applyMonthPrecision`; none writes schedules to a database. Add the call if one ever does.
+- Deploy skew: an AI processor deployed before the ingestor sends a `month` row that an old ingestor stores as a plain first-to-last-day range. Name the deploy order in the pull request.
+- Stepped path: a month item is one event only when every step returns it as `month`; a `day` row with an invented day in one step gives a second key. Known limit.
+
+## Deferred from: code review of story-11.34, round 3 (2026-12-25)
+
+- The month scorer pairs through the shared `matchEvents`, so an unrelated month-only event on the same day can lend its precision to an exact-day item; an item split into two model events matches only one (`month-recording-score.ts`, `match-events.ts`). AC 9 forbids a second matcher and an edit of the gate modules.
+- `applyMonthPrecision` reads `applicableDaysOfWeek` with `days.length > 0`, so a non-array with a length (a hand-made recording) takes the weekdays branch; `Array.isArray` closes it. Unreachable in production (AJV).
+- The scorer drops a schedule whose `eventStartDate` is not a string and counts a duplicate `runIndex` as two runs; both read a recording the gate tool wrote.
+- An end date in an earlier month than the start is neither counted nor logged; the row becomes the start month (`apply-month-precision.ts`).
+
+## Deferred from: code review of story-15.2 (2026-12-24)
+
+- Story 15.6: the anonymous bucket row has no Drizzle-typed conflict target. `user_id` is nullable and unique, so `ON CONFLICT (user_id)` never fires for NULL; the upsert must target the partial index (`ON CONFLICT ((1)) WHERE user_id IS NULL`, raw SQL) or two concurrent first builds raise 23505. The index is hand-written and `schema.ts` does not model it.
+- Stories 15.5 and 15.9: the array CHECKs (600 per bucket list, `open_days` 7, `discovered_ids` 2,000) reject an over-long write (23514) instead of trimming, and nothing stops duplicate days in `open_days` or duplicate or NULL ids in the `uuid[]` columns. Writers must de-duplicate and trim in the same statement.
+- Stories 15.5, 15.9 and 15.11: `on_demand_count` and `daily_run_failure_count` are only constrained to `>= 0`; nothing pairs a counter with its day column, so a writer that does not reset the count when the day changes carries yesterday's count forward.
+
+## Deferred from: slice review of C14 (stories 15.2 and 15.4) (2026-12-25)
+
+- Story 15.5: `read-pipeline.ts` `resolveStoredBucket` returns `null` for a missing bucket row (DATE); 15.5 builds the row inline, so `null` can no longer mean DATE there. `StoredDiscoveryBucket.source` cannot express `MERGED` (15.12). 15.5, 15.6 and 15.12 all edit `resolveStoredBucket` and the `first` branch.
+- Story 15.5: `load-candidates.ts` has no row cap, `venues` is not de-duplicated, month-precision rows are not candidates of a bounded window and `start_date` is the first day while the list sorts a month row by its last day; the lateral pick adds an `s.id` tie-break the list order lacks, and the default-order pick is written twice (`buildDefaultEventDateOrder` and the lateral join) with no test that compares them.
+- Stories 15.5, 15.9: `ids.join(',')` into `::uuid[]` fails on a NULL element of a stored `uuid[]` (the migration has no NULL CHECK); a writer must never store one. The cap 600 lives in the migration CHECKs, `DISCOVERY_STORED_LIST_MAX` and the `.slice`, with no test that ties them together.
+- Cleanup: `UUID_PATTERN` is defined in both `resolvers.ts` and `event-list-conditions.ts`; the stored-timezone lookup of `Query.discovery` copies the `Query.events` block; two recursive merge-chain CTEs (`winnersOfIdsSql`, `notInterestedCondition`) share one depth cap by convention only.
+- `discovery-read-pipeline.ratchet.test.ts` checks that `eventNotInterested` appears in the file and the step markers in source order; it does not pin that `loadDatePage`, `survivingIds` and the count all use `conditions.where` (AD-69 rule 5).
+
+## Deferred from: slice review 2 of C14 (stories 15.2 and 15.4) (2026-12-25)
+
+- Stories 15.7, 15.12: a call with `ids` answers `source: OWN` for any signed-in caller with the switch on and `personalized` not false (`read-pipeline.ts:226`), without reading `personalizationEnabled`, while AC 3 of 15.4 and AD-65 rule 7 say personalization off gives `DATE`; a signed-out `ids` call always says `DATE` even when its ids came from the anonymous bucket. Disclosed in the story's Query plan and closed by per-story review, but the AC text was not amended and the impression event of 15.7 and 15.12 reads `source`. Decide the label (amend AC 3, or read the settings on `ids`) before they ship.
+- `discovery-switch-single-read.ratchet.test.ts:17`: the `SWITCH_READ` regex misses a destructured read (`const { DISCOVERY_PERSONALIZATION_ENABLED } = process.env`) and `stripComments` drops text after a `//` inside a string on the same line; the negative controls cover neither shape.
+
+## Deferred from: code review of story-15.3 (2026-12-25)
+
+- History read has no per-user row cap or bound on the viewed CTE; bounded by live events today (`read-view-history.ts`).
+- The 90-day delete loop has no wall-clock budget; a very large first backlog could time out the Notifier, the next daily run continues (`delete-expired-event-views.ts`).
+
+## Deferred from: code review of story-16-1 (2026-12-25)
+
+- Story 16.1 (`scout_filters.saved_location_id`): `ON DELETE SET NULL` only runs on a hard delete of the `user_locations` row, and that table is soft-deleted (`deleted_at`). A `SAVED_LOCATION` filter can therefore point at a soft-deleted location; the stories that read or write a filter's place (16.4 condition builder, 16.6 API, 16.8 to 16.10 editor, store and page; not 16.3, the catalogue version) must treat such a row as gone, and a test there should cover it.
+
+## Deferred from: quick-dev review of user-menu-legal-pages (2026-12-25)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-user-menu-legal-pages.md`
+  summary: PostHog is never reset on sign-out, so later activity in the same browser stays attributed to the account that signed out.
+  evidence: `apps/web/src/components/providers/auth-session-provider.tsx` identifies the user but its `SIGNED_OUT` branch calls no `posthog.reset()`; the Privacy Policy now has to say so.
+  fixed by Story 17.2 (2026-12-29)
+- source_spec: `_bmad-output/implementation-artifacts/spec-user-menu-legal-pages.md`
+  summary: Some personal data has no deletion period: raw scraper run output, captions of posts with no linked event or no event date, stored post images and server logs.
+  evidence: nothing clears `scraper_actor_runs.raw_output`; `blank-expired-post-captions.ts` skips posts without a linked, dated event; the media bucket has no lifecycle rule and the log groups no retention in `festgrid-backend-stack.ts`.
+  confirmed: 2026-12-26 (Story 11.38, read only): the raw run output also still holds captions that were already cleared from posts, seen for curator-guide accounts (cleared at extraction). The 30-day clearing of Story 12.8a writes to posts only, so both rules need a deletion period on `scraper_actor_runs.raw_output` to take effect.
+  **Partly resolved 2026-12-30 (FIND-261227-emq):** `raw_output` is cleared 30 days after the run. Captions of posts with no linked or dated event, stored images and server logs still have no period.
+- source_spec: `_bmad-output/implementation-artifacts/spec-user-menu-legal-pages.md`
+  summary: The durable cover image is kept unblurred on the scraping account's image-storage opt-in, while face blurring is decided by the publisher's opt-in.
+  evidence: `process-ai-job.ts` computes `skipImageRehost` from `isOptedIntoImageStorage` (the scraping account) next to the separate `resolvePostPublisherOptIn` read.
+- source_spec: `_bmad-output/implementation-artifacts/spec-user-menu-legal-pages.md`
+  summary: Sign-in shows no link to the Terms of Service or the Privacy Policy, and no acceptance or analytics consent is recorded.
+  evidence: the only links are in the user menu (`profile-menu-entries.ts`); the sign-in popup, `/login` and the API key step have none. Needs an owner decision.
+- source_spec: `_bmad-output/implementation-artifacts/spec-user-menu-legal-pages.md`
+  summary: The profile user menu does not follow the WAI-ARIA menu button pattern required for a hand-rolled menu (no focus on the first item, no arrow, Home or End keys).
+  evidence: `packages/ui/src/core/app-shell/UserMenu.tsx` only handles Escape, outside click and Tab at the ends; `frontend-ui.md` Accessibility rule 4. Now reaches signed-out visitors too.
+
+## Deferred from: Story 15.5 (2026-12-25)
+
+- Three chain-walk statements now exist for "event id to merge winner": `read-view-history.ts` (Story 15.3), `winnersOfIdsSql` in `read-pipeline.ts` (Story 15.4) and `resolveWinners` in `build-user-bucket.ts` (this story). One shared helper is a refactor of three files owned by three stories; left for a cleanup story. The duplicated `UUID_PATTERN` is the same kind of cleanup.
+- Loader items from the entry of Story 15.5 above stay open (row cap, venue de-duplication, month rows, tie-break, default-order pick written twice). Measured on a local database with a 3,000-event catalogue (2026-12-25): candidates of the three lists 104 ms, whole build 194 ms, read p95 33 ms, so no stop was needed; a production catalogue is larger and the owner's production figures decide.
+- `events.created_at` has no index: the staleness check "an active event was created after `generated_at`" scans for it on every fresh read of a signed-in first call (one statement, only when every other reason says fresh). Measured inside the read figures above; revisit with the production figures.
+
+## Deferred from: code review of story-15.5 (2026-12-25)
+
+- The staleness check scans `events.created_at` (no index) on every fresh signed-in first read and in the refresh mutation; measure on prod after release.
+- Build inputs (favorites, calendar additions, 90 days of views) and the three candidate loads have no cap; measured locally only.
+- `recordDiscoveryRead` repeats the user-settings read of the same request and the query-count ceilings were raised (6 to 9, 9 to 12); fold into the settings read in Story 15.9.
+- `measure-discovery-build.ts` measures the build once, by parts, and does not validate its numeric arguments.
+- `resolvers.test.ts` loosens the `durableImageUrl` assertion, unrelated to Story 15.5.
+
+## Deferred from: code review round 2 of story-15.5 (2026-12-25)
+
+- `dayChanged` is derived from the client's `timezone` argument and exempts a build from the 30 minutes (`refresh-discovery-bucket.ts`, `read-own-bucket.ts`): a client that alternates two zones a day apart can spend its own six daily slots on demand. The cap of 6 holds and only the caller's own budget is spent, so no harm to others; revisit if the budget is ever shared.
+- `inputs_changed_at` is the request-start time of the location mutation while `generated_at` is the request-start time of the build: a build that starts after the location request but reads its inputs before that request commits is served as fresh without the new location until the next staleness reason. Narrow window; fix when the mark can use commit time.
+- Test and script hygiene: an uncleared 15 s timer in `user-bucket-store.test.ts`; a fixed trigger name in `user-locations.test.ts`; the "two claims started together" test runs on one connection, so it does not show real concurrency; the AC 14 runtime key check compares a literal with a literal (the compile-time assignability is the real check); `measure-discovery-build.ts` imports `db` before its local-only assertion; `user-bucket.ratchet.test.ts` misses quoted identifiers and `UPDATE ONLY`.
+- Stale comments in `load-candidates.ts` ("Story 15.5 moves it into the ranking config", "replaces this local type") come from C16's version taken unchanged (AC 14); fix them in C16's file, not here.
+
+## Deferred from: code review of slice C15 (2026-12-25)
+
+- Clear history and a keep-history switch turned off leave the already stored bucket, `discovered_ids` and older `event_views` rows feeding ranking until the next refresh or expiry (`event-view-writers.ts`, `build-user-bucket.ts`); decide in the web batch together with the legal text whether the build reads views only while `keepViewHistory` is on.
+- `events(history: true)` answers `totalCount: 0` and sets `Event.lastViewedAt` by mutating the row after the select; only the `events` list asserts it (`read-view-history.ts`, `resolvers.ts`).
+- `recordEventView` has no per-user budget and answers `false` for six different reasons (`resolvers.ts`).
+- `refreshDiscoveryBucket` does not catch a throw of `readUserBucketRow` or `isRowStale`, while the read path serves `DATE` (`refresh-discovery-bucket.ts`).
+- `lockUserDiscoveryState` does not check `rows[0]` (account deleted mid-build); the 90-day cutoff, the UUID regexes and the `string_to_array` cast are written in several files (`user-discovery-state.ts`, `user-bucket-store.ts`, `read-view-history.ts`).
+- Test hygiene: a 2036 event in `read-own-bucket.test.ts` can make other files' rows read stale; `discovery.test.ts` reads through the `storedRowOnly` seam; `event_views` has three writers and no single-writer ratchet.
+
+## Deferred from: code review round 2 of slice C15 (2026-12-25)
+
+- `recordEventView(loserId, 0)` after a merge returns `false` and writes nothing, because the writer requires `deleted_at IS NULL` and a merge soft-deletes the loser (`event-view-writers.ts:25-26`); 15.3 AC 3 only tests "recorded live, merged later". Decide in the web batch: the client always sends the id it shows (the winner), or the writer resolves the winner.
+- `loadUserBuildInputs` keeps one Not interested entry per mark, not per merge winner, so a marked loser and a marked winner count twice in the "3 marks in 7 days" rule (`build-user-bucket.ts:106-109`, `packages/domain` `signals.ts`).
+- `event_views` expiry does not mark the inputs changed, so an exemption from demotion lasts until the next rebuild (`delete-expired-event-views.ts`); `open_days` is derived from the client's `timezone` and written whatever `keepViewHistory` says (`record-discovery-read.ts`).
+- `Query.events(history: true)` checks its arguments before `requireAuth` (`resolvers.ts:3778-3790`); a signed-out call with bad arguments answers `BAD_USER_INPUT`, as the test pins.
+- `refreshDiscoveryBucket` and `queryOwnBucket` each read the row and check staleness, so one refresh with three `bucket` aliases costs more statements than the budget table in `2-backend.md` says; three merge-winner walks (`read-pipeline.ts`, `build-user-bucket.ts`, `read-view-history.ts`) share only the depth cap.
+- Wording: 15.5 AC 18 ("no change to `Query.events`") and Task 8.2 ("diagram files unchanged") hold for 15.5's own diff only; 15.3 changes both in the same pull request. No recorded green full backend run for the final HEAD (CI runs it).
+
+## Deferred from: code review of story-16-2 (2026-12-25)
+
+- Story 16.2 (`select-card-display-schedule.ts`): the Story 11.14 label-row rescue sort orders by `localeCompare` on the start date and the raw `eventStartTime` (`'99'` for none), not by the shared sort key of `schedule-sort-key.ts`: `09:00` and `09:00:00` compare unequal and a month row has no rule there. Only reached when a flagged label row is rescued; AC 4 says to keep that logic as it is.
+- Story 16.2 (`EventListView.tsx`): a page left open past the viewer's midnight renders cards with `new Date()` while the loaded order used the day of the fetch, so a card can show the next schedule before the list is refetched. The same gap existed with the UTC day.
+- Story 16.2 (`schedule-sort-key.ts`): a schedule payload without `datePrecision` (a list document that does not select it) reads a month row as a day row at its first day. AC 7 keeps the list documents unchanged; the Archive card shows a date only.
+- Story 16.2 (`schedule-sort-key.ts`): a stored time `24:00:00` is valid in Postgres (the SQL key is the next midnight) and counts as "no time" in the domain. No writer produces it today.
+
+## Deferred from: code review of slice C19 (2026-12-25)
+
+- Migration 0115 (`scout_filters`): both indexes are partial, so no index serves `ON DELETE CASCADE` from `users` for soft-deleted rows, the Story 16.6 "highest position + 1, deleted rows counted" read, or `ON DELETE SET NULL` on `saved_location_id` (no index on that column). Harmless while the table is small; the indexes are copied from scout-shared-contracts 3.1, so a change is a contract change (a new migration). Decide before 16.6 ships or when the table grows.
+- Migration 0115 CHECKs: `cardinality(types) > 0` counts an array holding only NULL, and `keyword` accepts a whitespace-only string, so such a row passes `scout_filters_not_empty_check`. The 16.5/16.6 writer must trim and reject both; pin it with a test there.
+- `scout_filters` `SAVED_LOCATION` with a NULL `saved_location_id` is valid on INSERT (it must stay valid after `SET NULL`); the 16.6 create path must refuse a null id.
+- `apps/backend/src/lib/discovery/load-candidates.ts:85`: the Discovery candidate loader keeps `nextDateSortSql ASC, event_start_time ASC NULLS LAST, id`, a third mechanism beside the list's SQL key and `scheduleSortKey`. A month row with a start time, or two rows on one date, can be picked differently from the list. Reads only the date today; no test pins it to the shared key.
+- `resolveEventSortDay` / `selectDisplaySchedule` with an invalid `viewerTimezone` count the UTC day, while the server's `resolveViewerTimezone` falls back to the stored zone, the browser zone, then the default. The web always sends a valid zone; direct API callers see a different day for the card and the list.
+- `Query.events` pages by OFFSET and each request recomputes the viewer day, so a viewer's midnight between two page fetches can repeat or skip a card (the card-side midnight gap is already deferred above).
+- `EventListView.viewerTimezone` is optional and falls back to the UTC day; the ratchet scans `apps/web/src` only, so a new consumer (a Scout results list, Story 16.10) that wraps it in `ScopedLocaleProvider` silently loses the zone. Make the prop required, or extend the ratchet, when the next consumer is added.
+- Sort key vs domain parity fixtures miss: `24:00:00` / `23:59:60`, a real time equal to the untimed or month marker, several `is_main_schedule` rows or tied stamps, rows without `isDisplay`, and the end-date fallback (`display_end_date` null, `event_end_date` set; SQL `COALESCE(display_end_date, display_start_date)` against domain `displayEndDate ?? eventEndDate ?? start`). `HH:MM` against `HH:MM:SS` fixtures prove nothing in the database (the `time` column normalises both). No test runs `selectCardDisplaySchedule` against the SQL order on the shared fixtures, and no test reads `Query.discovery` with start times (AC 1 and AC 4).
+- Wall-clock key compared across venue zones (a 19:00 WIT event ties a 19:00 WIB one). By design of AD-70 (venue wall clock, viewer day); recorded as a known limit.
+
+## Deferred from: code review of slice C19, round 2 (2026-12-25)
+
+- `apps/web/src/app/[locale]/archive/archive-content.tsx:70` and `.../posts/.../events/post-events-content.tsx:83` use `useViewerTimezone()` and do not wait for `settled` (the other pages use `useViewerTimezoneState` and `enabled`). A signed-in viewer whose stored zone differs from the browser zone gets one request and render with the browser zone, then a refetch when `me` resolves (zone is in the query key, so list and cards stay consistent; the cost is one extra request and a flash).
+- `packages/database/migrations/0115_good_masked_marvel.sql` (`feature_interests`): no database cap on rows per user and no retention; the closed list of feature ids lives in code (`isComingSoonFeatureId`). Decide cap and clean-up with the writer story (16.5/16.6).
+- Contract 6.4 says a Scout day label and its card use the same row, but `resolveEventSortDay` calls `selectDisplaySchedule`, while the card calls `selectCardDisplaySchedule` (label-row rescue and skip by venue zone). For a rescued or skipped label row a day label and its card can differ. Stories 16.9 and 16.10 must pick one source of the row.
+- `apps/web/src/event-list-view-viewer-timezone.ratchet.test.ts:40` checks that `viewerTimezone` is passed, not its value (`undefined` or a hard-coded zone passes); only `home-content` has a value test.
+
+## Deferred from: code review of story-15.6 (2026-12-25)
+
+- The inline anonymous build has no time budget and a permanently failing build retries every 60 s with only a `console.error` of the error name (no counter, alert or backoff); the first visitor of a day may hit the 28 s Lambda limit. The 2 s budget of AD-69 rule 4 is for Story 15.11 (`read-anonymous-bucket.ts`).
+- `claimAnonymousBuild` and the reader treat any `algo_version` other than the code's as stale (`<>`, as AC 4 says): during a rolling deploy an old-version Lambda can rebuild over a newer row (flip-flop for one lease period). Changing to `<` contradicts the AC text; owner's call.
+- `anonymous-bucket.ratchet.test.ts` scans three hand-listed files; a new file under `lib/discovery` is not covered, the `SET ... daily_run_at` regex is easy to evade and the comment stripper eats text after `//` inside a string.
+- 32 backend tests fail with `Invalid time value` in the scraper date handling (`lambdas/scraper.test.ts`, `get-scrape-targets.test.ts`, `scrape-backoff.test.ts`) at this HEAD, in files Story 15.6 does not touch; likely a real-clock or calendar-date dependence (testing.md "Time in Tests"). The backend CI check is red until it is fixed.
+
+## Deferred from: code review of story-15.11 (2026-12-25)
+
+- The `DiscoveryDailyRunIncomplete` alarm cannot see a tick that never ran, timed out or ran out of memory (metric emitted only inside the last tick, `NOT_BREACHING`), and the anonymous build has no deadline after the 30 s start guard; the Lambda's own async retry (default 2) would rerun a killed tick (idempotent). An alarm for "the Lambda never ran" was Out of Scope of Story 15.11.
+- "Last tick" (`daily-rebuild.ts:82`) is any invocation at or after 05:55 UTC with no upper bound, and a manual `discovery-rebuild` invoke before 04:30 can build early; a manual invoke later in the day raises a false alarm when it fails.
+- The wait gate (`daily-rebuild-gate.ts`) can be held to 05:30 by rows that are not the daily scrape: a post stuck at `is_extracted = false`, a later on-demand `PENDING` actor run, a manual batch row, or a batch row that was never written. Tests cover none of these; measure on production before changing the definitions.
+- Condition (c) scans `posts` with no index on `queued_for_extraction_at` (up to 12 waiting ticks a day); a partial index `WHERE is_extracted = false` is the cheap fix if the measured scan is slow.
+- The daily build takes no lease (`claimAnonymousBuild`): a build slower than the 5-minute tick, or overlapping a read's inline build, runs twice; the `generated_at` guard keeps it correct.
+
+## Deferred from: code review of slice C16 (2026-12-25)
+
+- `anonymous-bucket-store.ts:105` with `daily-rebuild.ts:53`: if a read's inline write lands between the daily `buildStart` and its write with a newer `generated_at`, the daily write returns false, `daily_run_at` stays unset and the next tick rebuilds (self-heals in 5 minutes; a false `DiscoveryDailyRunIncomplete` only if it happens at the last tick). Separate the `daily_run_at` stamp from the list guard if it is ever seen.
+- `daily-rebuild-gate.ts:24-27`: the gate takes the latest `scraper_batch_runs` row since UTC midnight, so a manual or earlier row can pass it before the 03:15 scrape started, and a batch that crashes before completing holds every tick to 05:30. Measure on production first (same family as the 15.11 gate item).
+- `daily-rebuild.ts:41-52`: no re-check of the remaining time between candidate load and write (30 s start guard only); a killed tick logs nothing. Joins the 15.11 "alarm blind to a killed tick" item.
+- `anonymous-bucket-store.ts:78` and `load-candidates.ts`: uuid arrays are passed as comma-joined text (`string_to_array`); a non-UUID value fails the whole write. Ids come from the database, so low risk.
+- `anonymous-bucket-store.ts:101`: the write and claim rely on a partial index not modelled in `schema.ts` (drizzle-kit drops partial-index WHERE clauses); add an index-presence test or model it.
+- `read-pipeline.ts` signed-out `ids` path: the extra `loadDiscoveryCandidates` for location ordering (up to 600 ids in one parameter) runs per first call on the highest-traffic endpoint; the "at most 5 statements" test uses `<=`.
+- Tests under `anonymous-discovery.test.ts`, `read-anonymous-bucket.test.ts`, `build-anonymous-bucket.test.ts`, `daily-rebuild.test.ts`, `anonymous-bucket-store.test.ts` run a blanket `DELETE FROM discovery_buckets WHERE user_id IS NULL` (testing.md asks snapshot-then-delete-created); safe only on the serial runner and a test database.
+- `notifier.ts` `{ ...defaultDeps, ...deps }`: an explicit `undefined` dep overrides the default. `festgrid-backend-stack.ts`: Notifier `memorySize: 1024` and the scraper cron apply to every stage, not only prod. `daily-rebuild.ts:76`: `readClock` widens the tick signature of shared contracts 2.7 (optional, harmless).
+
+## Deferred from: slice review 2 of C16 (stories 15.6 and 15.11) (2026-12-25)
+
+- `notifier.ts` third parameter `deps`: the Node Lambda runtime passes the callback as the third argument of an async handler, so in production `deps` was a function and the old `deps.sendQuotaWarningEmails()` would have thrown a TypeError (caught, `hadFailure`). The new `{ ...defaultDeps, ...deps }` spreads a function as nothing, so the two daily sweeps may start to run for real after this merge. Not verified (read only). Check the Notifier log of the last days for "sendQuotaWarningEmails failed" before merge, and take the test seam out of the handler signature if it is true.
+- `daily-rebuild.ts:35-46`, shared contracts 2.7: `runAnonymousStep` loads the candidates and drops them; Story 15.12 is to start from "the Asia/Jakarta load of the anonymous step" (AD-67 rule 4, once per tick), so it must either reload or change the step. Story 15.12 should return the candidates from the step (nothing loads when the row is not due). **Done by Story 15.12 (2026-12-26):** `runAnonymousStep` returns `loaded: { candidates, at, forDay }` and the user step reuses it (`daily-user-rebuild.ts`).
+- `daily-rebuild-gate.ts:44-56` against 15.11 AC 6b: the AC lists a queue-depth error under `discovery_rebuild_tick_failed`, the code follows AC 4(d) (fail closed, logs `discovery_rebuild_gate_queue_unreadable`, never reaches the tick's catch). Safe and pinned by a test; amend the AC text when the story is next touched (an AC change is the owner's).
+- `daily-rebuild.ts:64-71`: a throw after a successful write (the log line) sets `stillDue = true`, a false alarm at the last tick; no test. Low.
+- `build-anonymous-bucket.test.ts:63-71` (15.6 AC 3): the literal example 11 (`E F B C D`) is not asserted and accumulation over two builds is tested for `ANYTIME` only, not `TODAY` and `NEXT_7_DAYS`.
+- `read-buckets.test.ts`: the anonymous assertion was replaced by a stub that is never called; `anonymous-bucket-store.test.ts` `assert.ok(ANONYMOUS_BUILD_LEASE_SECONDS < 3600)` asserts nothing of the lease; `daily-rebuild-gate.test.ts` teardown sets the queue-depth seam to `NaN` instead of restoring it.
+- `anonymous-bucket.ratchet.test.ts` and `daily-rebuild.ratchet.test.ts`: an `indexOf` of -1 in a `slice`, a `dailyRunAt)` shape the regex misses, `read-pipeline.ts` not in the scanned list, and `notifierBranchProblems` accepting a `return;` inside the catch. Joins the 15.6 "ratchet regex weakness" item.
+- `loadDiscoveryCandidates({ ids })` and `writeAnonymousBucket` do not validate that ids are UUIDs (comma-joined text); exported from `index.ts`. Joins the existing comma-join item.
+
+## Deferred from: code review of story-16.4 (2026-12-26)
+
+- `scout-list-key.ts` `hasDeviceMoved`: takes the radius of every `CURRENT_POSITION` filter, including filters `buildScoutCondition` leaves out, so a broken filter with a small radius can cause a needless re-query; a NaN radius makes the threshold NaN (never moved). The spec text says "among the `CURRENT_POSITION` filters", so the code follows it. Story 16.9 decides whether only usable filters count.
+- `scout-list-key.ts` `buildScoutListKey`: holds the symbolic `time` value, so the key of `TODAY`, `THIS_WEEKEND` and `THIS_MONTH` does not change across local midnight. Story 16.9 must not use the key alone to skip a refresh.
+- `build-scout-condition.ts` keyword compile: `a%` or `_a` passes the letter-or-digit rule and the existing `contains` leaf treats `%` and `_` as ILIKE wildcards. Narrower than the lone `%` closed by this story; fix belongs to the leaf builder.
+
+## Deferred from: code review of story-16.5 (2026-12-26)
+
+- `feature-interest-store.ts` / `resolvers.ts` `setFeatureInterest`: the id check runs before the `interested` branch, so once an id leaves `COMING_SOON_FEATURES` a stored row for it can never be switched off and `myFeatureInterests` hides it; it stays until account deletion. Contracts 7.1 and the approved choice 9 (no cap, no sweep) lead here; decide a cleanup when the first id is retired.
+- `setFeatureInterestRow` is documented as the only writer of `feature_interests`, but no source-scan ratchet enforces it (the resolver, not the store, refuses the bell id). Add a small ratchet (no other `.insert(featureInterests)` or `.delete(featureInterests)` outside `lib/feature-interests/`) when Story 16.11 adds its caller. **Answered by Story 16.11 part A:** `feature-interest-writers.ratchet.test.ts`.
+- `setFeatureInterest` has no per-user throttle. Rows are bounded by the closed list, so nothing grows; but each toggle returns `CREATED` or `REMOVED`, so Story 16.11 and the part B analytics (scores +5 and -5) can be inflated by toggling. Decide in part B whether to accept it. **Answered by Story 16.11 part A (owner, 2026-12-30):** accepted for the API, no limit (nothing is sent; a later limit is backlog `IDEA-261230-6uw`).
+- `feature-interests.test.ts` "two simultaneous true calls": `db` has `max: 1`, so the two requests are serialized at the connection and the real `ON CONFLICT` race is not exercised; the guarantee rests on the single SQL statement. The query-count test mocks `context.user`, so "besides the auth lookup" is only what the title says.
+- A valid session whose `users` row is gone makes the insert fail on the foreign key and surfaces as a generic internal error, not `UNAUTHENTICATED`. Same shape as the other user-owned writes; narrow window after account deletion.
+## Deferred from: code review of story-15.3 web batch (2026-12-26)
+
+- `EventListView.tsx:176`: the hard-coded English "You've reached the end of the list." shows under the last group of the Indonesian History page (string predates the story).
+- `use-record-event-view.ts`: levels 1 and 2 go through a plain fetch without `keepalive`, so a tab close can drop them; `left` is not re-armed after a bfcache restore. Best-effort by design; sending on `visibilitychange` to hidden needs a product decision.
+- History Next and Previous stop at the loaded pages (`hasNextPage` false in the `fromList=history` branch), per contracts section 4.2; revisit with the owner.
+- Low: `['getMySettings', {}]` 5-minute staleness across accounts or tabs, a divergent `['getMySettings']` key in `onboarding-notification-step.tsx`, `e2e/history.spec.ts` never run, a failed level 0 still followed by the further call.
+
+## Deferred from: code review round 2 of story-15.3 web batch (2026-12-26)
+
+- `use-keep-view-history.ts` / `history-content.tsx`: a failed refetch after "Hapus semua" leaves the deleted entries on screen with the success toast (`isError` needs `!data`); the in-memory order is already empty.
+- `history-content.tsx` Back: `window.history.length > 1` is also true for an external or new-tab entry, so `router.back()` can leave the site.
+- `use-keep-view-history.ts`: `setQueryData` on `['getMySettings', {}]` without `cancelQueries`, so an in-flight read can overwrite the saved switch.
+- `history-content.tsx`: `new Date()` in a memo keyed on `items`; after local midnight a page append moves "Hari ini" entries to "Minggu ini".
+- `use-record-event-view.ts`: recording starts only after `getMySettings` resolves (a cold direct open credits the 10 s clock late); three `staleTime` values (5 min, 60 s, default) share one settings key.
+- No Playwright cases for `/en/history`, `/en/settings/account?tab=privacy` and the two dialogs in `responsive-overflow.spec.ts`, `responsive-popups.spec.ts` and `a11y.spec.ts`.
+
+## Deferred from: slice review 1 of slice C15 (2026-12-26)
+
+- `history-content.tsx:~60-90` card labels: the History page hand-copies the `cardLabels` block and `buildEnumLabels` and adds its own `HistoryPage.priceFrom` key, a seventh copy of the card label set; a later card-label change (Epic 11 or 12) must be repeated here and no test pins label parity.
+- `history-content.tsx` "Clear all" stays visible while the list is stalled (a "could not load more" alert with an unknown remainder); the confirm text says "every event", the user may not have seen all of them.
+- `privacy-content.tsx:45`: `keepViewHistory ?? true` shows the switch on while the value is unknown (the field is `Boolean!`, so only during load or error), while the History page reads unknown as "not on".
+- `history.spec.ts`: fixed waits (`networkidle`) and a delete of the real account's history with no restore; skipped when `E2E_AUTH_STORAGE_STATE` is unset.
+
+## Deferred from: slice review 2 of slice C15 (2026-12-26)
+
+- `use-record-event-view.ts`: a re-run of the effect for the same event (enabled flips, StrictMode) sends a second level 0; a failed level 0 is still followed by level 1 or 2; `pagehide` does not re-arm after a bfcache restore (`pageshow` persisted). Best-effort recording, see slice review 1.
+- `navigation-hook.ts`: History Next and Previous stop at the loaded pages although the project rule "Context-Aware Detail Views" (frontend-ui.md) says to fetch the next page; contracts section 4.2 allows it. Already deferred; the owner should settle which document wins. While the session is still loading, `fromList=history` has no entries for one render (list context flickers off).
+- `history-order-store.ts`: the frozen order is emptied only on sign-out or `clear()`; a hand-typed or shared `/events/x?fromList=history` link opened in the same tab reuses the old order. Clearing on History unmount would break Next and Previous on the full-page detail route, so it needs a design (a visit token in the store).
+- `history-content.tsx`: (a) `!hasShown` with a next page and no sentinel (every loaded item dropped for a missing `lastViewedAt`) shows "empty" and never fetches; (b) the off notice reads `hasEntries` while the body reads `hasShown`; (c) the comment on `new Date()` says the clock is frozen but it is read again on each `items` change (already deferred as behaviour); (d) the cards get favorite fields and a label but no `onFavoriteToggle`, so no heart is drawn; (e) `buildEnumLabels` has a `try/catch` that `t()` never reaches (next-intl returns the key).
+- `privacy-content.tsx`: the dialog's "Matikan dan hapus" has no busy guard, a double press runs `save(false)` and the clear twice and toasts twice.
+- `use-keep-view-history.ts`: `setQueryData` returns `old` when `['getMySettings', {}]` is not cached, so the saved value is not written; a clear that resolves while a record is in flight can be followed by the entry again.
+- `profile-menu-entries.ts` / `UserMenu.tsx`: a missing label shows the raw `labelKey`; no ratchet that every `labelKey` has a label.
+- `EventDetailWrapper.test.tsx` covers recording on the page route only, not the modal route; no test that a signed-out visitor sees no History entry; the keep switch is under 44 px and the dialog buttons are 40 px (shared primitives).
+- `docs/badges/domain-coverage.json` is not in the diff although `group-history-by-day.ts` is new domain code: check that CI's `coverage-badge --check` passes.
+
+## Deferred from: review of spec-moderator-only-account-settings-and-follow (2026-12-25)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-moderator-only-account-settings-and-follow.md`
+  summary: The quota warning email links to `/settings/api-keys`, a page that does not exist; it should point to `/settings/account?tab=api-keys`.
+  evidence: `apps/backend/src/lib/notifications/send-quota-warning-emails.ts:31`; no route under `apps/web/src/app/[locale]/settings/api-keys`. Older than this change.
+  **Resolved 2026-12-30 (BUG-261225-j6f):** the email now links to `/settings/account?tab=api-keys`.
+- source_spec: `_bmad-output/implementation-artifacts/spec-moderator-only-account-settings-and-follow.md`
+  summary: AI-assisted correction matches a stored post by its exact URL, so a share link with a query string is treated as a new post and a user without a key is told to use a stored post.
+  evidence: `apps/backend/src/schema/resolvers.ts` (`extractEventFromUrl`, `eq(posts.postUrl, url)` / `eq(posts.originalPostUrl, url)`); no URL normalisation. The matching is older; regular users now have no key, so a miss is a dead end.
+- source_spec: `_bmad-output/implementation-artifacts/spec-moderator-only-account-settings-and-follow.md`
+  summary: AI-assisted correction on a stored post borrows keys only from the followers of the publishing account, not of co-author or scrape-source accounts.
+  evidence: `apps/backend/src/lib/ai-processor/extract-events-with-gemini.ts` uses `getActiveSubscriberUserIds(post.accountId)` while the batch and re-extract paths use `getActiveSubscriberUserIdsForPost`. Older than this change.
+- source_spec: `_bmad-output/implementation-artifacts/spec-moderator-only-account-settings-and-follow.md`
+  summary: Changing a moderator back to a regular user leaves their Gemini key, followed accounts and push token in place with no screen to remove them, and the key still reads new post links.
+  evidence: Account Settings is now moderator-only and there is no demotion flow that clears these rows; the owner confirmed no regular user has a key or a follow today. Remove those rows by hand when demoting, or add a cleanup step.
+
+## Deferred from: Story 15.12 (rebuild frequent users daily, merged list) (2026-12-26)
+
+- The refresh gap (owner answer 2026-12-26: disclose, do not edit `isRowStale`): `mergeOwnWithAnonymous` serves a row older than the anonymous daily run as `MERGED` with `stale: true`, but `isRowStale` (Story 15.5) does not know the daily run. A row under 6 hours old, of the same viewer day, same `algo_version`, no inputs change, `built_by` not `DAILY`, and with no active event created after it is not rebuilt by `refreshDiscoveryBucket`, so the merged list stays until the 6-hour rule or a new event makes the row stale. Narrow (a row built shortly before the daily run on a day with no new active event). Pinned by a documenting test in `merge-own-with-anonymous.test.ts`. A fix is a change of `isRowStale` or of the refresh mutation's check, its own story.
+- The merged read costs about 10 statements on the first read of a returning user (12 with a discovered event in the merged lists), against the 500 ms read budget (AD-69 rule 4). Measured locally only (Completion Notes of Story 15.12); the owner re-measures on production after release.
+- `selectDueFrequentUsers` has no index for the open-day rule: it counts `open_days` per user with `unnest` and reads `pg_timezone_names` for the zone guard. Measured on the small test database only; with tens of thousands of state rows it is a sequential scan once per tick (every 5 minutes from 04:30). Re-measure on production before the cap is raised.
+- A throw from the selection statement (Story 15.12 AC 6) is caught by the tick, so the tick reports 0 for the user counts and `stillDue = true`; the last tick then raises the alarm. A user step that throws after building some users cannot happen (each user has its own `try/catch`), so no count is lost today.
+- The Verification Plan of Story 15.12 says "no discovered ids: no `loadUserBuildInputs` statement", but the discovered ids come from `loadUserBuildInputs` (AC 8), so the merged read always runs its statements; what is skipped is the candidate load. The test pins that. **Done (2026-12-26):** the Verification Plan sentence was corrected.
+- Owner note, `discovery-shared-contracts.md` section 2.7 (a file Story 15.12 does not own, so not edited): it says one candidate load per viewer day and `candidatesFor(day)`. As built, the candidate set is keyed by zone and viewer date (`candidatesFor(day, timezone)`, key `${timezone}|${day}`), because the load depends on the zone; a failed load is remembered for the tick and charged once per key (only the user whose own attempt failed gets a failure on its state row). The owner may want to bring section 2.7 in line.
+
+## Owner decision: History Next and Previous (2026-12-26)
+
+- The event page opened from History must load the next history page at the end of the loaded list; it must not stop there. To be built later, not in the slice C15 pull request (FIND-261226-31a). This settles the conflict between discovery-shared-contracts section 4.2 and frontend-ui.md, Context-Aware Detail Views. (owner, 2026-12-26)
+
+## Deferred from: code review of story-16.7 (2026-12-26)
+
+- A failed `addressAutocomplete` shows "No addresses found" (`isError` is never read in the place-picker hook) and a failed suggestion resolve has no retry; the same behaviour existed in both dialogs before the hook.
+- The `apps/web` Scout keyboard and screen-reader suites have no case for "saved place gone" or the disabled-reason line (the `packages/ui` suites do).
+- Pre-existing: `set-default-location-dialog.tsx` carries a dead `|| "Resolving address..."` fallback (next-intl never returns a falsy value); `LocationPickerField` hard-codes the ids `location-address` and `pick-on-map`, so two mounted instances duplicate them.
+
+## Deferred from: slice review 1 of C20 (stories 16.4, 16.5 part A and 16.7) (2026-12-26)
+
+- `validateScoutFilterParts` (`scout-filter-input.ts`) does not check `time`, `types` and `categories` against their closed lists, and `timezone` is never validated (`build-scout-condition.ts`, `resolveZonedNowISO` falls back to a different format). Story 16.6 must validate them at the GraphQL boundary (enums) or add issue codes; a saved filter with an unknown value is silently dead.
+- `buildScoutCondition` uses `devicePosition` as given (no finite or range check); a NaN position gives a `withinRadius` leaf with NaN. Story 16.9 must validate the position it passes.
+- `scout-list-key.ts`: equivalent filter sets give different keys (duplicates, keyword case); `evaluateScoutFilterCap` accepts a negative or fractional `activeCount` and cap. Story 16.9 and 16.6 decide.
+- `picked-place-label.ts`: a NaN coordinate gives the label "NaN, NaN"; a cut can split a ZWJ sequence.
+- Legal docs: `Mutation.setFeatureInterest` writes the new `feature_interests` table as soon as part A deploys, while the documents are updated only in part B (owner 2026-12-26, AC 6). Part B must carry the update; if it slips, record a dated pointer in the 16.5 Completion Notes. Re-check the privacy text when 16.6 stores picked places.
+- `FORBIDDEN_LOCATION_FIELDS` restates the `scout_filters_location_check` CASE with no test comparing the two.
+- `ScoutLocationDialog` (`ph-no-capture`) and `ScoutLocationDialogConnected` wrap the picker in a second `ph-no-capture` div; keep one.
+- `use-place-picker.ts`: the autocomplete request sends untrimmed text; the text-reset effect depends on `enabled`; edit mode with no stored coordinates can search the stored address text on open (not measured); a failed `previewLocation` leaves the status `failed` with no retry except retyping.
+- `LocationPickerField`: `typedText` is never cleared when the parent changes `value`; with no session, typing 3 or more characters shows an empty bordered box.
+- `ScoutLocationDialogConnected`: denial is matched by the string `permission-denied`, a timeout becomes "unavailable"; no session shows "could not be loaded" with no retry; the first render of an opening can show `NO_PLACE` before the picker is seeded (not measured).
+- The "Pick on map" `geoRequest` guard in both older dialogs is unreachable (the button is disabled while capturing) and its test passes only because the mock hard-codes `isCapturing: false`.
+- `setFeatureInterest` is last-write-wins by arrival order and returns the argument, not the stored state; a deleted users row surfaces as a raw foreign-key error.
+- `ScoutLocationDialogConnected.test.tsx` waits 450 ms on the real clock for the debounce (testing.md, "Time in Tests"); `ScoutLocation.resolvingAddress` is lowercase in both locales and now frozen by a test.
+
+## Deferred from: slice review 2 of C20 (stories 16.4, 16.5 part A and 16.7) (2026-12-26)
+
+- `build-scout-condition.ts` `resolvePoint`: a saved-location point (and a non-finite device point, already noted in review 1) is not range-checked; NaN or latitude 100 compiles and `withinRadius` returns nothing or fails in SQL. Treat as missing at 16.8/16.9.
+- `packages/graphql-select/drizzle-where.ts` `withinRadius`: the bounding box does not wrap at the antimeridian and `lngDelta` grows near the poles (pre-existing, now reachable from Scout).
+- Keyword with a backslash: `\` is ILIKE's escape, so `foo\` matches "foo%" only and `a\b` matches `%ab%`. Same mechanism as the open `%`/`_` deferral of 16.4; one fix (escape in `contains`) closes both.
+- `scout-list-key.ts`: keyword case and a leading `#` give different keys for the same condition (spurious refresh).
+- `use-place-picker.ts`: a failed preview is not retried when the same point is applied twice in a row (same query key). Coordinates label remains usable.
+- `ScoutLocationDialogConnected.tsx`: saved-location status is `ready` from stale cache while a refetch runs (a new place can show "deleted" until it lands).
+- `ScoutLocationDialog.tsx`: `retrySeenBusyRef` is reset only inside its effect, so a retry ended by `choose` or unmount leaves a stale `true`; an `<h3>` inside `role="radiogroup"`.
+- `LocationPickerField.tsx`: the always-mounted `role="status"` regions now sit in both older dialogs; check their screen-reader suites.
+- `feature-interests.test.ts` concurrency case runs on the single `db` connection, so it proves little (known `max: 1` item; needs a second connection).
+- Legal docs: part B must carry `feature_interests`; re-check at 16.6 (stored picked places, name Scout filters in privacy line 20) and 16.9 (device position sent on list read).
+- Story 16.8 must make the user re-pick a place whose saved-location id is `null` (contract 4.1 allows it, the validator returns `LOCATION_SHAPE_INVALID`), or Save always fails.
+- Test gap: nothing feeds `buildScoutCondition` output through the backend's real reader (`buildDrizzleWhere`, `buildEventFieldMap`); 16.4 uses test-local copies. Story 16.3's column test or 16.6 should own it.
+
+## Deferred from: root check of slice C18 (2026-12-26)
+
+- `apps/backend/src/schema/social-media-accounts.test.ts` leaves one `social_media_account_profiles` row (`account_id` `test_profile_ac15_1`) after a whole `pnpm --filter backend test` run, so the row-count ratchet fails the run. Seen on 2026-12-26 both at base `9fff4b7` and on the Story 15.12 branch; not from Story 15.12. Not checked: whether the file leaks the row when run alone, and whether CI (sharded runs, fresh database) sees it.
+
+## Deferred from: slice review 1 of C18 (story 15.12) (2026-12-26)
+
+- `daily-user-rebuild.ts:613-614` against `resolveViewerTimezone`: the selection decides the zone with `u.timezone IN (SELECT name FROM pg_timezone_names)` (case-sensitive), the build with `isValidIanaTimezone` (Intl, case-insensitive). A stored zone such as a lower-case spelling is read as Asia/Jakarta by the selection and as itself by the build, so the "3 of 7 days" count and the `forDay` can use different days. Stored zones come from the browser's Intl, so rare. Use one rule or add a test with such a value.
+- `daily-user-rebuild.ts:725` (and `candidatesFor`): the 30 s guard bounds the start of a user build and of an extra candidate load, not their end; a slow load begun with 30 s left can run past the 300 s limit and lose the run line. Already known from the per-story review; the alarm then fires on the missing tick only through the existing metric.
+- `merge-own-with-anonymous.ts:1049-1054`: `readAnonymousDailyRunAt` and `readAnonymousRow` are two statements; the anonymous row can be rewritten between them. Harmless (a rewrite is newer), noted for the next change of either function.
+- `daily-user-rebuild.test.ts:454, 486, 522, 544` and `merge-own-with-anonymous.test.ts`: the tests delete the singleton anonymous row and update `daily_run_at` of user rows not limited to their own fixtures, and assert exact global counts (`built === 0`, `usersBuilt: 2`). Fine while the backend tests run in series on one database; scope them to the fixture ids if the runner ever runs files in parallel.
+- `docs/infrastructure/2-backend.md`, table "Recorded Lambda GB-seconds": the column says "Notifier GB-seconds (from the logs)" but `gbSeconds` of the run line covers the user step only (the anonymous step, the gate and the sweeps are not in it). Word the header as "user step GB-seconds", or add the other steps to the figure, before the owner records the first month.
+- `daily-user-rebuild.ts:735-737`: a `SUPERSEDED` user stays due and is rebuilt on each of the 18 ticks (spec: accepted, "a second try is harmless"); it has no per-day attempt limit and keeps its selection slot. Bounded by the winning row, so low.
+
+## Deferred from: Story 15.8 (2026-12-26)
+
+- No per-user cap on `event_not_interested` rows; the read pipeline walks all of a user's marks in one `NOT IN (WITH RECURSIVE ...)` set per statement. Decide from production figures.
+- A mark made while a build runs is not seen by that build's ranking (it is dropped at read time and by the next build); acceptable, noted.
+- `setNotInterested(value: false)` is not blocked by the switch and has no `NOT_FOUND`; a client cannot tell "no mark existed" from "removed".
+
+## Deferred from: Story 15.8, web part (2026-12-27)
+
+- The card's three dots have no parity prototype frame and no `packages/visual-audit` manifest entry: AC 13's sentence "the parity prototype of the card and its manifest entry get the three dots" is not done. The only design source is the PNG mockup `kartu-titik-tiga.png` (option A); the frames under `design-artifacts/UX-festgrid-run-1/prototypes/neobrutalism/frames/` are the owner's markup, generated unchanged and checked by `compare-frames.mjs`, and the prototype-parity skill forbids editing `design-artifacts/`. Owner, 2026-12-27 (asked in the dev session): defer to a `bmad-ux` run that supplies a frame; then add the entry (anchors: the dots box beside the status pill, its 44 px hit area) and record the geometry. Until then the dots are covered by the component tests, the three a11y suites and the geometry rule in `frontend-ui.md`. The three existing grid parity entries were re-run after the change: no new difference (the remaining 7 differences in this sandbox are the prototype's Font Awesome icons that cannot load offline).
+- `useNotInterested` keeps the Undo toast up while the save is in flight (the card leaves at once, AC 14) and takes it down on a failed save; between the two a user can press "Urungkan" and the Undo then waits for the save (calls are chained per event). No cancel of an in-flight save.
+- The title-row count (`totalCount`) is lowered by the dismissed cards that are on screen only; a dismissed card that was not loaded yet is not known to the client, and the next first call or refresh reads the server's own count.
+- Dismissed ids live in memory for the visit (`dismissedIds`): a mark made on another device, or a reload, shows through the server only. By design (contracts 4.2).
+
+## Deferred from: Story 15.9 (2026-12-26)
+
+- The second batch of a visit is refused in practice: AD-66 rule 6 puts batches under the 30-minute rule, and the inline build, a refresh or a first batch has just claimed a slot. Decide from production figures whether batches need their own interval or budget (`exemption`, or a separate counter).
+- A read that finishes just before `resetPersonalization` (Story 15.10) can write its cards into `discovered_ids` just after the reset cleared it; at most 50 ids. **Closed by Story 15.10 (AC 6): the discovered write is skipped, in the same statement, when `reset_at` is later than the read's `now`; one statement, no separate lock.** (Two narrower races stay deferred, `FIND-261226-da0`.)
+- `nextDiscoveryBatch` loads one more full candidate list and all build inputs (about ten statements) with no row cap, like the build; measure on production with the other 15.5 items.
+- `recordDiscoveryRead` runs two statements on a first call (open days, discovered); one combined upsert would save one statement if the count matters.
+- Closed by Story 15.9: the duplicate user-settings read of `recordDiscoveryRead` (the result is passed in) and the signed-in `ids` label `source: OWN` without reading the user's setting.
+
+## Deferred from: Story 15.9, web part (2026-12-27)
+
+- The threshold is met at once when a stored bucket holds 30 ids or fewer (20 or fewer remain after the first 10 cards), so a batch is asked for on load. When that first read also built the bucket inline, the budget slot is only minutes old and the batch is refused (the known consequence of AD-66 rule 6, entry above); the client then continues in date order and does not ask again. Measure the answered share on production before deciding on a separate interval.
+- A batch answer that arrives after the date continuation has begun is dropped (new entries would sit ahead of cards already shown); its ids come back in date order if they fit the window. The call has already counted toward the two per visit. An answer that lands while the first continuation request is still in flight (the continuation still empty) is not dropped: it is appended, the list epoch is bumped and that request is asked again.
+
+## Deferred from: Story 15.10 (2026-12-26)
+
+- `resetPersonalization` and the personalization switch use the request clock for `reset_at` and `inputs_changed_at`; two API Lambdas with a skew can order a reset and a build wrongly by that skew (a build read just after the reset may be revoked, or a read just before it may write at most 50 ids). Not measured; acceptable at the expected skew of milliseconds.
+- Turning personalization on builds nothing; the first read after it builds inline (one on-demand slot). If production figures show many users flipping the switch, decide whether the settings call should warm the bucket.
+- A reset does not clear `user_discovery_state.open_days`, `last_opened_at` or the daily-failure columns (they are not personal signals of ranking, and the daily run reads them); decide with the counsel review whether FR153's "discovered record" wording must also cover them.
+- Closed by Story 15.10: the discovered write now compares `reset_at` (Story 15.9's entry "a read that finishes just before `resetPersonalization`").
+
+## Deferred from: Story 15.10, web part (2026-12-27)
+
+- The legal documents (`apps/web/content/legal/{terms,privacy}.{en,id}.md`) do not mention personalization. The panel, the reset and the personalized order are reachable only while the server switch is on (off by default, owner turns it on after the counsel review), so `Legal docs: no change` was recorded for the web part. The release that turns the switch on must add the Personalization Data text (FR149, FR153: what is used, the switch, the reset, what a reset keeps) to all four files and set `lastUpdated`.
+- The toast "Personalisasi diatur ulang" is still `[ASSUMPTION]` in `EXPERIENCE.md` (not owner-confirmed); the same release should confirm it.
+- The Playwright spec `e2e/personalization-settings.spec.ts` was not run (needs the auth storage state and a stack with the server switch on).
+
+## Deferred from: code review of story-15-10-control-personalization-in-settings, round 2 (2026-12-26)
+
+- `reset_at`, `inputs_changed_at` and the read's `now` are request-start times from Lambda clocks, taken before the transaction waits for the lock. A read or build that starts after the reset's `now` but before the reset commits, or on a Lambda with a faster clock, passes the guards and can refill the cleared discovered record or write a bucket. At most 50 ids per read. The owner chose the guard by `reset_at` against the request clock (2026-12-26); a database-clock or per-user counter comparison would be a new decision.
+- A build that started before an off, and writes after the user turned personalization on again, passes `writeUserBucket` (setting on, `reset_at` null) although `inputs_changed_at` is later than its `generatedAt`. A read that passed its `personalizationOn` check can also add up to 50 ids to `discovered_ids` just after an off. Both are narrow races beyond the AD-64 rule 4 wording (it names the switch and `reset_at` only).
+- `resetDiscoveryState` is a bare `UPDATE ... WHERE user_id` and relies on the caller having taken `lockUserDiscoveryState` (which inserts the row). The only caller does; a future caller that skips the lock would write nothing silently.
+
+## Deferred from: slice review of C17, round 1 (2026-12-27)
+
+- A Not interested mark whose insert is in flight when `resetPersonalization` deletes the marks commits after it and survives the reset (`not-interested-writers.ts` takes no lock and does not read `reset_at`; its `created_at` is the request time and can be earlier than `reset_at`). Same class as `FIND-261226-da0`; decide there whether `setNotInterested(true)` takes `lockUserDiscoveryState`.
+- `updateUserSettings` has two field-to-column maps: the inline path in `resolvers.ts` (writes `null` into NOT NULL columns, `new Date()` for `updatedAt`) and `updateSettingsWithPersonalization` (skips `null`, request `now`). A client sending `hidePastEventsAfterDays: null` with `personalizationEnabled` is accepted, without it fails; the next settings field must be added twice. One shared builder would close it.
+- `deleteUserBucket`, `deleteAllNotInterested` and `resetDiscoveryState` take a raw `Tx` and are safe only after `lockUserDiscoveryState`, but the `lib/discovery/index.ts` barrel exports them and the ratchets check only that the writer files are the writers, not who calls them. Unexport them or add a ratchet that only `personalization-controls.ts` imports them.
+- A signed-in date continuation now spends a settings read and a discovered upsert on every scrolled page (pinned at 5 statements in `discovery.test.ts`, documented in 15.9 AC 14); the cost on the highest-traffic path is accepted but not on the board. Measure with the 15.5 figures.
+- Tests cover one story's view: no test of a mark written after the setting went off or concurrently with a reset, and no `nextDiscoveryBatch` case after a reset or an off then on with the discovered record just cleared (the ranking "discovered below undiscovered" after a reset is covered only in `discovery-record.test.ts`).
+
+## Deferred from: slice review of C17, round 2 (2026-12-27)
+
+- The on-demand budget (30 minutes, 6 per Asia/Jakarta day, no exemption skips the cap) is shared by `nextDiscoveryBatch` with the inline first-read build, the refresh and the build after `resetPersonalization` or after personalization is turned back on. A batch spends its slot also when it returns `[]` or fails, so six batches (or retries of the mutation) in one day make every later build refused and the user gets date order with `stale`. Extends the Story 15.9 entry "second batch refused in practice": decide from production figures whether batches get their own interval or counter.
+- A signed-in date continuation writes the whole `discovered_ids` array (up to 2,000 uuids) through `unnest / GROUP BY / LIMIT` on every scrolled page, even when every id is already in the record. Measure the row write with the 15.5 figures (same path as the round 1 entry on the settings read).
+- The control arm (`personalized: false`) and date continuations also record `discovered_ids`, so the next build demotes events the user saw only there. Documented as deliberate in Story 15.9; revisit if the control arm is used to measure ranking.
+- `Mutation.setNotInterested(true)` answers `false` and stores nothing for a soft-deleted event, while the reads resolve a merge loser to its winner; a client that holds a loser id must not treat `false` as success. Web batch: handle `false` as "not stored".
+
+## Deferred from: code review of story-16-5-show-one-coming-soon-popup-and-record-interest, part B (2026-12-27)
+
+- A stalled `setFeatureInterest` request leaves the popup switch disabled with no way out but a reload, because `graphqlClient` has no request timeout for any call (`use-feature-interest.ts`, `mutation.isPending`). Pre-existing client behaviour; a timeout belongs on the shared client.
+
+## Deferred from: code review of story-16-5-show-one-coming-soon-popup-and-record-interest, part B round 2 (2026-12-27)
+
+- Reopening the popup with a cached list shows the cached value as `ready` while the revalidation runs (`use-feature-interest.ts`: status is `loading` only for `isPending`), and a tap in that window runs `cancelQueries`, which cancels the revalidation and is not restarted. Another device's change to the same list stays unseen until the next opening (which refetches again). Narrow; a fix is `isFetching && isStale` as `loading` or `invalidateQueries` after `setQueryData`.
+- The wrapper reads `idsRef` (feature id and surface) after the save answers, so a caller that changes `featureId` while a save is in flight would attribute the event to the new id. Not reachable with today's callers (one fixed id per mount); capture the ids before the `await` when a caller can change them.
+
+## Deferred from: slice review of C20 (Story 16.5 part B), round 1 (2026-12-27)
+
+- A save that fails on the client after the server stored it (abort, dropped response) leaves the switch on the old value; a retry answers `UNCHANGED` and the real `coming_soon_subscribed` is never sent (`use-feature-interest.ts` catch of `set`). Fix: invalidate `['feature-interests']` on failure when the user is unchanged.
+- `restoreFocusRef` in `coming-soon-dialog.tsx` is set on every `onCheckedChange` and cleared only when a save ends; if the wrapper's `inFlight` guard drops the call it stays true and a later save end can pull focus to the switch. `privacy-content.tsx` holds a second copy of the same "give focus back after a disabled save" idea.
+- `onCloseAutoFocus` returns after `opener.focus()` even when the opener cannot take focus (hidden, inert, disabled), so the `main` fallback never runs; check `document.activeElement` after the call.
+- `toChange` maps an unknown `change` value to `UNCHANGED` silently (analytics stop on schema drift) and no test covers that branch; the `loadError` text can be present at mount, where a polite live region may not announce it.
+- No browser-level a11y or popup scenario for the new dialog (`apps/web/e2e/a11y.spec.ts`, `responsive-popups.spec.ts`), no `token-contrast.test.ts` pair for the switch track (`bg-input`, unchecked) and no `apps/web/src/a11y` case for the wrapper's sign-in then dialog then focus-back path. Nothing mounts the popup until Story 16.8, so add them with its first caller.
+- Privacy section 2 (usage analytics) does not name the three `coming_soon_*` events (feature id, surface, score, linked to the user by PostHog). Re-check the legal text when the first surface mounts the popup (Story 16.8).
+
+## Deferred from: slice review of C20 (Story 16.5 part B), round 2 (2026-12-27)
+
+- `use-feature-interest.ts` (`saveFailed` reset in an effect): on reopening after a failed save, the first commit still carries `status 'error'`, so the old error text is in the live region for one render; reset it at close or derive it from the opening.
+- `use-feature-interest.ts` (catch, `enabledRef.current` false): a save that fails after the user closed the popup is swallowed with no sign to the user; decide whether a toast is wanted (also: the test "a save that fails after the dialog closed" cannot tell the two mechanisms apart because the reopen resets `saveFailed` anyway).
+- `ComingSoon.tsx` (`idsRef` read after the await) and the `loadError` state with no retry control (the user must close and reopen; query retries keep `loading` for seconds first): small UX points for Story 16.8's first mount.
+- `coming-soon-dialog.tsx` (`onCloseAutoFocus`): a `tabindex=-1` added to `main` stays if `main.focus()` is a no-op (no blur ever fires); the test covers only the success path.
+- `packages/ui/src/a11y/coming-soon-support.tsx` writes its own label strings (`hintOff`, `loadError`) that differ from `apps/web/locales/en.json`; the a11y suites do not test the shipped words.
+- `ComingSoon.tsx` (sign-out while `open` stays true in the parent): if the parent ignores `onOpenChange(false)` and another account signs in, the popup reopens with a second `coming_soon_opened`; the parent contract should say it must close.
+- Privacy text: the retention line says the entry goes with "your account is deleted", but section 8 says there is no self-service account deletion; re-check the wording with the first surface (Story 16.8).
+
+## Deferred from: quick-dev of fix-infinite-scroll-observer-entries (2026-12-27)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-infinite-scroll-observer-entries.md`
+  summary: `useInfiniteScroll` loads again only when the observer reports a change, so a list can stall while its sentinel stays in range after a load (or after an intersection ignored mid-fetch).
+  evidence: By code reading, not reproduced. The callback drops an intersection while `isFetchingNextPage` is true and the effect does not depend on it; `loadMoreBands` and `loadMoreMobileDay` in `WeeklyCalendarView.tsx` can reveal only local rows that do not push the sentinel out of range. Adding `isFetchingNextPage` to the dependencies alone would retry in a loop after a fetch error.
+
+## Deferred from: code review of 11-39a-let-the-replay-gate-ab-a-second-call-change (2026-12-27)
+
+- Console muting during the second call hides retry and wait messages from the paced caller for up to the 10-minute timeout (`extraction-replay-gate-run.ts`). Operator progress only.
+- `plan` prints the request ceiling (660 for 22 posts and 6 runs) but does not compare it with the daily quota or estimate the number of days (`gate-plan.ts`).
+- The recording keeps fingerprints, not the SHA of `--baseline-ref`; a long gate can drift when `origin/master` moves. Needs a recording-shape change.
+
+## Deferred from: code review round 3 of 11-39a-let-the-replay-gate-ab-a-second-call-change (2026-12-27)
+
+- A `--resume` that only repeats incomplete second calls rebuilds each post (image server, fetch, blur) although the second call needs the caption only (`extraction-replay-gate-run.ts`). Operator time only.
+- The second-call `release` id is the main prompt hash plus 8-hex prefixes of `secondS` and `secondX`, and the `freezeId` duplicate guard does not refuse two candidates released on one day on different sets (`extraction-replay-gate-commands.ts`). The prefixes differ in practice.
+
+## Deferred from: quick-dev of dedup-review-active-events-only (2026-12-27)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-dedup-review-active-events-only.md`
+  summary: A suggestion whose two events are both over stays `pending`: moderators still see it in their queue, and an open escalation issue for it stays open and holds a `skip_ids` slot.
+  evidence: The AI review now leaves such pairs alone but writes nothing for them. Only `expire-stale-match-suggestions.ts` closes them and nothing runs it on a schedule. On 2026-12-27 the export of the oldest 10 pairs held 9 finished ones.
+- source_spec: `_bmad-output/implementation-artifacts/spec-dedup-review-active-events-only.md`
+  summary: A shadow escalation issue of a finished pair is not closed by live runs, even after the suggestion expires.
+  evidence: A live run leaves shadow ids out of `skip_ids` and the export no longer returns a finished pair, so `settle` never sees its expiry. A run without `--exclude-shadow` closes it. Fixing it needs expired ids in the export report.
+
+## Deferred from: code review of story-16-3-tell-clients-when-the-event-catalogue-has-changed (2026-12-27)
+
+- The column test (`catalogue-version.columns.test.ts`) covers only the Scout fields, the default visibility leaves and the default order (readiness G1-5); visibility outside the field map (a post or account status, `posts.deleted_at`, a schedule-level soft delete) is not introspected, and the default-order check reads rendered SQL by regex. Whether AD-71 rule 5 needs more columns is a spine question for the owner.
+- Nothing enforces that `EVENT_SEARCH_RULES_VERSION` is raised when matching or ordering changes without a data change; Stories 13.2 and 13.4 own the bump, a fingerprint ratchet over the condition builders is a candidate.
+- The client contract of `Query.events.catalogueVersion` is not written down (Stories 16.9, 16.10): `null` should mean rebuild; store the version of the first page only. The read is an unindexed `sum(n)` on a public endpoint, so a stalled sweep lets the table grow with no alert; log the row count in the sweep.
+
+## Deferred from: code review of story-16-3-tell-clients-when-the-event-catalogue-has-changed, round 3 (2026-12-27)
+
+- The catalogue version follows data changes only: `hidePastEventsAfterDays` and the viewer's day in the default order move a list with no write, so a client holding the same version string can keep a passed event until the next write or the cache's one-day limit (AD-72). Whether the date bucket belongs in the version is a spine question (AD-71 rule 3; Stories 16.9, 16.10).
+- The counter has no epoch: after a table that is emptied and recreated at `(0, 0)`, or a restore, the sum can return to a value a client holds; after a restore or `pg_upgrade` a transaction id can meet a leftover un-folded `xact_id`. AD-71 rule 8 accepts a bulk restore; an epoch in the base row is a spine change.
+- The version read has no timeout of its own and sits on the single `max: 1` connection before the search; the triggers are measured for one extraction write only, with no bulk case (backfill, pin repair, `mergeEvents`, cascade delete).
+- Minor: `xactId` typed `bigint({ mode: 'number' })`; `has_function_privilege` tested for `public` only (not `anon`, `authenticated`, `service_role`); the ordering test matches SQL text by regex; no test asks for `catalogueVersion` through an alias, a fragment or with `totalCount`.
+
+## Deferred from: Story 17.1 (2026-12-27)
+
+- The hot path trusts the flag, not the consent table: a future writer that sets `personalization_enabled` outside the one transaction function would bypass the consent. The single-writer ratchet (`user-consents-single-writer.ratchet.test.ts`) is the guard; if a second writer is ever needed, add a read of `user_consents` to `isPersonalizationOnFor`.
+- `PERSONALIZATION` consent stays active across a new legal version by design (accepting a version changes no choice); if counsel requires re-consent after a material change, a version bump would have to withdraw it, and Story 17.1a's screen would have to show the optional box again.
+- The status read and the accept use the request clock (`accepted_at`, `withdrawn_at`); two API Lambdas with a skew can order a withdrawal a few milliseconds before the acceptance it ends. No CHECK forbids it on purpose.
+- `acceptConsent(personalization: true)` is accepted while the server switch is off (nothing is built); decide with Story 17.1a whether the API should also refuse it, once the web hides the box with the switch off.
+
+## Deferred from: code review of story-17-1-require-consent-on-a-screen-after-the-first-sign-in (2026-12-27)
+
+- The single-writer ratchet of `user_consents` is a text scan: `.set(variable)` and files under `lib/test-support/` pass it.
+- "One active `PERSONALIZATION` row per user" is held by the discovery lock and a `NOT EXISTS`, not by an index.
+- `apps/web/fix-codegen.js` removes the duplicate `UpdateUserSettingsInput` by matching its first field; a new field sorting before `adultConfirmed` would break the match.
+- A soft-deleted user with a live session can still write a consent row (same as other mutations).
+
+## Deferred from: code review of story-15-10-control-personalization-in-settings, web part (2026-12-27)
+
+- After the switch goes off or after a reset, `resetDiscoveryClientState` empties the pinned list and the `['discovery']` queries of the tab that made the change only (the store is in memory). A second tab of the same browser keeps showing the old personal order until it reloads or the user signs out. This follows from the design of Story 15.7's in-memory store; a `BroadcastChannel` or a refetch of `getMySettings` on focus would fix it (`FIND-261227-zew`).
+
+## Deferred from: code review of story-15-10-control-personalization-in-settings, web part, round 2 (2026-12-28)
+
+- A save or reset in flight while the session changes resumes in the new visit: `resetDiscoveryClientState` clears the new visit's pinned list and `setQueryData` writes into a settings key without a user id; Story 15.8 flows compare `visitGeneration()`, `use-personalization-controls.ts` does not.
+- The panel is mounted conditionally; a failed or `personalizationAvailable: false` refetch of `getMySettings` during a save or reset replaces the page or removes the panel, losing focus and the blocking loader mid-work.
+- A reset whose answer is lost after the server applied it shows "Could not save" and leaves the client list unchanged until the next read.
+- Before the server switch is turned on: add the Personalization Data text (FR149, FR153) to `apps/web/content/legal/{terms,privacy}.{en,id}.md`, and reconcile the default of `personalization_enabled`: the spine (AD-68 amended, AD-76) says `false`, the column, the story and the web fallback say `true`; owner answer 2026-12-28: keep `true` until Epic 17.
+
+## Deferred from: slice review C17 (round 1) (2026-12-28)
+
+Full list with file:line in `slice-ledgers/C17-review-1.md`, section Deferred. Summary: analytics `position` drifts after a dismissal; Undo after a refresh that dropped the id; continuation offset with a dismissal in flight; empty state without a sentinel after a zero-card page; refresh "changed" check during a dismissal; a save in flight when a reset finishes; arm freeze on the 3 s settings timeout; detail Next/Previous after Not interested without going back; two "list behind me" predicates and a heavy passive reader on every detail page; import-time store subscription; card dots geometry, bare `z-30` and the shared list view skeleton and wrapper; `brand` item flag; duplicated switch/dialog logic in the Privacy panels; global touchmove and overscroll style; `Infinity` cache keys; identical card-dots names; Discover/Discovery wording; story 15.8 task 11.2 and e2e a11y specs not extended; legal note for `discovery_card_impression`.
+
+## Deferred from: slice review C17 (round 2) (2026-12-28)
+
+Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. Summary: an anonymous request in flight at the first sign-in can re-pin the store as anonymous; the "all loaded cards dismissed" effect never retries after a failed or stale fetch; the focus slot after Undo indexes pinned ids, not rendered cards; a favorite toggle racing an in-flight page; a queued save dropped on a same-account `clear()`; an error toast after a reversed save; the title-row count with an unloaded dismissed id; `dismissedIds` lost by the first pin; impressions and visit day not keyed by viewer; a viewer timezone that changes after settling; a refresh that settles after the page was left; pull gesture cancelled by an upward jitter while idle; no browser, keyboard or screen-reader coverage of the new overlays and the Privacy panel; "personalization off" gate simulated only with `source: DATE`.
+
+## Deferred from: Story 17.1a (2026-12-28)
+
+- Server-side enforcement of the terms is still the backlog row `FIND-261227-s2r`: a client that skips the screen can still call every other mutation.
+- The gate asks once per page load; a user who keeps a tab open across a legal version change sees the screen at the next page load only.
+- The screen is not in `design-artifacts/` yet (EXPERIENCE.md, DESIGN.md): the next `bmad-ux` run records it.
+- Closed by Story 17.1a: the web fallback of `personalizationEnabled` is `false` (the "reconcile the default" item of the story-15-10 round 2 section) and the Personalization Data text is in the four legal files. Decided with 17.1a: the API still accepts `acceptConsent(personalization: true)` while the server switch is off (nothing is built then); the web never draws the box in that case.
+- The optional box waits for `getMySettings`; while that read is pending the screen draws the group invisibly at its real height and "Continue" waits (at most 3 s), so a screen whose settings read fails or says "not available" shows a gap of that height until the answer (or the 3 s) ends the wait. (Follow-up round: no longer a blank placeholder.)
+
+## Deferred from: quick-dev of extraction-requeue (2026-12-28)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-extraction-requeue.md`
+  summary: Events written by a Claude re-read (queue or on request) get no post-extraction call, so they lack location keywords, core event name, activity type, registration audience, participation mode and tiers.
+  evidence: `lib/moderation-bridge/reextract/run.ts` builds the preview straight from the payload; only `generate-reextraction-preview.ts` and `process-ai-job.ts` make that call. Existing bridge behaviour, now also reaching posts that never had events.
+- source_spec: `_bmad-output/implementation-artifacts/spec-extraction-requeue.md`
+  summary: A passing fault between the reruns of a cut-off answer replaces the recorded reason, so the next request drops back to the small cap, and a post whose last failure is that fault is requeued daily instead of reaching the Claude queue.
+  evidence: `usesLargeOutputCap` reads only the last recorded reason and the attempt count; bounded by 5 attempts a day and the 14 day window.
+- source_spec: `_bmad-output/implementation-artifacts/spec-extraction-requeue.md`
+  summary: A post given up with `invalid_credential` is counted in the warning email but never requeued, so fixing the key alone does not process it.
+  evidence: `get-users-with-stale-queued-posts.ts` counts the reason, `REQUEUE_TRANSIENT_SITUATIONS` does not hold it. Rare: a rejected key usually ends as `rate_limited` in the key loop.
+
+## Deferred from: Story 17.2 (2026-12-29)
+
+- A different account signing in through another tab without a `SIGNED_OUT` in this tab (`forgetOtherAccount`) is identified with `posthog.identify(newId)` while the old identity is still stored; it needs a reset or an alias decision before `identify`. Not one of the three sign-out paths. Register as a finding (`impact: compliance, effort: s`, touches `web:auth`, `pkg:analytics`).
+- A "was identified" guard so that a `SIGNED_OUT` for a browser with no session does not rotate an anonymous visitor's id (needs a flag kept in step with `identify`; harmless today).
+- Analytics before the Terms are accepted (identify, session replay and autocapture for a signed-in user, and for signed-out visitors): as built, owner decision 2026-12-28; row `FIND-261227-9k2`.
+- Deleting what PostHog already recorded for an account on account deletion: not part of this story.
+- Resolved 2026-12-30 (FIND-261227-9k2): a banner asks before PostHog starts.
+
+## Deferred from: code review of 17-2-reset-analytics-on-sign-out (2026-12-29)
+
+- A session that expired while the browser was closed arrives as `INITIAL_SESSION` with no session, not `SIGNED_OUT`, so the PostHog identity of that account stays on the browser; the Privacy sentence says "When you sign out", so it does not promise it, but a reset on a stored-identity-without-session start would close it. Out of the three sign-out paths of Story 17.2.
+
+## Deferred from: code review of story-16-6-save-scout-filters-for-the-account (2026-12-29)
+
+- `MAX_SCOUT_FILTERS_FREE_USER` set to `0` or a non-number in the repository variable deploys fine, and `parsePositiveInt` then throws at runtime on `myScoutFilters`, create and restore. No deploy-time check; the same pattern as the other numeric settings. A check in the CDK stack or the deploy step would cover all of them.
+
+## Deferred from: slice review C22 (round 1) (2026-12-29)
+
+- Test quality in `apps/backend/src/schema/scout.test.ts`: the subtests share state (a later one reads `rowsOf(userA)[0]` or assumes three active filters left by an earlier one), so a single subtest or a reorder fails misleadingly; the unknown-enum check at line 277 (`!code?.startsWith?.('SCOUT')`) passes for any error code (the `data === undefined` and zero-row checks carry the proof); the exact statement counts (6/7, 5, 6) include BEGIN and COMMIT. The sweep test's exact counts assume no other 2020-dated deleted rows in a shared database.
+- `apps/backend/src/schema/resolvers.ts` (`scoutFilterNulIssues`): only U+0000 is refused up front; a lone UTF-16 surrogate in the keyword or label may reach the driver and answers the generic `INTERNAL_SERVER_ERROR` instead of `BAD_USER_INPUT`. Nothing is written or leaked.
+- `apps/backend/src/lib/scout/delete-expired-scout-filters.ts`: the batch loop has no time budget, so a very large backlog could run into the Lambda timeout and skip the count log. Self-healing on the next run; the same pattern as `deleteExpiredEventViews`.
+- Dead story text: Completion Status line of the story file still says "Status review" while the header says `done`; the File List omits `backlog.yaml`, `deferred-work.md`, the ledger and the decisions file.
+
+## Deferred from: Story 16.8 (2026-12-29)
+
+- Adopt the core `ChoiceChips` primitive (`packages/ui/src/core/choice-chips.tsx`) in `FilterHub`'s category and type chips (and consider `MultiSelect`), so the app has one chip implementation instead of three. Not done in 16.8 on purpose: `FilterHub` is covered by prototype-parity gates and is outside the story's scope.
+- Dark theme: the `ring` token equals the yellow `brand` fill, so a focus ring drawn directly on a yellow control without a page-coloured offset would be invisible. Every current control uses `ring-offset-2` (so the ring is read against the page), and `token-contrast.test.ts` pins the `ring` on `brand` pair for the light theme only. Any future yellow control without an offset needs a different ring colour.
+
+## Deferred from: code review of story 16-8-create-and-edit-a-filter, round 2 (2026-12-29)
+
+- `createScoutFilter` is not idempotent after an ambiguous failure (a network error after the server committed): Save stays live with the generic sentence and a retry can create a second filter and use up the free cap. Needs a client request key or a list re-check before a retry; an API-side decision (Story 16.6 contract), not a 16.8 patch.
+- The Terms of Service say a free account keeps "at most three" Scout filters (both languages) while the cap is the server setting `MAX_SCOUT_FILTERS_FREE_USER` and the web never holds the number. If the setting changes the Terms are wrong; no test ties them together.
+
+## Deferred from: slice review C22 (round 1, Story 16.8 web) (2026-12-29)
+
+- Unreadable stored filters (unknown `time` or place kind after a deploy skew, a picked place without label or coordinates) are left out of the list and only counted in `unreadableCount`, but the server still counts them toward the free cap; the user cannot open, edit or delete them from the web. Story 16.10 owns the list and should show a delete-only row for them.
+- An open editor survives a sign-out: Save then gets `UNAUTHENTICATED`, which `readScoutFilterError` maps to the generic sentence for good. Close the sheet or say "sign in".
+- `LOCATION_NOT_FOUND` server issue stays until the draft is edited, even when the refetch shows the saved place exists (race or replica lag); two reasons can stack and the status line shows only the first.
+- The keyword input has no `maxLength` or paste guard; `validateScoutFilterParts` spreads the whole string on every render (a multi-MB paste is slow).
+- Nits: `safeLabel` catch and fallback are dead with next-intl (a missing key returns the key path); `aria-invalid` on a `<button>` is not in the WAI-ARIA 1.2 role list; a problem text can be reached three ways (inline paragraph, status line, `aria-describedby`); `RADIUS_OUT_OF_RANGE` text hard-codes 1 and 50 km.
+
+## Deferred from: Story 17.3 (2026-12-29)
+
+- A web message for the refusals: the extraction components show "AI failed to extract any events from this post" for `RATE_LIMITED` (`ai-assisted-correction-trigger.tsx` falls through to its default) and the correction dialog shows its generic error toast for the thrown `RATE_LIMITED`. Add a message in English and Indonesian for both (`AiAssistedCorrection` and the correction dialog namespaces). Board row `FIND-261229-hh7`.
+- The per-widget domain list for `frame-ancestors` (owner D6, after the launch): board row `FIND-261229-v5f` (child of `BUG-261204-h1g`); it needs a call to the API from the live middleware or a route handler, registered embed domains and a decision for widgets with no registered domain.
+- Counting only accepted corrections, or environment-tunable caps, if production shows legitimate users hitting 10 corrections or 5 extractions a day. Board row `FIND-261229-jed`.
+- A user id in a `user-limit:` key stays in the table until the 2-day prune; account deletion (today by email request) does not delete these rows. Folded into `IDEA-261227-pej` (self-service account deletion and export).
+- The limiter-error test cases of the two caps use an invalid user id (the helper throws before any query) rather than a stub that makes the database fail; `takeFixedWindowSlot` has no test seam for a database error.
+
+## Deferred from: Story 17.4 capacity check (2026-12-29)
+
+- The anonymous Discovery read misses its 500 ms budget under load: p95 519 ms at 20 requests in flight and 1.2 s at 50, about 45 reads a second (`docs/infrastructure/10-capacity-and-plan-limits.md`). Likely the database pooler or CPU, not proven. Not needed for a launch of about 100 people.
+- No AWS budget alarm, no alarm on Lambda throttles, dead-letter queues, API errors or latency, and no uptime check: nothing tells the owner that costs rise or that the API is down.
+
+
+## Deferred from: code review of story-13-1 part A (2026-12-29)
+
+- Group left ACTIVE with a dead anchor, stale window or one member after a merge or soft delete outside the merge path (merge role cannot write `event_groups`; accepted by the story).
+- An event past the daily cap, or with no day row or unsettled country, is never re-evaluated; the retry belongs to the Story 13.3 backfill.
+- An event that attaches to an existing group never raises its review state.
+
+
+## Deferred from: code review of story-13-1 part A, round 2 (2026-12-29)
+
+- A merged-away or deleted ACTIVITY anchor stays in `anchor_event_id`; the winner then opens a second ACTIVITY group; a series left with one member keeps a stale window used for later links (anchor case not recorded in the story; add to the Story 13.3 repair list).
+- Unsettled, capped, no-day-row and activity events without a main event yet are marked or left unevaluated and never retried; cross-account SQL sees only events with a stored `series_key`; `series_key` and the window are not refreshed on name or schedule change (Story 13.3 backfill).
+- The same-group guard leaves an already pending `mid` suggestion for two siblings in the dedup queue.
+- `moderatorEventGroups` offset cursor skips groups while a moderator reviews with `needsReview` (part B).
+- Small: some title spellings and edition markers, evidence `organizerName` and `sameAccount` basis, invalid-JSON `location_details` aborting the evidence page, ingestion hook awaited with no lock timeout, migration 0120 (`0120_event_groups`) `ADD COLUMN` without `IF NOT EXISTS`, regex-scan ratchet limits.
+## Deferred from: slice review C23 (round 1, Story 16.9) (2026-12-29)
+
+- An ID block after the first sends `id notIn <every held id>`, growing by up to 1,000 per block (block 6: 5,000 ids), with no cap and no test against the server's GraphQL limits (`use-scout-list-pages.ts`, `scout-list-requests.ts`). Decide a block cap.
+- Cold start with an expired or switched session: no `SIGNED_OUT`, so the previous account's device entry (with its user id) stays until the Scout page is opened; the Privacy text says it is removed on sign-out. Needs a check at provider start or a TTL.
+- Story 16.10 screen states: a failed or offline check on a fresh mount shows no cards although a valid held list exists; after the empty-slice bound the hook says `ready`, `events: []`, `hasNextPage: true`.
+- A background check refreshes the device position through `captureExplicit()`, which also updates the shared viewer-location store that Discover reads; the Privacy text does not name it. Owner call.
+- Low: the warmed query entry is not removed if a swap throws and old versions stay until `gcTime`; the clock-back rule differs between `canCheckScoutList` and `shouldRefreshDevicePosition`; `day` comes from an earlier `now` than the request conditions (one spurious `OTHER_DAY` across midnight); `setAnchorEventId(null)` runs on a one-minute short-circuit; `scout-list-test-harness.tsx` is production source by name.
+
+## Deferred from: Story 16.10 (code review round 2) (2026-12-30)
+
+- A failed or pending saved-places read blocks the Scout list (and the skeleton waits) even when no filter uses a saved place; wait only when some filter is `SAVED_LOCATION` (`scout-content.tsx`).
+- Small Scout page items: `restoreCap` English text has no plural at a cap of 1; `ScoutFilterRow` `labels.delete` is optional in the type; one `<section aria-labelledby>` per day group makes many landmarks; the focus-rescue effect on `[rows]` can move focus later; the skeleton shows for ever if the viewer zone never settles; weak assertions in `scout-content.list.test.tsx`; Terms files carry only a new `lastUpdated`; duplicate event ids in one group are not checked.
+
+## Deferred from: Story 16.10 (code review round 3) (2026-12-30)
+
+- A held Scout list is ordered by the server for the viewer's day at search time while the page regroups against the current day at the next render: a page left open across midnight, or a later ID block read after midnight, can show a second "Still running" group mid-list or "Today" over a row the server ordered as tomorrow (`scout-content.tsx`, `event-day-groups.ts`, `use-scout-list.ts`). By design of 16.9; a rebuild at the day change is an owner call.
+- Rare SQL and domain differences in the running-events key, none reachable with today's flags: an event with no `is_display` row; a flagged dummy row spanning days counted as running; equal start stamps with different end dates break differently in `s8`, `s2` and the JS sort; "ends today" for an event whose end time has passed (`event-sort-day.ts`, `event-list-conditions.ts`).
+- Small Scout items: no year in "Still running · ends 5 Jan"; bare locale code in `Intl` calls; same name "Add a filter" for desktop slots and the add button; one landmark per day group; `confirmFavorite` without the server count; background refetch errors turned into success; dead try/catch in `buildEnumLabels`; Undo of an unreadable filter restores a still-unreadable row; `scout-test-support.tsx` in the production route folder; link ratchet regex gaps; translations test does not check key use or placeholders; "12:00 AM" for an all-day `startTimeOnly` event; `restoreCap` plural.
+## Deferred from: quick batch toggle, related-card words, quota link (2026-12-30)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-quick-batch-toggle-related-status-quota-link.md`
+  summary: The repeat icon on list and calendar cards has an English accessible name and tooltip ("Repeats on …") on `/id`.
+  evidence: no file under `apps/web/src` passes `repeatBadgeAriaLabel` except the related-card labels in `mapper.ts`; `EventCardMediaPrimitives.tsx` falls back to English. (BUG-261230-7xe)
+- source_spec: `_bmad-output/implementation-artifacts/spec-quick-batch-toggle-related-status-quota-link.md`
+  summary: The `EventCard` status words are mapped to card labels by hand on each surface; a shared hook would stop the next surface from missing them.
+  evidence: the same block in `home-content.tsx`, the feed, favorites, archive, history, post and account pages, and `mapper.ts`. (FIND-261230-d0l)
+
+
+## Deferred from: bmad-quick-dev discovery rotation review (2026-12-30)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-discovery-rotation.md`
+  summary: Drop the index `discovery_buckets_one_anonymous_idx` in a later release, before any second `area_key` is written.
+  evidence: migration 0119 keeps it because the previous API writes the shared row with `ON CONFLICT ((1))`; while it exists, a shared row of a second area cannot be inserted. Drop it only when no deployed or rollback-target API uses that statement. (IDEA-261230-ig4)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-discovery-rotation.md`
+  summary: Make the suite pass on a Windows checkout and stop two order- or timing-dependent tests from failing on their own.
+  evidence: about 56 backend, web and infrastructure tests fail only locally (CRLF reads, backslash paths, machine time zone, `BYOK_KMS_KEY_ID` from `.env`, database clock ahead of Node's); the `EventDetailWrapper` "without list context" test counts header buttons before the event has loaded; one backend run left one `brightdata` row in `scraper_provider_usage` (writer not found).
+
+## Deferred from: launch checks (2026-12-30)
+
+- The data ingestion dead-letter queue keeps a message for 1 day from its first enqueue and no alarm watches its depth, so a failed post is dropped without notice. Alarm on depth above 0. Do not raise the retention: 1 day is the owner's privacy decision (Story 12.8 AC 6, a message can carry a phone number).
+- Amazon SES is in the sandbox (200 a day, verified recipients only) and the domain identity is `FAILED`. The system-error alert address is verified; the quota warning email to a user, and a moderator mail to an unverified address, do not arrive. Fix the domain records and request production access.
+
+- After the deploy of the two launch fixes: confirm that one real push arrives, and re-extract the posts lost to an end date before the start. (2026-12-30: deployed and the posts restored; the push is still unconfirmed.)
+- An end date that is not a real `YYYY-MM-DD` day (unpadded, with a time, or 30 February) still reaches the insert, where it fails the post or slips past the repair; the schema accepts any string. Pre-existing; not seen in logs.
+- The correction extraction (`process-manual-extraction-job.ts`) does not repair an end date before the start, so the user gets a proposal that `validateCorrectionConsistency` rejects.
+
+## Deferred from: bmad-code-review Story 13.1 part A, round 3 (2026-12-30)
+
+- source_spec: `_bmad-output/implementation-artifacts/13-1-add-event-groups-with-detectors-behind-switches-and-moderator-review-actions.md`
+  summary: Event-group repair and retry work for Story 13.3 (backfill) or part B: events left unevaluated or marked evaluated are never re-driven; a group keeps a stale window, a dead anchor or one member after a merge or soft delete; the same-account candidate query has a row limit, so a prolific account can miss its sibling; no unique index stops two ACTIVE ACTIVITY groups on one anchor; a place missing on one side can let two events of one account form a series (which then blocks their automatic merge); `series_key` is written once and not refreshed; a group counts toward the daily cap even when dissolved; `sameAccount` in the bridge evidence is relative to the first member by random id.
+  evidence: `detect-event-groups.ts` (`fetchCandidates` limit, `markEventEvaluated` for every non-off reason), `event-group-writer.ts` (`releaseMembershipForMerge`, cap count), `event-group-detectors.ts` (`samePlace`, `bothPlacesMissing`), `read-event-groups.ts` (`sameAccount`). Off by default; no switch is on.
+
+## Deferred from: deploy of Story 13.1 part A (2026-12-30)
+
+- The API Lambda environment is about 100 bytes under Lambda's 4096-byte limit: the deploy failed at 4151 with four new variables. Nothing checks the size before CloudFormation does, so the next added variable can fail a production deploy. Move secrets or long values out of the environment, or add a test that fails when the API Lambda's variables grow.
+
+## Deferred from: bmad-code-review Story 13.1 part B, round 4 (2026-12-30)
+
+- source_spec: `_bmad-output/implementation-artifacts/13-1-add-event-groups-with-detectors-behind-switches-and-moderator-review-actions.md`
+  summary: `Query.moderatorEventGroups` pages by an offset cursor ordered `createdAt DESC, id ASC`; a group created by a detector or dissolved by another moderator while the moderator pages can repeat or be skipped between pages. The web screen uses no `needsReview` filter, so its own actions do not cause it; back to page 1 recovers. A keyset cursor on (`createdAt`, `id`) would fix it.
+  evidence: `apps/backend/src/lib/event-groups/read-event-groups.ts`, `apps/web/src/app/[locale]/moderator/tools/event-groups-hooks.ts`. Web-only batch, no backend change allowed.
+
+## Deferred from: bmad-code-review Story 13.1 part B, round 2 (2026-12-30)
+
+- source_spec: `_bmad-output/implementation-artifacts/13-1-add-event-groups-with-detectors-behind-switches-and-moderator-review-actions.md`
+  summary: Low, cosmetic items of the Event groups tab: pagination meta shows the earlier page's values after the last row of a later page is dissolved; `formatDay` shows a raw string for a datetime or month value; a rename that trims to the same name returns with no message; client name counting does not mirror server normalisation; event hrefs do not URL-encode the slug; fixed `id` on the members heading; `event-groups-mock-state.ts` imports `vitest` under `src/a11y/`. (The second history entry on a tab change was fixed in the extra follow-up round of part B: one `useQueryStates` update.)
+  evidence: `apps/web/src/app/[locale]/moderator/tools/event-groups-*.ts(x)`, `apps/web/src/a11y/event-groups-mock-state.ts`. None breaks AC 16 or loses data.
+
+## Deferred from: mobile filter drawer layering fix (2026-12-30)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-mobile-filter-drawer-under-tab-bar.md`
+  summary: The sticky header card (`z-10`) and the ambient banner (`z-20`) use bare Local-tier classes without owning an `isolate`, which AD-33 does not allow; the ratchet only catches raw `z-40` and `z-50`.
+  evidence: `packages/ui/src/core/app-header.tsx`, `packages/ui/src/core/app-shell/AppShell.tsx` (banner wrapper). A related cosmetic edge: with a short drawer open the user menu's backdrop (`z-chrome`) does not dim the raised header.
+
+## Deferred from: bmad-code-review Story 13.1 part B, round 3 (2026-12-30)
+
+- source_spec: `_bmad-output/implementation-artifacts/13-1-add-event-groups-with-detectors-behind-switches-and-moderator-review-actions.md`
+  summary: Low items of the Event groups tab: browser Back from an open group leaves the page (nuqs `history: 'replace'`); a wasted detail refetch and a double list fetch after Dissolve; the rename input stays editable during an action and a second Confirm click closes the dissolve dialog; unchanged rename gives no message; member links are not 44 px targets; the e2e scenario takes the first dialog.
+  evidence: `apps/web/src/app/[locale]/moderator/tools/event-groups-content.tsx`, `event-groups-members.tsx`, `apps/web/e2e/responsive-popups.spec.ts`. None breaks AC 16 or loses data.
+
+## Deferred from: bmad-code-review Story 16.12 (2026-12-31)
+
+- source_spec: `_bmad-output/implementation-artifacts/16-12-put-scout-in-the-navigation-and-give-the-feed-to-moderators.md`
+  summary: Pre-existing gaps of `useRequireModerator` that the new `/feed` gate now exposes: a moderator whose first `me` read fails (network blip, 5xx) with no cached role is sent to Discovery by `router.replace('/')`; an offline signed-in visitor (the `me` query is paused, status stays `pending`) sees the `RouteLoader` with no message. Also stale text in `design-artifacts/UX-festgrid-run-1/EXPERIENCE.md` (rail tier section: "no manual collapse/expand control", a 768-1279 rail) that contradicts the shipped sidebar.
+  evidence: `apps/web/src/features/auth/use-require-moderator.ts` (not in the diff), `design-artifacts/UX-festgrid-run-1/EXPERIENCE.md`. None breaks an AC of 16.12.
+
+## Deferred from: bmad-code-review Story 16.12, round 3 (2026-12-31)
+
+- source_spec: `_bmad-output/implementation-artifacts/16-12-put-scout-in-the-navigation-and-give-the-feed-to-moderators.md`
+  summary: Residual gaps of the `/feed` and `/scout` route ratchet and weak assertions in the new tests: `routeLink` misses a template with a variable before the locale (`${origin}/${locale}/feed`), a `new URL('feed', base)` without a leading slash and concatenated routes; the scan covers `.ts/.tsx/.js/.mjs` in five roots only (not `apps/web/locales`, `next.config.ts`, `.json`); the scanned-file floor is one combined count; `feed-gate.test.tsx` asserts `mockRequest` not called although `FeedContent` and the generated hooks are mocked (the real proof is `mockFeedMounted`); `wcag-screen-reader.test.tsx` asserts `has(log, 'link, feed')` is false (lower case, cannot fail); `feed.spec.ts` skips silently when only the old `E2E_AUTH_STORAGE_STATE` is set. No such link exists today.
+  evidence: `apps/web/src/features/scout/scout-card-mapping.ratchet.test.ts`, `apps/web/src/app/[locale]/feed/feed-gate.test.tsx`, `packages/ui/src/a11y/wcag-screen-reader.test.tsx`, `apps/web/e2e/feed.spec.ts`. None breaks an AC of 16.12.
+
+## Deferred from: production verification of the port refactor (2027-01-01)
+
+- summary: A second (post-extraction) call that times out is not retried and the fields are never filled later: the event keeps no core event name, activity type, registration audience, participation mode or location keywords.
+  evidence: Prod AI processor logs from 2026-12-22 to 2027-01-01: 1,055 second calls, 7 with failed naming, every logged failure a `TimeoutError` (`POST_EXTRACTION_CALL_TIMEOUT_MS`, 20 s). Extraction itself still succeeds, so nothing flags the row. The same gap for Claude re-reads is a separate item above.
+
+
+## Deferred from: sample data in tracked files (2027-01-01)
+
+- summary: Tracked files still hold real social post links, some with raw scraper output and real account or event names, against the rule that such data stays out of this public repository. Replace them with made-up placeholders, and add a check that keeps new ones out.
+  evidence: Count on `master` at 909ca508e with `git grep` for post-link patterns: 47 files outside tests and fixtures hold 244 distinct links, 30 of those files being raw vendor output or reference posts. 57 test and fixture files hold links too, partly made up. Names written without a link are not counted. Removing the data from the tree does not remove it from git history.

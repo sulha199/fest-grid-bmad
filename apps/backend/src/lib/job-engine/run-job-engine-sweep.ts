@@ -1,3 +1,4 @@
+import { compactCatalogueChanges } from '../events/catalogue-version.js';
 import { deleteExpiredRegistrationPhones } from '../events/delete-expired-registration-phones.js';
 import { healDisplayFlags } from '../events/heal-display-flags.js';
 import { recomputeStaleHighlights } from '../events/recompute-stale-highlights.js';
@@ -39,6 +40,8 @@ export interface JobEngineSweepSteps {
   healDisplayFlags: () => Promise<number>;
   /** Story 11.13 (AD-59 Rule 4): rewrites the highlight of active events stored with an older rules version (database only, capped per run). */
   recomputeHighlights: () => Promise<number>;
+  /** Story 16.3 (AD-71): folds the rows of `event_catalogue_changes` into the base row in one statement; the version sum does not change (database only). */
+  compactCatalogue: () => Promise<number>;
   retention: () => Promise<void>;
   /** Story 10.13: tells each job owner about the jobs that ended (the one announcer); last, so everything that ended this tick is in its final state. */
   announceEnded: () => Promise<number>;
@@ -70,6 +73,7 @@ export const defaultSteps: JobEngineSweepSteps = {
   blankExpiredPostCaptions: () => blankExpiredPostCaptions(),
   healDisplayFlags: () => healDisplayFlags(),
   recomputeHighlights: () => recomputeStaleHighlights(),
+  compactCatalogue: () => compactCatalogueChanges(),
   retention: retainManualExtractionAndPruneIpBudgets,
   announceEnded: () => announceEndedJobs(),
 };
@@ -88,6 +92,7 @@ export async function runJobEngineSweep(steps: JobEngineSweepSteps = defaultStep
     ['blanking expired post captions', steps.blankExpiredPostCaptions, 'blanked {n} post caption(s) past their retention'],
     ['healing display flags', steps.healDisplayFlags, 'repaired the display flags of {n} event(s)'],
     ['recomputing stale highlights', steps.recomputeHighlights, 'recomputed {n} stale highlight(s)'],
+    ['compacting catalogue changes', steps.compactCatalogue, 'folded {n} catalogue change row(s) into the base row'],
   ];
   for (const [label, step, message] of counted) {
     try {

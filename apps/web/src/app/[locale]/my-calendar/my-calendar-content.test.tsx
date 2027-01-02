@@ -1,8 +1,8 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach, beforeAll, afterAll } from 'vitest';
 import { MyCalendarContent } from './my-calendar-content';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react-query';
 import { graphql, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
@@ -52,6 +52,11 @@ vi.mock('@/components/providers/auth-session-provider', () => ({
     session: mockSessionValue,
     isLoading: mockIsLoading,
   }),
+}));
+
+const mockRequestLogin = vi.fn((): Promise<boolean> => new Promise<boolean>(() => undefined));
+vi.mock('@/components/providers/login-prompt-provider', () => ({
+  useLoginPrompt: () => ({ requestLogin: mockRequestLogin }),
 }));
 
 const mockMyCalendarEvents = {
@@ -155,7 +160,7 @@ describe('MyCalendarContent', () => {
     vi.useRealTimers();
   });
 
-  it('redirects unauthenticated users to login', async () => {
+  it('asks signed-out visitors to sign in, without leaving the page', async () => {
     mockSessionValue = null;
     mockIsLoading = false;
 
@@ -167,7 +172,7 @@ describe('MyCalendarContent', () => {
       </QueryClientProvider>
     );
 
-    expect(mockRouterPush).toHaveBeenCalledWith('/login');
+    expect(mockRequestLogin).toHaveBeenCalled();
   });
 
   it('renders loading, then renders checkboxed toggles and weekly calendar successfully', async () => {
@@ -225,6 +230,38 @@ describe('MyCalendarContent', () => {
     const sent = toggledVariables[0] as { eventId: unknown };
     expect(typeof sent.eventId).toBe('string');
     expect(['evt-fav', 'evt-added']).toContain(sent.eventId);
+  });
+
+  it('a favorite written on My calendar reaches the frozen Discovery card (slice review C17 round 2, item 2)', async () => {
+    server.use(
+      api.query('me', () => HttpResponse.json({ data: { me: { id: 'user-123', email: 'u@test.dev', role: 'USER', timezone: 'UTC' } } })),
+      api.mutation('toggleFavorite', ({ variables }) =>
+        HttpResponse.json({ data: { toggleFavorite: { eventId: variables.eventId, isFavorited: false, favoriteCount: 0 } } })
+      )
+    );
+    const { container } = render(
+      <QueryClientProvider client={queryClient}>
+        <NuqsTestingAdapter>
+          <MyCalendarContent />
+        </NuqsTestingAdapter>
+      </QueryClientProvider>
+    );
+    // Scoped to this render: the file does not unmount the pages of earlier tests.
+    await waitFor(() => expect(within(container).getAllByText('Fav Event')[0]).toBeInTheDocument());
+    // An observer keeps the seeded query alive (this client's default gcTime is 0).
+    const keepAlive = new QueryObserver(queryClient, { queryKey: ['discovery', { viewer: 'u1', list: 'ANYTIME' }], enabled: false }).subscribe(() => undefined);
+    queryClient.setQueryData(['discovery', { viewer: 'u1', list: 'ANYTIME' }], {
+      pages: [{ events: { items: [{ id: 'evt-fav', isFavorited: true, favoriteCount: 5 }, { id: 'evt-added', isFavorited: true, favoriteCount: 5 }] } }],
+      pageParams: [],
+    });
+    const favoriteButton = within(container).getAllByLabelText(/favorite/i).find((el) => el.tagName === 'BUTTON');
+    fireEvent.click(favoriteButton!);
+    await waitFor(() => {
+      const items = (queryClient.getQueryData(['discovery', { viewer: 'u1', list: 'ANYTIME' }]) as any).pages[0].events.items;
+      // The card of the toggled event changed (which of the two the first button belongs to does not matter here).
+      expect(items.filter((card: any) => card.isFavorited === false && card.favoriteCount === 4)).toHaveLength(1);
+    });
+    keepAlive();
   });
 
   it('filters out favorited or added-to-calendar schedules when toggles are checked off client-side', async () => {

@@ -24,14 +24,14 @@ context:
 **Always:**
 - **Decisions file:** `{"schemaVersion":1,"decisions":[{suggestionId, evidenceHash, reasons[]}]}`, at most 65,535 bytes before parsing, hand-validated, no extra keys, lower-cased uuids, no duplicates, hash is 64 lowercase hex, at most 50 decisions (empty is a no-op), at most 5 reasons of at most 200 characters. `reasons` is validated and then discarded: never stored, printed or put in an error. Any parse or validation failure prints a fixed message.
 - **Order:** file order; one verdict sequence per decision: unknown or no-longer-pending or stale pair → `evidenceHash` differs → floor → event already claimed → per-run cap → per-day cap. Only an eligible decision claims its two events and consumes a cap; a skipped one does neither. Per-day remaining is the cap minus the 24 h count minus merges already made in this run.
-- **Floor** (all must hold, values from domain constants): tier is `mid`; `undoneMergeCount` is 0; anchor is `organizerMatch`, or `sharedLink` together with `venueMatch` (never `sameAccount`, which ignores the stub and curator discount); no venue conflict; the day gap (null counts as outside) is at most 90 when a link is shared, otherwise 0 (`MID_PROMOTION_MAX_DAY_DIFF`); every schedule of the new event has a candidate schedule inside that window; the names do not contradict (differing numbers or bracket qualifiers). Gaps of 1 to 2 days stay with a moderator.
+- **Floor** (all must hold, values from domain constants): the recomputed evidence of the pair must pass a fixed set of checks in `packages/domain`; a pair that fails any of them is skipped with its floor code and stays with a moderator.
 - **Live run:** `READ COMMITTED` like the moderator path; one `pg_advisory_xact_lock` first, then the 24 h count; per decision a savepoint that locks the suggestion row, then both event rows in id order, rebuilds the pair, re-checks hash and floor under those locks, then calls `resolveSuggestedMatch`. Any error in a decision becomes a fixed code and later decisions continue. Output is printed only after commit. `validate`: one `REPEATABLE READ, READ ONLY` snapshot, `eligible` is a pre-merge verdict (no row lock is possible there). `apply` rolls back structurally unless `--live`; `--live` with `validate` is refused.
 - **Caps:** per run 10, per 24 h 25 (injectable), counted with the database clock from `event_merges.performed_via = 'ai_skill'` (including undone) plus `event_match_candidates` rows rejected with `resolved_via = 'ai_skill'`.
 - **Invoker:** the hash arrives in `DEDUP_REVIEW_INVOKER_HASH`, never as an argument. SQL counts all users where `encode(sha256(convert_to(lower(btrim(email)),'UTF8')),'hex')` equals it; exactly one, with `role = 'moderator'` and `deleted_at IS NULL`, or one identical refusal for zero, two or a non-moderator. The hash and address are never printed.
 - **Kill switch:** `DEDUP_REVIEW_APPLY_DISABLED` equal to `1` or `true` is on; it is checked first, before the file is read or the database client is imported, and exits 0 with `killSwitch: true`.
 - **Output:** one JSON line between `DEDUP_REVIEW_APPLY_BEGIN` and `DEDUP_REVIEW_APPLY_END`: ids, outcomes, fixed reason codes, `mergeId` only on a committed live merge, never event text.
 
-**Ask First:** The floor's strictness (window 0 or 90 days, `organizerMatch` or link plus venue); the per-day cap; whether `validate` or a dry run is the skill's shadow mode (this spec: `validate`).
+**Ask First:** The floor's strictness; the per-day cap; whether `validate` or a dry run is the skill's shadow mode (this spec: `validate`).
 
 **Never:** A workflow, secret, repository variable, AD or PRD edit (B2b-2); the skill (piece C); rejecting; `mergeEvents` or a direct `event_match_candidates` update from apply code; printing the hash, an email, `reasons` or a database error's text; importing `db` inside the library (it takes an executor).
 
@@ -54,7 +54,7 @@ context:
 ## Code Map
 
 - `packages/domain/src/events/dedup-review-apply.ts` (+ test, `index.ts`) -- parsers, `judgeDedupReviewDecision`, formats; 100% coverage, no Node modules
-- `packages/domain/src/events/match-scoring.ts` -- export `namesContradict` (the contradiction half of `areNamesAutoLinkable`); move `DATE_WINDOW_DAYS` and the 90-day window here, re-export from the backend
+- `packages/domain/src/events/match-scoring.ts` -- export `namesContradict`; move `DATE_WINDOW_DAYS` and the related window constant here, re-export from the backend
 - `apps/backend/src/lib/events/dedup-review-apply.ts` (+ test) -- invoker match, 24 h count, run orchestration
 - `apps/backend/src/lib/events/dedup-review-export.ts` -- extract `buildDedupReviewPair` (returns pair, both event ids, `venueConflict`); a write-capable transaction wrapper that also sets `search_path TO public, extensions`
 - `apps/backend/src/dedup-review-apply.ts` (+ test) -- CLI, dynamic import after the kill switch, fixed hints
@@ -74,15 +74,15 @@ context:
 - Given a stale hash or a pair changed after the snapshot, when apply runs live, then nothing merges and the code is reported.
 - Given `validate` or a dry run, when it finishes, then no row changed and no `mergeId` is printed.
 - Given a live merge, when it commits, then `resolved_via` and `performed_via` are `ai_skill` under the invoker's id.
-- Given a pair with a shared link only, a curator account, a venue conflict or one unmatched new schedule, when judged, then it is skipped.
+- Given a pair that fails any floor check, when judged, then it is skipped with that floor code.
 - Given the kill switch, two matching moderators, or an 11th decision, when apply runs, then the Matrix outcome occurs.
 - Given the apply code, when the ratchet runs, then it fails on a direct write or a `mergeEvents` call.
 
 ## Spec Change Log
 
-- 2026-10-31, architecture and code review before implementation: floor tightened (tier `mid`, organizer or link plus venue, window 0 or 90, schedule coverage, venue conflict, name contradiction) because the 0.3 name check equals the ingestion admission floor and `sameAccount` ignores the curator discount; live isolation changed from `REPEATABLE READ` to `READ COMMITTED` with row locks and a per-decision savepoint; invoker hash moved from argument to environment; precedence, reason codes and kill-switch semantics pinned. KEEP: ACCEPT-only, `validate` as shadow mode, no workflow in this piece.
+- 2026-10-31, architecture and code review before implementation: floor tightened so it is stricter than the ingestion admission; live isolation changed from `REPEATABLE READ` to `READ COMMITTED` with row locks and a per-decision savepoint; invoker hash moved from argument to environment; precedence, reason codes and kill-switch semantics pinned. KEEP: ACCEPT-only, `validate` as shadow mode, no workflow in this piece.
 
-- 2026-10-31, review of the implementation (blind and edge-case): the kill switch now fails closed (off only for unset, empty, `0`, `false`; any other value disables apply), which is stricter than the approved text, where only `1` or `true` disabled it; run-fatal database errors propagate instead of becoming `merge-failed`; `lock_timeout` 15 s, `statement_timeout` 120 s and an explicit `READ COMMITTED`; a repeated flag, an oversized or non-regular decisions file and a leading byte order mark are handled; the invoker match ignores soft-deleted users and trims tabs and line breaks. Kept as built: a shared link widens the window to 90 days for an organizer pair even without a venue match (the BUG-063 case). KEEP: the floor order, `validate` as the shadow mode, no workflow in this piece.
+- 2026-10-31, review of the implementation (blind and edge-case): the kill switch now fails closed (off only for unset, empty, `0`, `false`; any other value disables apply), which is stricter than the approved text, where only `1` or `true` disabled it; run-fatal database errors propagate instead of becoming `merge-failed`; `lock_timeout` 15 s, `statement_timeout` 120 s and an explicit `READ COMMITTED`; a repeated flag, an oversized or non-regular decisions file and a leading byte order mark are handled; the invoker match ignores soft-deleted users and trims tabs and line breaks. Kept as built: one floor case as implemented (the BUG-063 case). KEEP: the floor order, `validate` as the shadow mode, no workflow in this piece.
 
 ## Design Notes
 
@@ -103,10 +103,10 @@ The judge is called once per decision with a small state (claimed events, run co
 - Entry point: one decision's verdict in a fixed order, from pair state to hash to floor to claims and caps.
   [`dedup-review-apply.ts:236`](../../packages/domain/src/events/dedup-review-apply.ts#L236)
 
-- The floor: tier mid, an anchor a public post cannot fake, a 0 or 90 day window, schedule coverage, names.
+- The floor checks, all from domain constants.
   [`dedup-review-apply.ts:194`](../../packages/domain/src/events/dedup-review-apply.ts#L194)
 
-- Contradiction half of the existing name check, so bilingual names pass and numbered series do not.
+- The name contradiction check, exported for the floor.
   [`match-scoring.ts:304`](../../packages/domain/src/events/match-scoring.ts#L304)
 
 - Decisions file: fixed messages, no echo, reasons dropped.

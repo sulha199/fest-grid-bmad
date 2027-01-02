@@ -1,47 +1,43 @@
-# Slice review C6, round 1
+# Slice review 1 of C6 (Story 12.6, Part B web, diff `origin/master...HEAD`)
 
-Scope: Story 12.6 Part A (the only story of the slice), `git diff origin/master...HEAD`. Reviewers: Blind Hunter, Edge Case Hunter, Acceptance Auditor (separate subagents). No code changed by the reviewer.
-
-Rules read: this session: `_bmad-output/project-context.md`, `_bmad-output/project-rules/frontend-ui.md` (lines 1-42 in full, the rest by the reviewers), `_bmad-output/project-rules/testing.md`. Blind Hunter: testing.md, frontend-ui.md (bullets at lines 28, 38, 40 only). Edge Case Hunter: project-context.md, frontend-ui.md (lines 1-30 only), testing.md. Acceptance Auditor: frontend-ui.md (lines 38-57 only), testing.md, security.md (first read failed on size, not re-read; the diff touches no auth, API route or user data). So frontend-ui.md was only partly read by every layer; that is a gap of this review.
+Mode: full (spec: the Story 12.6 file). Diff: 51 files, +1387 / -81 (Parts A, C and B API are already on master; this diff is the web pull request `s-C6-partb-web`: the "Harga" section, "Mulai dari" in the sheet and the side card). Layers: Blind Hunter, Edge Case Hunter, Acceptance Auditor (each a separate subagent; the first run stopped on a rate limit and was resumed).
+Rules read: this session: `_bmad-output/project-context.md`, `project-rules/frontend-ui.md` (all of it, in parts), `testing.md`, `security.md`. Blind Hunter: project-context, frontend-ui, testing. Edge Case Hunter: project-context, frontend-ui (lines 1-40 only), testing (lines 1-24): partial, said so. Acceptance Auditor: project-context and testing only; its `frontend-ui.md` read failed on size and was not retried, so that layer did not check the diff against it (I did, in this session).
+Owner decisions applied from `C6_review1.md`: the toggle has no `aria-expanded` (root decision under the autopilot delegation, marked as not an owner answer); the "ended" zone difference is recorded; the hashtags stay under Sources; the "Mulai dari" line follows the frame's order inside the status block. No decision of that file is contradicted.
+Cross-story check: `orderRegistrationOptions` and `ResponsiveSheet` (Part A), `RegistrationStatusBlock` (Parts A and B) and the API fields (Part B API) are used consistently; the API turns a negative, fractional or out-of-range price into "no price" (`toServedEventTiers`), so the web needs no second guard. The toggle is remounted per event (`key={slug}` on `EventDetailView`). The schedule query selects every field `pickEventTierZone` reads.
 
 ## Patches
 
-1. `_bmad-output/project-rules/frontend-ui.md:40` — the Register bullet still says "`useRegisterPrimaryOption` keeps data only for the same event id"; Story 12.6 renamed the hook to `useRegisterOptions`. The rule file is authoritative and now names a symbol that does not exist. Change the name in that sentence.
-2. `packages/ui/src/a11y/wcag-keyboard.test.tsx:662-700` and `wcag-screen-reader.test.tsx` (trigger case) — the new keyboard and screen-reader cases for the options button and the sheet run only through `RegistrationSheetHarness`, which renders `variant="aside"`. Only the axe suite loops over bar, aside and footer. The phone bar (stacked layout, popup `lg:flex` override) has no Tab, Enter/Space or spoken-name case for the "Choose registration (N)" button (AC 11, frontend-ui.md accessibility: a case per changed control and surface). Run the trigger cases per variant (`bar`, `aside`).
-3. `apps/web/src/a11y/token-contrast.test.ts:47-50` — the new pair `foreground` on `muted` already exists (line 70), and its text ("row chip on a muted fill") describes the wrong colours: the closed chip is `bg-muted text-muted-foreground` (`RegistrationOptionRow.tsx:44`), a pair that already exists (line 41). Remove the duplicate entry and correct the comment so it names the pairs the row really uses, each with its existing line.
-4. `apps/web/src/features/events/EventDetailWrapper.tsx:752-753` (`sheetOpen`) — `sheetOpen` is derived from `registrationSheetEventId` plus guards (`!registrationPending`, `timeState !== "ENDED"`, `rows >= 2`), but the stored id is cleared only on an event change or when the count drops below 2. When a guard turns false (the event turns ENDED on the clock tick, or the read goes pending) and later true again, the sheet reopens by itself, with no user action. Clear the stored id when `timeState === "ENDED"` or `registrationPending` (a third effect, or one effect with all three conditions).
-5. `packages/domain/src/events/pick-primary-registration-option.test.ts:35` — the safe-label rule changed from `label !== ''` to a trimmed check, so a whitespace-only label now loses to a real label when the primary is picked (Story 12.5a behaviour change). The new case lives only in `order-registration-options.test.ts`. Add a whitespace-label case to the pick test so the primary's rule is pinned where Story 12.5a pinned it.
-6. `_bmad-output/implementation-artifacts/12-6-open-a-sheet-for-several-registration-options-and-show-the-tiers-and-the-from-price-beside-the-buttons.md` (AC 3, Tasks 4.2 and 5.3, the file plan, Completion Notes deviation 2) — the story text still uses `RegistrationOptionsSheet` and `onOpenRegistrationOptions` (code: `RegistrationSheet`, `onOpenRegistrationSheet`); deviation 2 says AC 5 puts the post link "under" the action, while AC 5 says "above it, as frame `sheet-phone-two-options` does", and the code matches the AC. The stale text will mislead Parts C and B. Update the names and delete or correct deviation 2.
+1. `packages/ui/src/features/events/EventActionPanel.types.ts:52`: the doc comment of `fromPriceText` says the line is "Drawn above the call to action in the side card". The code (`EventActionPanel.tsx:302`, `RegistrationStatusBlock.tsx:46`), the tests, `frontend-ui.md` and the gate put it under the button, inside the status block. Fix: reword the comment (found by Blind Hunter and Acceptance Auditor).
+2. `apps/web/e2e/a11y.spec.ts:37-40`: the new `openSeededEventModal` docblock was inserted between the next-themes docblock and the function it describes, so that comment now sits above the wrong function. Fix: move the new docblock below the next-themes one's function (keep each docblock directly above its own function).
+3. `packages/ui/src/features/events/EventTiersSection.tsx:88`: an ended row uses `border-ink/60` on `bg-muted`; `token-contrast.test.ts` has only `ink` on `background` and on `card` (lines 56-57), so this border pair is unchecked (frontend-ui.md Neobrutalist tokens: "add a new token pair there"). Fix: add the pair (`ink/60` on `muted`, UI 3:1 if the border is the only outline) or use the solid `border-ink` token.
+4. `packages/ui/src/features/events/EventActionPanel.tsx:302` (standalone "Mulai dari" branch) and `EventActionPanel.register.test.tsx` (the side-card case at the diff's lines 1473-1503): only REGISTER with the registration present is tested. The standalone branch (a non-REGISTER primary, a pending read, or a failed read with `fromPriceText` set) has no case, so a double or missing line there would pass. Fix: add one case each for pending, failed read and a non-REGISTER primary, asserting exactly one `data-from-price`.
 
 ## Decisions needed
 
-None. The owner's extract covers the sheet, the closed-row link, the delivery order and the "from" rule; none of the findings contradicts it.
+None open.
 
 ## Deferred
 
-Written to `_bmad-output/implementation-artifacts/deferred-work.md`, section "Deferred from: slice review of C6, story 12-6 Part A (2026-12-24)", and registered as backlog row FIND-261224-sd3 (7 findings):
+Written to `deferred-work.md`, section "Deferred from: slice review 1 of C6 (Story 12.6 Part B web) (2026-12-24)"; backlog row `FIND-261224-ej3` (7 findings; `backlog-check.py --only 17` clean; the full run names the row only in the board's old truth-debt list, which every row shares).
 
-- `packages/ui/src/core/responsive-sheet.tsx:49-54` — the overlay stops touch events only; mouse and pen pointer events still reach the wrapper (AC 3 names both). Deliberate so an overlay click closes the sheet; unpinned.
-- `apps/web/e2e/registration-sheet-mock.ts`, `responsive-popups.spec.ts:247-257` — no browser case for a closed event (dimmed row, "Open link anyway"), for a source post (low-confidence post link), or for the sheet inside the popup at 320 x 568; the browser suites have not run on the final code after the review patches. CI is the proof.
-- `responsive-sheet.tsx` `headerTone` card branch and `subtitle` — no Part A caller; Part C and B scaffolding.
-- `EventDetailWrapper.tsx:690-698` — the heading keeps `tabindex=-1` if `focus()` is refused.
-- `EventDetailWrapper.test.tsx` — the existing tests are re-indented into a new `describe` (about 2,600 diff lines); noise for review.
-- `registration-primary.test.ts:48-60` — `[a, b]` destructuring is the reverse of the asserted order.
-- `registration-window-state.ts` — one ended and one future registration row gives UNKNOWN; a row without a start date counts as qualifying.
-
-Already deferred by the per-story review (not repeated): the unreachable loading skeleton, the `./features/events/RegistrationSheet` subpath export, the placeholder parity canaries, the post link being the event's `originalPostUrl`, the UNKNOWN or wrongly CLOSED window for a vendor-audience event, unparseable dates.
+- `EventDetailWrapper.tsx` `tiersToday` hold: the "Harga" section is missing from server HTML and appears after hydration (layout shift on a cold open); the "ended" zone can differ from the API's for a few hours a day (recorded).
+- `EventTiersSection.tsx` toggle count "(N)" includes ended rows; focus is not scrolled into view after "Ringkas"; the Free chip sorts first (addition to the gate).
+- `todayIsoInZone` relies on `en-CA` giving `YYYY-MM-DD`; `startDate` is requested and never read.
+- The "Mulai dari" paragraph exists in two copies (panel and status block) with the same class string, coupled by a negated condition.
+- Test gaps: wrapper cases only for the page route (popup covered only by e2e that was not run), the sheet header line only from the side card, no `seed.ts` assertion of the five tiers three e2e specs wait for, loose label-parity checks in `mapper.test.ts`.
+- Process: browser proof and the owner's screenshots (AC 13) were not run in the sandbox; setting `done` should wait for a green CI run.
 
 ## Dismissed
 
-- Blind Hunter, "closed-row contrast pairs missing" — `muted-foreground` on `muted` (`token-contrast.test.ts:41`), `foreground` on `background` and the others exist; only the new entry is a duplicate (patch 3). The decorative handle `bg-brand-foreground/35` carries no text.
-- Blind Hunter, `bg-black/50` and arbitrary text sizes — `blocking-loader.tsx` uses `bg-black/50` and `dialog.tsx`/`sheet.tsx` `bg-black/80`; 11 px meets the floor. Sheet shell duplicating `dialog.tsx` was the story's decision (no overlay primitive in `packages/ui`).
-- Blind Hunter, `sprint-status.yaml` inconsistent — the 12.6 row was already `in-progress` on master (status PR); only `last_updated` moves in this diff, as the rules require.
-- Blind Hunter, `compareRegistrationOptions` extra export — covered by the 100% domain gate through `orderRegistrationOptions`; harmless.
-- Blind Hunter and Edge Case Hunter, same chip on every row / aria-label omits the chip or closed text — specified by the owner (one chip of the event's window, the same on every row); the closed text is in the row content and the name starts with the visible label.
-- Edge Case Hunter, count below 2 closing the sheet on a transient 0 — `keepAcrossEvents` is false only across events; a refetch of the same event keeps its data, so count does not drop to 0.
-- Edge Case Hunter, panel variant mapping to `footer`, missing-prop fallback to the single anchor, two mounted wrappers — the props are always set together by the one wrapper; a second mounted instance holds its own state and cannot open both sheets. No defect shown.
-- Edge Case Hunter, whitespace/`undefined` label throwing — the mapper normalises `label ?? null` and the type is `string | null`.
-- Acceptance Auditor, CI-green claim predates review fixes — recorded by the dev as open ("NOT done"), and the CI run on the pushed final commit is the owner's rule; covered in Deferred.
-- Frame-vs-code differences listed as open parity entries (six questions in Completion Notes) — owner questions already recorded in the story; no new finding.
+- Toggle state not reset when the event changes (Edge Case Hunter 1, Blind Hunter 6): `EventDetailView` has `key={slug}` (`EventDetailWrapper.tsx:1481`), so the section remounts with every event.
+- `pickEventTierZone` may lack schedule fields (Edge Case Hunter 4): `queries.graphql` selects `stage`, `isDisplay`, `isMainSchedule` and `timezoneStatus` on the event's schedules.
+- Negative, NaN or fractional price (Edge Case Hunter 2, Blind Hunter 8): the API drops them to "no price" before the web sees them (`toServedEventTiers`, recorded in the Part B API review).
+- Invalid or non-ISO `endDate` treated as no end (Edge Case Hunter 3): the same rule as `computeDisplayFromPrice` and the API; the section and "Mulai dari" agree.
+- "Mulai dari" also in the "Harga" card header (Acceptance Auditor 2): it is part of the mockup the owner approved at the Part B web gate ("A: 2 baris", `decisions/s-C6-partb-web.md`, "The mockup the gate saw").
+- Toggle name changes with no `aria-expanded` (Blind Hunter checked, no finding): the root's recorded decision under rule 3 of Accessibility.
+- Long label or price chip at 320 px (Edge Case Hunter 9): label and conditions use `break-words`, the row is `min-w-0`; the extreme case needs a price of ten digits, which the API range check forbids.
+- Class-name assertions in the "from" line tests (Blind Hunter 4): jsdom cannot read computed style; the prototype-parity run is the real check.
+- `git status` shows the previous `C6-review-1.md` (Part B API review) deleted in the working tree (Acceptance Auditor 8): this file replaces it at the path the prompt names; the old text stays in git history.
+- `fix-codegen.js` and `seed.ts` changes: justified, fictional data only.
 
 Result: patches

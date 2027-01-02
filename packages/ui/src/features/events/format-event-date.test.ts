@@ -16,6 +16,7 @@ import {
   formatEventCardDateBoxLine,
   computeRelatedEventDateBox,
   selectAndSortRelatedEvents,
+  computeMonthDateBox,
 } from './format-event-date';
 import { ENDED_CASE_FIXTURES } from '@festgrid/domain/events';
 
@@ -614,5 +615,25 @@ describe('selectAndSortRelatedEvents', () => {
   });
   it('keeps an event that ends today', () => {
     expect(selectAndSortRelatedEvents([e('today', '2026-10-05')], now, 'UTC')).toHaveLength(1);
+  });
+});
+
+describe('computeMonthDateBox and month rows in the related-events order (Story 11.33 part B review)', () => {
+  it('gives the short month and the year, in the locale, never a day', () => {
+    expect(computeMonthDateBox('en-US', '2027-08-01')).toEqual({ month: 'Aug', day: '2027' });
+    expect(computeMonthDateBox('id-ID', '2027-08-01')).toEqual({ month: 'Agu', day: '2027' });
+  });
+  it('gives null for a value that is not a real day, or a locale Intl rejects', () => {
+    expect(computeMonthDateBox('en-US', 'nope')).toBeNull();
+    expect(computeMonthDateBox('en-US', null)).toBeNull();
+    expect(computeMonthDateBox('not a locale!!', '2027-08-01')).toBeNull();
+  });
+  it('a month row is never "happening now": a running day row sorts before it', () => {
+    const now = new Date('2027-05-10T10:00:00Z');
+    const month = { id: 'm', datePrecision: 'month', eventStartDate: '2027-05-01', eventEndDate: '2027-05-31' };
+    const running = { id: 'r', eventStartDate: '2027-05-08', eventEndDate: '2027-06-05' };
+    expect(selectAndSortRelatedEvents([month, running], now, 'UTC').map((e) => e.id)).toEqual(['r', 'm']);
+    // the same dates as a day row read as happening, ordered by the earlier end (the unchanged rule)
+    expect(selectAndSortRelatedEvents([{ ...month, datePrecision: 'day' }, running], now, 'UTC').map((e) => e.id)).toEqual(['m', 'r']);
   });
 });

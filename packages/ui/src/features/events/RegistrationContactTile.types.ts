@@ -20,8 +20,6 @@ export type RevealResult =
   | { outcome: 'ERROR' };
 
 export type RegistrationContactLabels = RevealedNumberBlockLabels & {
-  labelRegister: string;
-  labelContact: string;
   typeWhatsApp: string;
   typePhone: string;
   numberHidden: string;
@@ -41,11 +39,17 @@ export type RegistrationContactLabels = RevealedNumberBlockLabels & {
   openWhatsApp: string;
   opensInNewTab: string;
   cancel: string;
+  /** The spoken name of the preview dialog's close button ("Close"). */
+  closeDialog: string;
 };
 
 export type RegistrationContactTileProps = {
   option: RegistrationContactOption;
   labels: RegistrationContactLabels;
+  /** The row's name, chosen by the section from the option's position ("Pendaftaran via WhatsApp", "Kontak 2"); data labels never name a row. */
+  title: string;
+  /** "Utama" on the first registration contact, else `null`. It also selects the primary look (yellow action, mint icon). */
+  mark: string | null;
   /** One request per call. The web hook maps transport and GraphQL errors to `ERROR`. */
   reveal: (optionId: string) => Promise<RevealResult>;
   /** Called once per `REVEALED`; the component never imports analytics. */

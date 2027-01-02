@@ -10,10 +10,13 @@ import { PostHogProvider } from '@festgrid/analytics';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, setRequestLocale, getTranslations } from 'next-intl/server';
 import { LocationNotSpecifiedProvider } from '@/components/providers/location-not-specified-provider';
+import { ViewerCoordinateStoreProvider } from '@/components/providers/viewer-coordinate-provider';
 import { routing } from '../../i18n/routing';
 import { ScopedLocaleProvider, SoftDeleteToaster } from '@festgrid/ui';
 import { AppShellWrapper } from '@/components/layout/AppShellWrapper';
 import { buildPageMetadata } from '@/lib/metadata';
+import { ConsentGate } from '@/features/consent/consent-gate';
+import { AnalyticsConsentBanner } from '@/features/analytics-consent/analytics-consent-banner';
 import { JobAnnouncerProvider } from '@/features/jobs/job-announcer-provider';
 
 // Neobrutalist theme fonts (tailwind.config.ts: `font-sans` and `font-mono`). Self-hosted variable fonts (SIL OFL, Latin subset,
@@ -36,10 +39,14 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   const resolvedParams = await params;
   const t = await getTranslations({ locale: resolvedParams.locale, namespace: 'Metadata' });
 
-  return buildPageMetadata({
-    title: t('defaultTitle'),
-    description: t('defaultDescription'),
-  });
+  return {
+    ...buildPageMetadata({
+      title: t('defaultTitle'),
+      description: t('defaultDescription'),
+    }),
+    // Google Search Console ownership proof. Public by design; removing it can drop the verification.
+    verification: { google: 'KsElK4CTNooBstld9hgAtnTC2ABQbT5BdxXC2cS9RXs' },
+  };
 }
 
 export function generateStaticParams() {
@@ -115,15 +122,20 @@ export default async function RootLayout({
                       locale={localeIntlTagMap[locale] ?? locale}
                       timezone={timezoneIntlMap[locale]}
                     >
+                      {/* Before the page in the DOM, so keyboard and screen reader users meet the question first (it is positioned fixed). */}
+                      <AnalyticsConsentBanner />
                       <LocationNotSpecifiedProvider>
-                        <JobAnnouncerProvider>
-                          <AppShellWrapper>
-                            {children}
-                            {modal}
-                          </AppShellWrapper>
-                        </JobAnnouncerProvider>
+                        <ViewerCoordinateStoreProvider>
+                          <JobAnnouncerProvider>
+                            <AppShellWrapper>
+                              {children}
+                              {modal}
+                            </AppShellWrapper>
+                          </JobAnnouncerProvider>
+                        </ViewerCoordinateStoreProvider>
                       </LocationNotSpecifiedProvider>
                       <SoftDeleteToaster />
+                      <ConsentGate />
                     </ScopedLocaleProvider>
                     </LoginPromptProvider>
                   </AuthSessionProvider>

@@ -277,6 +277,7 @@ export const definition: DataScriptDefinition = {
           id: schedules.id,
           eventId: schedules.eventId,
           stage: schedules.stage,
+          datePrecision: schedules.datePrecision,
           stageSource: schedules.stageSource,
           title: schedules.title,
           eventStartDate: schedules.eventStartDate,

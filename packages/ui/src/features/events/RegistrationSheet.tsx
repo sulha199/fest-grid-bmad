@@ -10,7 +10,7 @@ const SKELETON_ROWS = [0, 1, 2];
  * Story 12.6 Part A: the sheet of registration options (frames `sheet-*`). Props only: no fetching, no router, no `next-intl`. It sits on the
  * shared `ResponsiveSheet` (yellow header, bottom sheet below `lg`, a 480 px dialog from `lg`). Rows are the caller's, already ordered.
  */
-export function RegistrationSheet({ open, onOpenChange, onCloseAutoFocus, loading = false, rows, labels }: RegistrationSheetProps) {
+export function RegistrationSheet({ open, onOpenChange, onCloseAutoFocus, loading = false, rows, fromPriceText = null, labels }: RegistrationSheetProps) {
   return (
     <ResponsiveSheet
       open={open}
@@ -20,6 +20,7 @@ export function RegistrationSheet({ open, onOpenChange, onCloseAutoFocus, loadin
       description={labels.registrationSheetDescription}
       closeLabel={labels.registrationSheetClose}
       headerTone="brand"
+      subtitle={fromPriceText ? <span data-from-price>{fromPriceText}</span> : undefined}
     >
       {loading ? (
         <div role="status" aria-busy="true" aria-label={labels.registrationSheetLoadingLabel} className="flex flex-col gap-3">

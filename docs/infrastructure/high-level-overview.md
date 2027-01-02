@@ -24,8 +24,10 @@ graph TD
             L_Scrape[Lambda: Scraper]
             L_ApifyWebhook[Lambda: Apify Webhook]
             L_BDWebhook[Lambda: Bright Data Webhook]
-            L_AI[Lambda: AI Processor]
+            L_AI[Lambda: AI Processor, also decodes QR codes in post images behind a switch]
             L_Ingest[Lambda: Ingestor]
+            L_Internal[Lambda: internal processing function]
+            L_Notify[Lambda: Notifier]
         end
 
         subgraph Queues
@@ -47,7 +49,7 @@ graph TD
         GHA_Backup["Production DB Backup: nightly and manual pg_dump"]
         GHA_Restore["Production DB Restore Test: restores the newest dump after each backup"]
         GHA_DedupExport["Dedup Review Export: manual, read-only evidence JSON for the AI reviewer"]
-        GHA_DedupApply["Dedup Review Apply: manual; validate read-only, apply needs the owner's approval"]
+        GHA_DedupApply["Dedup Review Apply: manual; validate read-only, apply writes"]
         GHA_ExtractionEval["Extraction Accuracy Eval: non-blocking; replays a synthetic set, or scores a private labelled set live"]
     end
 
@@ -76,7 +78,10 @@ graph TD
     
     APIGW --> L_API
 
-    EventBridge -- triggers --> L_Scrape
+    EventBridge -- daily at 03:15 UTC (cron) --> L_Scrape
+    EventBridge -- prod only, every 5 minutes 04:30 to 05:55 UTC: daily discovery rebuild of the signed-out lists, after the scrape has settled --> L_Notify
+    L_Notify -- builds the anonymous discovery lists --> Supabase
+    L_Notify -- reads the queue depth only --> SQS_Ingest
     L_Scrape -- triggers async job (webhooks param) --> Apify
     L_Scrape -- polls/recovers (sweep) --> Apify
     EventBridge -- every 5 minutes: job sweep (expiry, queue promotion, re-admission, late Bright Data results, deletion of registration phones past event end + 1 day, blanking of stored post captions 30 days after their events end, display-flag healing and highlight recompute of active events, job-finished notices) --> L_Scrape
@@ -105,6 +110,9 @@ graph TD
 
     SQS_Ingest -- triggers --> L_Ingest
     L_Ingest -- writes to --> Supabase
+    L_API -. sync invoke, off by default .-> L_Internal
+    L_AI -. sync invoke, off by default .-> L_Internal
+    L_Ingest -. sync invoke, off by default .-> L_Internal
 
     L_API -- interacts with --> Supabase
     L_API -- sends to --> FCM
@@ -121,7 +129,7 @@ graph TD
     S3_Backup -- newest dump --> GHA_Restore
     GHA_Restore -- read-only row and object counts --> Supabase
     GHA_DedupExport -- read-only evidence queries, READ ONLY transaction --> Supabase
-    GHA_DedupApply -- validate: read-only; apply: guarded merges (rejects exist but are off until the owner switches them on), write role, approval --> Supabase
+    GHA_DedupApply -- validate: read-only; apply: guarded merges (rejects exist but are off until the owner switches them on), write role --> Supabase
     AI_Skill -- dispatches the export, reads its report from the job log --> GHA_DedupExport
     GHA_ExtractionEval -. live path only, when the secrets are set: reads the labelled set .-> S3_Labelled
     GHA_ExtractionEval -. live path only: paced extraction calls .-> Gemini

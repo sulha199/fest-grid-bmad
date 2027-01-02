@@ -54,6 +54,9 @@ export interface EventSourcePostsProps {
   };
   /** Called once, the first time the visitor expands the primary row. */
   onExpandPrimarySource?: () => void;
+  /** The event's hashtags (owner request 2026-12-24: one chip row directly under the header, above the first source row). Empty or omitted: no row, no gap. */
+  hashtags?: readonly string[] | null;
+  onHashtagClick?: (hashtag: string) => void;
   labels: EventDetailViewLabels;
   locale: string;
 }
@@ -89,6 +92,8 @@ export const EventSourcePosts: React.FC<EventSourcePostsProps> = ({
   isSubscriptionStatusLoading,
   media,
   onExpandPrimarySource,
+  hashtags,
+  onHashtagClick,
   labels,
   locale,
 }) => {
@@ -137,7 +142,9 @@ export const EventSourcePosts: React.FC<EventSourcePostsProps> = ({
 
   // Co-authors with no source link at all still show (the old block rendered them regardless of the attribution).
   const orphanCoauthors = rows.length === 0 && coauthors && coauthors.length > 0 ? coauthors : [];
-  if (rows.length === 0 && orphanCoauthors.length === 0) return null;
+  // Owner answer 2026-12-24: the hashtags live in this section, so an event with hashtags and no posts still draws it (header and chips only).
+  const hasHashtags = !!hashtags && hashtags.length > 0;
+  if (rows.length === 0 && orphanCoauthors.length === 0 && !hasHashtags) return null;
 
   const formatPosted = (iso: string) =>
     formatShortEventDateTime(locale, undefined, new Date(iso), false, {
@@ -205,6 +212,27 @@ export const EventSourcePosts: React.FC<EventSourcePostsProps> = ({
           </span>
         )}
       </div>
+      {hasHashtags && (
+        <ul className="flex flex-wrap gap-x-1.5 gap-y-3" aria-label={labels.hashtagsListAriaLabel}>
+          {hashtags!.map((tag, idx) => (
+            <li key={`hashtag-${idx}`} className="min-w-0 max-w-full">
+              {onHashtagClick ? (
+                <button
+                  type="button"
+                  onClick={() => onHashtagClick(tag)}
+                  className="relative max-w-full break-all rounded-md border-2 border-ink bg-card px-2.5 py-0.5 text-start font-mono text-[11px] font-bold text-foreground transition-[transform,background-color] hover:bg-brand hover:text-pastel-foreground motion-safe:hover:-translate-y-px after:absolute after:-inset-x-1 after:-inset-y-[11px] after:content-['']"
+                >
+                  #{tag}
+                </button>
+              ) : (
+                <span className="inline-block max-w-full break-all rounded-md border-2 border-ink bg-card px-2.5 py-0.5 font-mono text-[11px] font-bold text-foreground">
+                  #{tag}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
       {rows.length > 0 && (
         <ol className="flex flex-col gap-3.5">
           {rows.map((row) => {

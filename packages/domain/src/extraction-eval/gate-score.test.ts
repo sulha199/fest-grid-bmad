@@ -157,3 +157,26 @@ test('a rejection fails the gate on its own', () => {
   const score = scoreGate([{ label, cells: [cell('A', 0, 'answered', [evA, evB2]), cell('B', 0, 'rejected')] }], 1);
   assert.match(failedCriteria(score, 'pass').join('\n'), /rejections: arm B had 1 rejected/);
 });
+
+test('a cut-off shared main answer (both arms of the run) is a lost run for both and is not held against arm B', () => {
+  const shared = (arm: 'A' | 'B', run: number): GateCellView => ({ ...cell(arm, run, 'capped'), sharedMainCap: true });
+  const fine = (arm: 'A' | 'B', run: number): GateCellView => cell(arm, run, 'answered', [evA, evB2]);
+  const score = scoreGate([{ label, cells: [shared('A', 0), shared('B', 0), fine('A', 1), fine('B', 1)] }], 2);
+  assert.equal(score.sharedMainCaps, 1);
+  assert.deepEqual([score.pooled.A.capped, score.pooled.B.capped, score.pooled.A.lost, score.pooled.B.lost], [1, 1, 1, 1]);
+  assert.equal(score.criteria.capHits, true);
+  assert.deepEqual(failedCriteria(score, 'pass', true), []);
+});
+
+test('arm B still fails on a cap hit of its own, and the message counts only those', () => {
+  const shared = (arm: 'A' | 'B'): GateCellView => ({ ...cell(arm, 0, 'capped'), sharedMainCap: true });
+  const score = scoreGate([{ label, cells: [shared('A'), shared('B'), cell('A', 1, 'answered', [evA, evB2]), cell('B', 1, 'capped')] }], 2);
+  assert.equal(score.criteria.capHits, false);
+  assert.match(failedCriteria(score, 'pass', true).join('\n'), /arm B had 1 MAX_TOKENS finish/);
+});
+
+test('a flag on one arm alone excuses nothing', () => {
+  const score = scoreGate([{ label, cells: [cell('A', 0, 'answered', [evA, evB2]), { ...cell('B', 0, 'capped'), sharedMainCap: true }] }], 1);
+  assert.equal(score.sharedMainCaps, undefined);
+  assert.equal(score.criteria.capHits, false);
+});

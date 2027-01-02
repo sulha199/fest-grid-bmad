@@ -88,6 +88,7 @@ export function NavRailItem(props: NavRailItemProps) {
   return (
     <button
       type="button"
+      data-testid={props.testId}
       className={baseClasses}
       aria-label={props.accessibleLabel ?? label}
       aria-haspopup="true"

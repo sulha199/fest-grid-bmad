@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from "react"
 import { useTranslations, useLocale } from "next-intl"
 import { useInfiniteQuery, InfiniteData } from "@tanstack/react-query"
 import {
+  AppHeader,
   EventListView,
   useInfiniteScroll,
   StatusBadge,
@@ -19,10 +20,12 @@ import { graphqlClient } from "@/lib/graphql-client"
 import { usePostHog } from "@festgrid/analytics"
 import { useRouter } from "@/i18n/navigation"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
+import { useRequireSession } from "@/features/auth/use-require-session"
 import { mapDaysOfWeekToDomain } from "@/lib/day-of-week-mapping"
 import { DayOfWeek as DomainDayOfWeek } from "@festgrid/domain/events"
 import { useViewerTimezone } from "@/features/events/use-viewer-timezone"
 import { buildDummyDateCardLabel } from '@/features/events/dummy-date-card-label'
+import { buildMonthDateCardLabels } from '@/features/events/month-date-card-label'
 
 
 const PAGE_SIZE = 10
@@ -62,12 +65,8 @@ export function ArchiveContent() {
     [tDayOfWeek]
   )
 
-  // AC6: unauthenticated visitors are redirected to /login
-  useEffect(() => {
-    if (!isLoading && !session) {
-      router.push("/login")
-    }
-  }, [isLoading, session, router])
+  // A signed-out visitor gets the sign-in popup over the empty page; nothing is fetched until there is a session.
+  useRequireSession()
 
   const timezone = useViewerTimezone()
   const {
@@ -99,12 +98,6 @@ export function ArchiveContent() {
     enabled: !!session && !isLoading,
   })
 
-  const { sentinelRef } = useInfiniteScroll({
-    hasNextPage: !!hasNextPage,
-    isFetchingNextPage,
-    fetchNextPage,
-  })
-
   type EventItem = GetArchivedEventsQuery["events"]["items"][number]
   // Story 1.3k Task 9 — map each schedule's GraphQL-typed `applicableDaysOfWeek` to the domain
   // enum (AD-19 Rule 2/3), consumed by `EventListView`'s repeat badge.
@@ -117,6 +110,13 @@ export function ArchiveContent() {
       })),
     })
   )
+
+  const { sentinelRef } = useInfiniteScroll({
+    hasNextPage: !!hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+    progressKey: events.length,
+  })
 
   // Capture once per successful load
   const hasLoadedRef = useRef(false)
@@ -143,12 +143,14 @@ export function ArchiveContent() {
 
   return (
     <PageContainer>
+      <AppHeader />
       <div className="flex justify-between items-center">
         <h1 className="text-3xl font-bold">{t("title")}</h1>
       </div>
 
       <EventListView
         status={listStatus}
+        viewerTimezone={timezone}
         events={events as any}
         errorMessage={t("errorState")}
         errorDetail={error?.message || "Unknown error"}
@@ -172,6 +174,7 @@ export function ArchiveContent() {
           statusInDays: tEventCard.raw("statusInDays"),
           statusUpcoming: tEventCard("statusUpcoming"),
           dummyDateLabel: buildDummyDateCardLabel(tEventCard),
+          ...buildMonthDateCardLabels(tEventCard),
           tomorrow: tEventCard("tomorrow"),
           nearbyBadge: (distanceKm: number) => formatLocalizedNearbyBadgeDistance(locale, distanceKm),
         }}
@@ -207,6 +210,7 @@ export function ArchiveContent() {
         isFetchingNextPage={isFetchingNextPage}
         hasNextPage={hasNextPage}
         loadingMoreLabel={t("loadingMore")}
+        endOfListLabel={t("endOfList")}
       />
 
     </PageContainer>

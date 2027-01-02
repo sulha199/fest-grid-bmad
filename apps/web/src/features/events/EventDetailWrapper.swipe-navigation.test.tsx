@@ -54,6 +54,8 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@festgrid/analytics", () => ({
   usePostHog: () => ({ capture: vi.fn() }),
+  // Story 15.7: the navigation hook reads the Discovery list through `useDiscoveryEvents` (`enabled: false`).
+  useFeatureFlagVariant: () => ({ settled: true, variant: null }),
 }))
 
 vi.mock("@/components/providers/auth-session-provider", () => ({
@@ -61,7 +63,7 @@ vi.mock("@/components/providers/auth-session-provider", () => ({
 }))
 
 vi.mock("next-intl", () => ({
-  useTranslations: (namespace: string) => (key: string) => `${namespace}.${key}`,
+  useTranslations: (namespace: string) => Object.assign((key: string) => `${namespace}.${key}`, { raw: (key: string) => `${namespace}.${key}` }),
   useLocale: () => "en",
 }))
 

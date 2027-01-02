@@ -4,14 +4,16 @@ import React, { useMemo, useEffect } from 'react';
 import { useQueryState, parseAsString, parseAsBoolean } from 'nuqs';
 import { useTranslations, useLocale } from 'next-intl';
 import { useQueryClient } from '@tanstack/react-query';
+import { confirmFavorite } from "@/features/discovery/favorite-cache";
 import { useGetEventsForMyCalendarQuery, useToggleFavoriteMutation } from '@/generated/graphql';
 import { graphqlClient } from '@/lib/graphql-client';
 import { buildMyCalendarQueryCondition } from '@festgrid/domain/events';
-import { WeeklyCalendarView, Checkbox, useWeeklyCalendarController, getWeekStart, getWeekEnd, PageContainer, formatLocalizedNearbyBadgeDistance } from '@festgrid/ui';
+import { AppHeader, WeeklyCalendarView, Checkbox, useWeeklyCalendarController, getWeekStart, getWeekEnd, PageContainer, formatLocalizedNearbyBadgeDistance } from '@festgrid/ui';
 import { useRouter } from '@/i18n/navigation';
 import { useSearchParams } from 'next/navigation';
 import { usePostHog } from '@festgrid/analytics';
 import { useAuthSession } from '@/components/providers/auth-session-provider';
+import { useRequireSession } from '@/features/auth/use-require-session';
 import { DayOfWeek as DomainDayOfWeek } from '@festgrid/domain/events';
 import { mapDaysOfWeekToDomain } from '@/lib/day-of-week-mapping';
 import { useViewerTimezone } from "@/features/events/use-viewer-timezone";
@@ -76,12 +78,8 @@ export function MyCalendarContent() {
   const weekStart = useMemo(() => getWeekStart(week), [week]);
   const weekEnd = useMemo(() => getWeekEnd(weekStart), [weekStart]);
 
-  // Redirect if not logged in
-  useEffect(() => {
-    if (!isLoading && !session) {
-      router.push('/login');
-    }
-  }, [isLoading, session, router]);
+  // A signed-out visitor gets the sign-in popup over the empty page; nothing is fetched until there is a session.
+  useRequireSession();
 
   const queryCondition = useMemo(() => {
     return buildMyCalendarQueryCondition({
@@ -254,6 +252,8 @@ export function MyCalendarContent() {
       }
     },
     onSuccess: (data, variables) => {
+      // The Discovery cards (frozen for the visit) and every other card cache say what the server says (`favorite-cache.ts`).
+      confirmFavorite(queryClient, String(variables.eventId), data.toggleFavorite.isFavorited)
       posthog.capture(data.toggleFavorite.isFavorited ? 'event_favorited' : 'event_unfavorited', {
         eventId: variables.eventId,
       });
@@ -266,6 +266,7 @@ export function MyCalendarContent() {
 
   return (
     <PageContainer>
+      <AppHeader />
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <h1 className="text-3xl font-bold">{t('title')}</h1>
         

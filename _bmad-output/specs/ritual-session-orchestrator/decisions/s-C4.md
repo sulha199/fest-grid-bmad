@@ -165,8 +165,8 @@ Shared references of that run:
 
 - Process tier Full, where cloud, depends on Story 11.4 only (done). A race-pack event merged into its main event joins no Event Group (Epic 13). (epics.md Story 11.10, reslice proposal 2026-12-12)
 - Corrections from the Epic 11 readiness sweep, to carry into `bmad-create-story` (the code facts date from 2026-11-27: re-check each one in the code before writing the story): (epic-11-readiness.md, AC-4)
-  - The 11.3 migration adds a GIN trigram index on `core_event_name`. The dedup candidate search uses trigram `%` (`match-event-to-existing.ts`, index `idx_events_event_name_trgm`, migration 0065). The story states whether the candidate search for race-pack posts reads `core_event_name` through that index or the raw name, and what the index needs.
-  - A wider race-pack window must not change the shared `DATE_WINDOW_DAYS = 2` (`match-scoring.ts`, also read by `drain-match-backlog.ts`). The wider window is a separate, race-pack-only constant or parameter.
+  - The 11.3 migration adds an index on `core_event_name` (`idx_events_event_name_trgm` serves the existing candidate search in `match-event-to-existing.ts`, migration 0065). The story states which name the candidate search for race-pack posts reads and what the index needs.
+  - A race-pack window must not change the shared `DATE_WINDOW_DAYS` (`match-scoring.ts`, also read by `drain-match-backlog.ts`). It is a separate, race-pack-only constant or parameter.
 - Stored main events without a core name are matched on their raw name until Stories 11.11 and 11.15 fill it (epics.md AC). `coreEventName` is never displayed: add the test that no UI or GraphQL list field exposes it. (epics.md Story 11.10)
 - Frozen prompts, schemas, fingerprints and `maxOutputTokens` do not change; no new Gemini call. If the matcher needs anything from the model that is not already returned: STOP and ask the owner. (project-context.md, AD-61)
 - Out of scope: Story 11.14 (this slice, waiting), Stories 11.11 and 11.15 (backfill, local; their race-pack step reads the 11.10 matcher), any production data write. (execution-slices manifest)
@@ -180,27 +180,27 @@ Shared references of that run:
 
 - Question: Story 11.10, how should a race-pack pickup post merge into its main event on a HIGH tier match? (default `enrichAndPromoteEvent` mode overwrites fields, can promote the pickup post to primary and delete schedules the pickup does not repeat)
 - Answer: Additive, keep primary. A high match fills only empty fields of the main event, adds the pickup date as a non-main schedule (stage: the pickup or preparation stage from 11.4, so `computeDisplayFlags` keeps the race day as the main schedule), never deletes a schedule, never makes the pickup post primary or changes the slug. A new no-promotion option on `enrichAndPromoteEvent`; it still unions registration options and tiers through the existing Story 12.1 path (`registration-options.ts`) and skips fields touched by an applied moderator correction. No AC change.
-- Sources: `festgrid-architecture-spine.md` AD-30, "Planned amendment, CC-261124-vjh", Rule 9 (union registration options and tiers, never overwrite moderator edits, rerun `computeDisplayFlags` and the composer) and the accept path (ACCEPT runs `mergeEvents()` with the existing candidate as winner); `epics.md` Story 11.10 and the Note about line 3786; `event-registration-cta-handoff-2026-11-20.md` line 406 (the merge is meant to keep the race day); `epic-11-readiness.md` AC-4 (`DATE_WINDOW_DAYS = 2` unchanged, weights and thresholds unchanged).
-- Also: measure in the story how many pickups score mid (about 0.53 for a pickup 2 or more days before the race, no shared link or venue) and report the number; a wider window for race-pack candidates only, only if the measurement shows it is needed (the value is a gate item). The answering session did not read `set-event-primary-post.ts`: the child verifies the default mode's behavior in the code before fixing the design.
+- Sources: `festgrid-architecture-spine.md` AD-30, "Planned amendment, CC-261124-vjh", Rule 9 (union registration options and tiers, never overwrite moderator edits, rerun `computeDisplayFlags` and the composer) and the accept path (ACCEPT runs `mergeEvents()` with the existing candidate as winner); `epics.md` Story 11.10 and the Note about line 3786; `event-registration-cta-handoff-2026-11-20.md` line 406 (the merge is meant to keep the race day); `epic-11-readiness.md` AC-4 (shared matcher constants unchanged).
+- Also: measure in the story how many pickups score mid and report the number; a wider window for race-pack candidates only, only if the measurement shows it is needed (the value is a gate item). The answering session did not read `set-event-primary-post.ts`: the child verifies the default mode's behavior in the code before fixing the design.
 - Request: 725c5586-675a-4ceb-8de2-2b499b82ac93
 
 ### Gate answers 2026-12-16 (owner, typed in the root session)
 
-- Gate item 1: `RACE_PACK_DATE_WINDOW_DAYS = 7` (days each way, race-pack candidates only). Approved by the owner ("item 1: 7 day"). It is an assumption, not measured on real data; the real pickup-to-race gaps are read later in a local step (Story 11.11 dry run, slice L4).
+- Gate item 1: the value of `RACE_PACK_DATE_WINDOW_DAYS` (race-pack candidates only). Approved by the owner. It is an assumption, not measured on real data; the real pickup-to-race gaps are read later in a local step (Story 11.11 dry run, slice L4).
 - Gate item 2: keep the exclusion list as written. `activityType`, `coreEventName`, `location` and its keywords are never written onto the main event, even when empty there ("pilih B"). Reason given by the owner: extraction (Story 11.4) writes `coreEventName` and `activityType` for new events and the backfills (11.11, 11.15) fill old ones, so Story 11.10 is not a third writer; the matcher falls back to the raw `event_name` for a main event without a core name. No test is added for filling a core name.
-- Gate items 3 to 5 (candidates with `activity_type` null or `NONE` only; race-pack search first, ordinary search as fallback, `racePackLink` set on both; consequences accepted: most pickups 2 or more days before the race stay `mid`, a main post that arrives after its pickup is not matched here, the drain and the AI reviewer do not know the race window): approved as written in the story, no change requested.
+- Gate items 3 to 5 (the race-pack candidate search, its fallback and `racePackLink`, and the consequences listed in the story): approved as written in the story, no change requested.
 - Pre-Coding Approval Gate: approved by the owner on 2026-12-16 ("pilih B, lanjutkan gate"). Request: gate-11.10-1797441311197-1 (the pipeline restarted after a container restart, so the answer is given to the resumed run's new request).
 
 ### Relayed answer 2026-12-16 (delegate: decider)
 
-- Question: Story 11.10 code review, 1 decision-needed finding (5 patches and 3 deferrals are already written to the story file). Today a race-pack search that finds only a `mid` main event ends the search, so a repeat pickup (same day, same venue as a stored pickup) that would score `high` in the ordinary search is not linked and is inserted as a third event. This matches AC 6 as written (only `low` falls through). What should the matcher do?
+- Question: Story 11.10 code review, 1 decision-needed finding (5 patches and 3 deferrals are already written to the story file): one repeat-pickup case is inserted as a new event, which matches AC 6 as written. What should the matcher do?
 - Answer: Keep as written (Recommended)
 - Source: _bmad-output/specs/ritual-session-orchestrator/decisions/s-C4.md#Story 11.10 (Match new race-pack posts into the main event through the dedup scoring)
 - Request: bd56f0e1-a073-4fdb-9450-e4d8872d8251
 
 ### Relayed answer 2026-12-16 (owner)
 
-- Question: Story 11.10 review: how should the 5 patch findings be handled? (1) mergeSchedules matched branch: with racePackLink skip location, coordinates, keywords and stage patches on a same-date pickup; (2) pickupStage: also rewrite a null stage; (3) empty-string core_event_name: raw-name leg on `core IS NULL OR core = ''`; (4) test gaps: merged exclusion, CANDIDATE_LIMIT, display date, same-date pickup, ordinary-fallback racePackLink; (5) add racePackLink to the decision log and document it.
+- Question: Story 11.10 review: how should the 5 patch findings be handled? (1) mergeSchedules matched branch: with racePackLink skip location, coordinates, keywords and stage patches on a same-date pickup; (2) pickupStage: also rewrite a null stage; (3) treat an empty-string core_event_name like a missing one; (4) test gaps: merged exclusion, CANDIDATE_LIMIT, display date, same-date pickup, ordinary-fallback racePackLink; (5) add racePackLink to the decision log and document it.
 - Answer: Apply every patch
 - Request: 5ecf5000-eb7c-4070-8f80-3505b12c8ba9
 

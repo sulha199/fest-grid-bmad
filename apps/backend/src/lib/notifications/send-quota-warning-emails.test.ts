@@ -141,6 +141,6 @@ test('sendQuotaWarningEmails orchestration integration and mock tests', async (t
     assert.strictEqual(sentEmails[0].variables.userName, 'User One');
     assert.strictEqual(sentEmails[0].variables.queuedPostCount, 3);
     assert.strictEqual(sentEmails[0].variables.queuedDays, 3);
-    assert.ok(sentEmails[0].variables.apiKeyManagementUrl.endsWith('/settings/api-keys'));
+    assert.ok(sentEmails[0].variables.apiKeyManagementUrl.endsWith('/settings/account?tab=api-keys'));
   });
 });

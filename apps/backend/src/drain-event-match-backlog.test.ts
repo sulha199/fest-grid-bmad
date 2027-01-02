@@ -7,7 +7,7 @@ import type { StubScanEvent, StubScanReport } from './lib/events/scan-stub-repea
 const MOD = '11111111-2222-4333-8444-555555555555';
 const SUGGESTION = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 
-const base: DrainArgs = { moderatorId: MOD, excludeSuggestionIds: [], evaluateOnly: false, apply: false, scanStubs: false, coreNameShadow: false };
+const base: DrainArgs = { moderatorId: MOD, excludeSuggestionIds: [], evaluateOnly: false, apply: false, scanStubs: false, coreNameShadow: false, monthRuleShadow: false };
 
 test('drain-event-match-backlog parseArgs', async (t) => {
   await t.test('defaults to a dry run of the suggestion drain', () => {
@@ -35,6 +35,16 @@ test('drain-event-match-backlog parseArgs', async (t) => {
     assert.throws(() => parseArgs(['--core-name-shadow', '--evaluate-only', '--moderator-id']), /cannot be combined/);
     assert.throws(() => parseArgs(['--core-name-shadow', '--evaluate-only', '--scan-stubs']), /cannot be combined/);
     assert.throws(() => parseArgs(['--core-name-shadow', '--evaluate-only', '--exclude', SUGGESTION]), /cannot be combined/);
+  });
+  await t.test('Story 11.35: --month-rule-shadow needs --evaluate-only, takes no moderator id and no write flag', () => {
+    assert.deepStrictEqual(parseArgs(['--month-rule-shadow', '--evaluate-only']), { ...base, moderatorId: '', evaluateOnly: true, monthRuleShadow: true });
+    assert.throws(() => parseArgs(['--month-rule-shadow']), /needs --evaluate-only/);
+    assert.throws(() => parseArgs(['--month-rule-shadow', '--evaluate-only', '--apply']), /cannot be combined/);
+    assert.throws(() => parseArgs(['--month-rule-shadow', '--evaluate-only', '--moderator-id', MOD]), /cannot be combined/);
+    assert.throws(() => parseArgs(['--month-rule-shadow', '--evaluate-only', '--moderator-id']), /cannot be combined/);
+    assert.throws(() => parseArgs(['--month-rule-shadow', '--evaluate-only', '--scan-stubs']), /cannot be combined/);
+    assert.throws(() => parseArgs(['--month-rule-shadow', '--evaluate-only', '--exclude', SUGGESTION]), /cannot be combined/);
+    assert.throws(() => parseArgs(['--month-rule-shadow', '--core-name-shadow', '--evaluate-only']), /cannot be combined/);
   });
 });
 

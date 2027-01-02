@@ -4,7 +4,7 @@
 # `impact`/`effort` are required on open un-promoted rows only. No stored priority —
 # rank at read time with a named lens from backlog-spec.md §11.
 generated: 2026-09-04
-last_updated: "2026-12-23"
+last_updated: "2027-01-02"
 
 # ── tag registry ── every `touches` entry MUST resolve here
 tags:
@@ -1416,12 +1416,12 @@ items:
      note: "Deferred from: code review of 0-40-replace-idle-sqs-lambda-pollers-with-scheduled-poll-and-drain (2026-09-19). Untested 'harmless no-op duplicate' IAM-grant claim; low-value, no correctness impact. See deferred-work.md and the story's own Review Findings section."}
 
   FIND-043:
-    {type: finding, status: backlog, created: 2026-09-19,
+    {type: finding, status: done, fixed: 2026-12-24, created: 2026-09-19,
      impact: internal, effort: s,
      title: "queryModeratorAccountProfiles's unfiltered first:50 page makes resolvers.test.ts flaky as social_media_account_profiles grows",
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
-     note: "Deferred from: full `pnpm test` gate during bmad-quick-dev FIND-017 (2026-09-18). Confirmed 2026-09-19: 103 rows now push seeded test rows past the unfiltered page-1 LIMIT 50. Same fix shape as BUG-037."}
+     note: "Fixed 2026-12-24 with FIND-261224-tm2: the test pages through the list until it finds its account."}
 
   # ── 2026-09-19 (user-reported, live-reproduced against production via Playwright) ──
   BUG-038:
@@ -2129,7 +2129,7 @@ items:
      title: "Primary-post ordering: let an organizer's own post beat a venue's post of the same event",
      ref: [planning-artifacts/festgrid-architecture-spine.md, apps/backend/src/lib/events/set-event-primary-post.ts, apps/backend/src/lib/posts/is-organizer-authored-post.ts, packages/database/schema.ts, backlog/IDEA-066-organizer-beats-venue-primary.md],
      touches: [app:backend, pkg:database, cross:ai-extraction, cross:architecture],
-     note: "Venue and organizer posts tie at primary-post step 1; prefer per-event handles. Detail in backlog/IDEA-066-organizer-beats-venue-primary.md."}
+     note: "Detail in backlog/IDEA-066-organizer-beats-venue-primary.md."}
 
   IDEA-067:
     {type: idea, status: backlog, created: 2026-10-12, parent: BUG-052,
@@ -2137,7 +2137,7 @@ items:
      title: "Matching organizer signal: count the new post's own co-author/publisher associations, not only posts.accountId",
      ref: [planning-artifacts/festgrid-architecture-spine.md, apps/backend/src/lib/events/match-event-to-existing.ts, apps/backend/src/lib/events/event-account-match.ts, backlog/IDEA-067-new-post-coauthor-organizer-signal.md],
      touches: [app:backend, cross:architecture],
-     note: "Organizer signal ignores the new post's COAUTHOR/PUBLISHER associations. Detail in backlog/IDEA-067-new-post-coauthor-organizer-signal.md."}
+     note: "Detail in backlog/IDEA-067-new-post-coauthor-organizer-signal.md."}
 
   BUG-058:
     {type: bug, status: done, created: 2026-10-12, parent: BUG-052, blocks: [IDEA-067],
@@ -2145,7 +2145,7 @@ items:
      title: "Matching still gives a roundup/curator posting account the 0.40 organizer weight; only organizerHandle is discounted",
      ref: [implementation-artifacts/3-6v-match-new-posts-to-existing-events-and-enrich-them-in-place.md, apps/backend/src/lib/events/match-event-to-existing.ts, apps/backend/src/lib/ingestor/process-ingestion-job.ts, backlog/BUG-058-roundup-posting-account-organizer-weight.md],
      touches: [app:backend],
-     note: "Done 2026-10-12: posting account is discounted for roundup/curator items like organizerHandle. Detail in backlog/BUG-058-roundup-posting-account-organizer-weight.md."}
+     note: "Done 2026-10-12. Detail in backlog/BUG-058-roundup-posting-account-organizer-weight.md."}
 
   IDEA-068:
     {type: idea, status: done, created: 2026-10-12, parent: BUG-052, blocks: [IDEA-066],
@@ -2153,7 +2153,7 @@ items:
      title: "Extraction prompt: return organizerHandle only when the caption tags or names an organizer, not the posting account",
      ref: [apps/backend/src/lib/ai-processor/build-gemini-request.ts, apps/backend/src/validation/extracted-event.schema.ts, implementation-artifacts/3-6s-extract-multiple-events-per-post-with-grouping-rules.md, backlog/IDEA-068-organizer-handle-explicit-only.md],
      touches: [app:backend, cross:ai-extraction],
-     note: "Done 2026-10-12: prompt returns organizerHandle only for an explicit organizer. Detail in backlog/IDEA-068-organizer-handle-explicit-only.md."}
+     note: "Done 2026-10-12. Detail in backlog/IDEA-068-organizer-handle-explicit-only.md."}
 
   # ── 2026-10-14 (AI filter boolean/nested query upgrade) ──────────────────────
   IDEA-069:
@@ -2286,7 +2286,7 @@ items:
      title: "Event dedup missed a registration-deadline post and the race-day post of one event (candidate query only looked ±2 days)",
      ref: [apps/backend/src/lib/events/match-event-to-existing.ts, packages/domain/src/events/match-scoring.ts, apps/backend/src/merge-events-by-slug.ts],
      touches: [app:backend, pkg:domain, cross:architecture],
-     note: "Fixed 2026-10-18: a shared-link candidate within ±90 days is now admitted and capped at mid (moderator queue). AD-30 Rule 7 amended. The three live GembiRun Loka 2026 events (ig_p_DeZE84tha0E winner; ig_p_Deg9VTFFC90, ig_p_DekqyPtTpVe losers) still need merging on PROD with merge-events-by-slug.ts."}
+     note: "Fixed 2026-10-18: such a pair now reaches the moderator queue. AD-30 Rule 7 amended. The three live events (ig_p_DeZE84tha0E winner; ig_p_Deg9VTFFC90, ig_p_DekqyPtTpVe losers) still need merging on PROD with merge-events-by-slug.ts."}
 
   BUG-064:
     {type: bug, status: backlog, created: 2026-10-18,
@@ -2463,7 +2463,7 @@ items:
            implementation-artifacts/0-54-amend-event-category-cardinality-and-add-science-and-engineering.md],
      stories: [0-54-amend-event-category-cardinality-and-add-science-and-engineering],
      touches: [cross:ai-extraction, pkg:shared-types, app:backend],
-     note: "Resolved by Story 0.54 (2026-10-24): Rule 5.4 rewritten to non-collapse (safety cap 6, no OTHER-for-several-subjects); UMKM exclusion admits entrepreneurship framing; fixtures 3/5/9/10/11 re-derived. CC-024 regression blocker NOT covered here -- carved into FIND-099."}
+     note: "Resolved by Story 0.54 (2026-10-24): category rules and fixtures 3/5/9/10/11 revised. CC-024 regression blocker NOT covered here -- carved into FIND-099."}
 
   FIND-099:
     {type: finding, parent: FIND-098, status: done, created: 2026-10-24,
@@ -2490,7 +2490,7 @@ items:
      ref: [implementation-artifacts/0-54-amend-event-category-cardinality-and-add-science-and-engineering.md,
            implementation-artifacts/cc-024-reference-posts/README.md],
      touches: [cross:ai-extraction, app:backend],
-     note: "Done 2026-10-25: groupingReason now required in the model-facing schema (omitted 4 of 9 runs before, 0 of 15 after); side effect tracked in FIND-102. Option 2 chosen by the owner."}
+     note: "Done 2026-10-25: groupingReason now required in the model-facing schema; side effect tracked in FIND-102. Option 2 chosen by the owner."}
 
   FIND-102:
     {type: finding, status: backlog, created: 2026-10-25,
@@ -2499,7 +2499,7 @@ items:
      ref: [implementation-artifacts/0-54-amend-event-category-cardinality-and-add-science-and-engineering.md,
            planning-artifacts/festgrid-architecture-spine.md],
      touches: [cross:ai-extraction, app:backend],
-     note: "Cost is wasted output tokens and which 10 survive truncation. Try restating the cap beside the groupingReason line; re-measure post 3 with CC024_LIVE_POSTS=3 (6 runs, about 6 calls)."}
+     note: "Cost is wasted output tokens and which events survive truncation. Fix not chosen; re-measure post 3 with CC024_LIVE_POSTS=3 (6 runs, about 6 calls)."}
 
   # ── 2026-10-26 (prod: batch scraping the wrong accounts after the profile backfill relabelled usernames) ──
   BUG-081:
@@ -2543,7 +2543,7 @@ items:
      title: "Read one venue spelled two ways (\"Ground Floor\" / \"Lantai GF\") as one place in dedup matching",
      ref: [packages/domain/src/events/venue-text-match.ts, planning-artifacts/festgrid-architecture-spine.md],
      touches: [app:backend, pkg:domain, cross:architecture],
-     note: "Shipped in PR 116 (2026-10-30): venueTextsSamePlace ignores floor words and abbreviations for the promotion's venue-conflict test and the stub-repeat venue match. Evaluated on prod data the same day."}
+     note: "Shipped in PR 116 (2026-10-30): venueTextsSamePlace reads both spellings as one place in dedup matching. Evaluated on prod data the same day."}
 
   IDEA-107:
     {type: idea, status: done, created: 2026-10-30,
@@ -2575,12 +2575,12 @@ items:
      note: "Fixed in PR #118 (ApifyMonthlyUsageLimitError: no audit row, no rethrow, CAPACITY_EXHAUSTED on the async trigger). 105 FAILED rows on 2026-10-30."}
 
   FIND-103:
-    {type: finding, status: backlog, created: 2026-10-30,
+    {type: finding, status: skipped, created: 2026-10-30,
      impact: user-visible, effort: xs,
      title: "Prod's Apify account is on the FREE plan ($5/month) and cannot carry the daily scrape load (~$19/month)",
      ref: [docs/infrastructure/incidents/2026-10-30-apify-monthly-cap-and-late-brightdata-delivery.md],
      touches: [app:infrastructure, cross:process],
-     note: "Owner decision: upgrade the plan, or keep Bright Data primary with Apify as a small fallback. Usage resets 2026-11-23 00:00 UTC."}
+     note: "cost: closed by the owner 2026-12-30. Bright Data carried every run of 23-30 Dec; Apify used $0.0004 of $5 (about 11 days as fallback). Reopen if Bright Data is unavailable or its free 5,000 records stop covering the load."}
 
   IDEA-101:
     {type: idea, status: done, created: 2026-10-30, epic: epic-10,
@@ -2927,7 +2927,7 @@ items:
      title: "Scraper integration tests skip post_account_associations rows, clean up four ways and flaked once",
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
-     note: "Deferred from: code review of 3-15-post-account-association-table-lossless-migration.md Story 3.14 scraper-test regression fix (2026-10-02, CC-024 Wave 2B batch-end gate, `bmad-quick-dev`). 3 findings."}
+     note: "Deferred from: code review of 3-15-post-account-association-table-lossless-migration.md Story 3.14 scraper-test regression fix (2026-10-02, CC-024 Wave 2B batch-end gate, `bmad-quick-dev`). 2 left."}
 
   FIND-261102-gmw:
     {type: finding, status: backlog, created: 2026-11-02,
@@ -3037,12 +3037,12 @@ items:
      note: "Deferred from: bmad-quick-dev review of spec-backlog-collision-safe-ids (2026-11-08). 3 findings."}
 
   FIND-261109-lwy:
-    {type: finding, status: backlog, created: 2026-11-09,
+    {type: finding, status: done, fixed: 2026-12-24, created: 2026-11-09,
      impact: internal, effort: xs,
      title: "Bright Data trigger test fails whenever a local .env sets cheaper pricing or budget",
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
-     note: "Deferred from: bmad-quick-dev gate run of spec-backlog-collision-safe-ids: Bright Data trigger test depends on a local .env (2026-11-09). 1 finding."}
+     note: "Fixed 2026-12-24 with FIND-261224-tm2: the test pins the prices and budget."}
 
 
   FIND-261109-cfb:
@@ -3141,7 +3141,7 @@ items:
      title: "Do not auto-promote a repost that matches an event from a multi-event post unless the strict names are equal",
      ref: [planning-artifacts/event-registration-cta-handoff-2026-11-20.md, apps/backend/src/lib/events/match-event-to-existing.ts, packages/domain/src/events/match-scoring.ts],
      touches: [app:backend, pkg:domain, web:events],
-     note: "Raised 2026-11-21 from the Kopi Kenangan post (4 sibling events, slugs ~1..~3). The same-post guard stops siblings merging with each other, but a later single-event repost with a generic title ('Kopi Kenangan Payday Promo') scores 0.86 trigram similarity against the BCA sibling, above the 0.85 auto-link floor. With a matching organizer or shared link and the same start date it is promoted to the high tier and merges into BCA. Proposal: when the candidate event belongs to a post with grouping_reason SEPARATE_EVENTS, skip the mid-to-high promotion unless the strict normalised names are equal, so it stays a moderator suggestion. Similarity numbers are pg_trgm emulations, not prod measurements: check against prod before building. Detail: handoff section 10."}
+     note: "Raised 2026-11-21 from a multi-event post (4 sibling events): a later single-event repost with a generic title could merge automatically into one sibling. Proposal: keep such a pair a moderator suggestion. Check against prod before building. Detail: handoff section 10."}
 
   # ── 2026-11-24 (bmad-correct-course: registration, highlight and extraction update) ──
   CC-261124-vjh:
@@ -3167,7 +3167,7 @@ items:
      title: "Merge the slide map into the per-event tier call to keep multi-event carousels at 3 requests",
      ref: [planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md, _bmad-output/poc/registration-extraction/findings.md],
      touches: [cross:ai-extraction, app:backend],
-     note: "value: dropped on POC evidence (findings 11.23, 2026-12-13): the merged call read promo price lists as options, and two sentences against that lost real options or split a fee into 11 variants. The slide map stays a separate call; tier call v3 stays frozen."}
+     note: "value: dropped on POC evidence (findings 11.23, 2026-12-13). The slide map stays a separate call; tier call v3 stays frozen."}
 
   IDEA-261124-wk6:
     {type: idea, status: backlog, created: 2026-11-24, parent: CC-261124-vjh,
@@ -3175,7 +3175,7 @@ items:
      title: "Image-aware tier call on the stepped (cursor) extraction path, with a gate against promo price lists",
      ref: [planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md],
      touches: [cross:ai-extraction, app:backend],
-     note: "Open decision 6 decided 2026-11-25 (option A): no tier call on the stepped path, location per step (AD-60). Findings 11.18: images call found one real tier list in 32 long carousels and read promo price lists as tiers on 3; kept as a possible later story."}
+     note: "Open decision 6 decided 2026-11-25 (option A): no tier call on the stepped path, location per step (AD-60). Findings 11.18; kept as a possible later story."}
 
   IDEA-261124-15a:
     {type: idea, status: backlog, created: 2026-11-24, parent: CC-261124-vjh,
@@ -3206,14 +3206,14 @@ items:
      title: "Ask the model for registration windows or trust its main-schedule flag",
      ref: [planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md],
      touches: [cross:ai-extraction],
-     note: "value: dropped on POC evidence: windows returned in 0 of 36 runs; main flag wrong on 11% of main rows. Stage per row plus code instead."}
+     note: "value: dropped on POC evidence. Stage per row plus code instead."}
 
   IDEA-261124-ibh:
     {type: idea, status: skipped, created: 2026-11-24, parent: CC-261124-vjh,
      title: "Required evidence copy field on free-text extraction fields",
      ref: [planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md],
      touches: [cross:ai-extraction],
-     note: "value: dropped on POC evidence: caused runaway output on 2.2% of calls and glued-on text; bounded shapes and an output cap instead."}
+     note: "value: dropped on POC evidence; bounded shapes and an output cap instead."}
 
   IDEA-261124-ofm:
     {type: idea, status: backlog, created: 2026-11-24, parent: CC-261124-vjh,
@@ -3221,7 +3221,7 @@ items:
      title: "Let the tier call read the post images (option B) if the gate finds missed poster prices",
      ref: [_bmad-output/poc/registration-extraction/findings.md, planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md],
      touches: [cross:ai-extraction, app:backend],
-     note: "Built only if the release gate finds two or more missed image ticket prices in 40 fresh posts read by eye (owner answer Q4); first reading 2026-11-26: 0 of 40. Detail in the proposal, Story 11.2."}
+     note: "Built only if the release gate finds missed poster prices (owner answer Q4). Detail in the proposal, Story 11.2."}
 
   IDEA-261124-xdv:
     {type: idea, status: backlog, created: 2026-11-24, parent: CC-261124-vjh,
@@ -3229,7 +3229,7 @@ items:
      title: "Optional reference from a registration button to the price tier it sells",
      ref: [_bmad-output/poc/registration-extraction/findings.md, planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md],
      touches: [cross:ai-extraction, web:events, pkg:database],
-     note: "Open decision 10 (option C): tiers belong to the event, buttons carry no price. Findings 11.19: no caption in 2,992 states which channel sells which tier, so nothing to measure yet."}
+     note: "Open decision 10 (option C): tiers belong to the event, buttons carry no price. Nothing to measure yet (findings 11.19)."}
 
   IDEA-261124-gj0:
     {type: idea, status: backlog, created: 2026-11-24, parent: CC-261124-vjh,
@@ -3237,21 +3237,21 @@ items:
      title: "Treat a price stated for all events of a multi-event post as GENERAL in the tier call",
      ref: [_bmad-output/poc/registration-extraction/findings.md, planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md],
      touches: [cross:ai-extraction, pkg:domain],
-     note: "Untested rule (input section 11). Multi-event posts with one fee for many events stay weak; the release gate counts events with a missing or extra tier first."}
+     note: "Untested (input section 11); decide after the release gate results."}
 
   IDEA-261124-dtk:
     {type: idea, status: skipped, created: 2026-11-24, parent: CC-261124-vjh,
      title: "Deterministic OCR instead of the slide-map model call for the cover per event",
      ref: [_bmad-output/poc/registration-extraction/findings.md],
      touches: [cross:ai-extraction, app:backend],
-     note: "value: dropped on POC evidence (findings 11.20): OCR found 1 of 5 dedicated slides, the model 5; stylised type and abbreviations not read. Retested 2026-12-13 with fuzzy matching (findings 11.24): 7 of 27 dedicated slides (26%) and 6 false matches, so the skip stands."}
+     note: "value: dropped on POC evidence (findings 11.20; retested 2026-12-13, findings 11.24), so the skip stands."}
 
   IDEA-261213-bbn:
     {type: idea, status: skipped, created: 2026-12-13,
      title: "Read registration phone numbers from the slide images with OCR",
      ref: [_bmad-output/poc/registration-extraction/findings.md],
      touches: [cross:ai-extraction, app:backend],
-     note: "cost: owner decision 2026-12-13, no story (findings 11.24). OCR adds a phone on 1.1% of live posts with a cue; recall 35% (62% best, full-res, 3 passes, under the 70% line); 14 s per image, +19% memory. Caption detector stays the only source (AD-56). Reopen if a cheaper reader gets 70%."}
+     note: "cost: owner decision 2026-12-13, no story (findings 11.24): too slow and too little gain for its memory cost. The caption stays the only source (AD-56). Reopen if a cheaper reader does much better."}
 
   IDEA-261124-jz4:
     {type: idea, status: skipped, created: 2026-11-24, parent: CC-261124-vjh,
@@ -3531,12 +3531,21 @@ items:
      note: "Deferred from: code review of story-12.4 part A (2026-12-03). 2 findings; matcher hardening with Story 12.10, audit with 12.4a."}
 
   BUG-261204-h1g:
-    {type: bug, status: backlog, created: 2026-12-04,
+    {type: bug, status: promoted, created: 2026-12-04,
      impact: user-visible, effort: s,
      title: "Widget frame-ancestors never active: the middleware sits in a file Next does not load",
      ref: [backlog/BUG-261204-h1g-widget-frame-ancestors-never-active.md],
+     stories: [17-3-harden-what-a-technical-audience-will-probe],
      touches: [web:widgets, web:system],
-     note: "Story 6.7a. Any site can frame a widget. Do not move the old file as is: it would block every embed."}
+     note: "Story 6.7a. Story 17.3 sends frame-ancestors 'self' on every page but the widget and deletes the dead file; the per-widget domain list is child FIND-261229-v5f."}
+
+  FIND-261229-v5f:
+    {type: finding, status: backlog, created: 2026-12-29, parent: BUG-261204-h1g,
+     impact: user-visible, effort: m,
+     title: "Widget frame-ancestors: no per-widget domain list, so any site can still frame a widget",
+     ref: [backlog/BUG-261204-h1g-widget-frame-ancestors-never-active.md],
+     touches: [web:widgets, web:system, app:backend],
+     note: "Owner D6 (2026-12-27): after the launch. Needs the live middleware or a route handler, registered embed domains, and a rule for widgets with none."}
 
   BUG-261204-fxc:
     {type: bug, status: backlog, created: 2026-12-04,
@@ -3604,12 +3613,12 @@ items:
      note: "Owner accepted the direction 2026-12-09; thresholds and the Epic 11 or 12 slot still open. Measured in findings.md 12.11."}
 
   FIND-261211-f4o:
-    {type: finding, status: backlog, created: 2026-12-11,
+    {type: finding, status: done, fixed: 2026-12-24, created: 2026-12-11,
      impact: latent, effort: xs,
      title: "Two scraper tests fail when the database holds no never-scraped profile: they ignore the 1 h scheduled margin",
      ref: [backlog/FIND-261211-f4o-scraper-cutoff-test-fails-when-every-profile-has-been-scraped.md],
      touches: [app:backend],
-     note: "Found by the Story 0.57 spike. Expected cutoff 2000-01-01T00:00Z, code gives 1999-12-31T23:00Z. Baselined in the pipeline's test-baseline.json."}
+     note: "Fixed 2026-12-24 with FIND-261224-tm2: the test expects the event time minus the margin."}
 
   FIND-261211-23c:
     {type: finding, status: promoted, created: 2026-12-11,
@@ -3690,7 +3699,7 @@ items:
      title: "One event with unit tiers for promo posts that split one offer per unit (main-prompt change)",
      ref: [planning-artifacts/sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md],
      touches: [cross:ai-extraction, app:backend],
-     note: "Accepted gap (PRD 3.7, owner 2026-12-12): the tier merge does not cover promo units without a closed-class token; about 4 posts in 6,700. Out of scope for Epics 11 to 13; a main-prompt change needs the replay gate (FR141) and Story 11.2."}
+     note: "Accepted gap (PRD 3.7, owner 2026-12-12): some promo posts stay split per unit. Out of scope for Epics 11 to 13; a main-prompt change needs the replay gate (FR141) and Story 11.2."}
 
   IDEA-261212-9e7:
     {type: idea, status: backlog, created: 2026-12-12, parent: CC-261212-ntt,
@@ -3907,7 +3916,7 @@ items:
      title: "Host-wide platform hints for general shops, portals, clubs, promoters and course sites",
      ref: [planning-artifacts/sprint-change-proposal-2026-12-17-registration-link-rule.md],
      touches: [pkg:domain],
-     note: "value: a shop or portal link would become a Register button by host alone; their registration links are caught by the label and path signals."}
+     note: "value: shop and portal links would become Register buttons."}
 
   IDEA-261217-msz:
     {type: idea, status: skipped, created: 2026-12-17, parent: CC-261217-njt,
@@ -3941,7 +3950,7 @@ items:
      note: "Deferred from: code review of story-11-15, round 3 (2026-12-18). 3 findings."}
 
   BUG-261220-zhp:
-    {type: bug, status: backlog, created: 2026-12-20, parent: CC-261124-vjh,
+    {type: bug, status: done, created: 2026-12-20, parent: CC-261124-vjh,
      impact: compliance, effort: s,
      title: "unprocessed_scraper_payloads rows are never purged: UNPROCESSED_PAYLOAD_RETENTION_DAYS is passed to the Lambda and no code reads it",
      ref: [planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md, _bmad-output/poc/registration-extraction/findings.md],
@@ -3973,12 +3982,14 @@ items:
      note: "Deferred from: code review of 12-10 part A2 (2026-12-21). 3 findings."}
 
   CC-261221-kjd:
-    {type: proposal, status: triaged, created: 2026-12-21,
+    {type: proposal, status: promoted, created: 2026-12-21,
      impact: user-visible, effort: m,
      title: "ACTIVITY type, PARENTING and NATURE_AND_ADVENTURE categories, gated, with a targeted backfill",
      ref: [planning-artifacts/sprint-change-proposal-2026-12-21-activity-type-and-parenting-nature-categories.md],
+     stories: [11-27-add-the-activity-type-and-the-parenting-and-nature-and-adventure-categories-through-the-replay-gate,
+               11-28-offer-the-activity-type-and-the-new-categories-in-the-web-filters-and-the-correction-form],
      touches: [pkg:shared-types, pkg:domain, app:backend, web:events, cross:ai-extraction, cross:i18n, cross:prd, cross:architecture],
-     note: "Moderate: stories 11.27 (slice L8, after L2), 11.28 (C9), 11.29 (L9); no migration (the event_type Postgres type backs no column)."}
+     note: "Moderate: stories 11.27 (slice L8, after L2), 11.28 (C9), 11.29 (L9); no migration (the event_type Postgres type backs no column). Story files are created one by one, `stories:` lists those created so far (11.27 first, 2026-12-22; 11.28 on 2026-12-24); 11.29 is tracked in sprint-status."}
 
   IDEA-261221-sqm:
     {type: idea, status: backlog, created: 2026-12-21, parent: CC-261221-kjd,
@@ -4002,7 +4013,7 @@ items:
      title: "Wider taxonomy re-read beyond the three target groups of Story 11.29",
      ref: [planning-artifacts/sprint-change-proposal-2026-12-21-activity-type-and-parenting-nature-categories.md],
      touches: [app:backend, cross:ai-extraction],
-     note: "For example fun runs typed GATHERING or OTHER and hikes under sport or travel; decide after Story 11.29's counts; same reader and harness."}
+     note: "For example fun runs typed GATHERING or OTHER and hikes under sport or travel; decide after Story 11.29's counts; same reader and harness. The PUBLIC_SERVICE backfill is not here: it is group G4 of Story 11.29."}
 
   IDEA-261221-u2y:
     {type: idea, status: skipped, created: 2026-12-21, parent: CC-261221-kjd,
@@ -4105,7 +4116,7 @@ items:
      title: "Stage 2 of the core-name clue: promote an exact same core name to high under extra conditions",
      ref: [planning-artifacts/sprint-change-proposal-2026-12-23-dedup-core-name-clue.md],
      touches: [pkg:domain, app:backend],
-     note: "Only if at least 10 real duplicates stay stuck at mid after Story 11.31. Extra conditions: same start date, positive venue match, same account or link, same activity type, raw name not an Umbrella - Activity title with another subtitle, additive link."}
+     note: "Decide after Story 11.31."}
 
   IDEA-261223-7pt:
     {type: idea, status: backlog, created: 2026-12-23, parent: CC-261223-ed3,
@@ -4113,21 +4124,21 @@ items:
      title: "Correct wrong code-rule core names of old events (layer 2 fills only empty ones)",
      ref: [planning-artifacts/sprint-change-proposal-2026-12-23-dedup-core-name-clue.md],
      touches: [app:backend, pkg:domain],
-     note: "Decide after Story 11.32's M1 counts (share of cores equal to the raw name, cores under two tokens)."}
+     note: "Decide after Story 11.32's M1 counts."}
 
   IDEA-261223-yll:
     {type: idea, status: skipped, created: 2026-12-23, parent: CC-261223-ed3,
      title: "Replace the raw event name with the core name everywhere in dedup",
      ref: [planning-artifacts/sprint-change-proposal-2026-12-23-dedup-core-name-clue.md],
      touches: [pkg:domain],
-     note: "value: loses the raw discriminator of programme siblings and the digit and bracket rules; the model rewrote plain names in 6 of 13 POC controls (2026-12-23)."}
+     note: "value: dropped on POC evidence (2026-12-23)."}
 
   IDEA-261223-7d6:
     {type: idea, status: skipped, created: 2026-12-23, parent: CC-261223-ed3,
      title: "An exact-core-name auto-merge rule like the stub repeat",
      ref: [planning-artifacts/sprint-change-proposal-2026-12-23-dedup-core-name-clue.md],
      touches: [pkg:domain],
-     note: "value: an exact core across editions, a series or a programme is a link signal, not a duplicate proof; the guarded form is IDEA-261223-roc (2026-12-23)."}
+     note: "value: dropped (2026-12-23); the guarded form is IDEA-261223-roc."}
 
   FIND-261223-53x:
     {type: finding, status: backlog, created: 2026-12-23,
@@ -4154,12 +4165,21 @@ items:
      note: "Deferred from: slice review 2 of C4 (Story 11.14) (2026-12-23). 5 findings."}
 
   CC-261223-j4n:
-    {type: proposal, status: triaged, created: 2026-12-23,
+    {type: proposal, status: promoted, created: 2026-12-23,
      impact: user-visible, effort: l,
      title: "Month-only event dates: a precision marker on schedules, kept out of day filters, matched to the real post later",
      ref: [planning-artifacts/sprint-change-proposal-2026-12-23-month-only-event-dates.md],
+     stories: [11-33-store-month-only-dates-with-a-precision-marker-and-keep-them-out-of-day-filters-day-matching-and-notifications, 11-35-match-month-placeholders-and-real-dates-in-shadow-mode-rule-m, 11-36-measure-month-range-rows-invented-first-of-month-days-and-roundup-name-quality-read-only, 11-34-extract-month-only-dates-as-month-precision-through-the-replay-gate],
      touches: [pkg:database, pkg:domain, pkg:graphql-select, pkg:ui, app:backend, app:infrastructure, web:events, cross:ai-extraction, cross:prd, cross:architecture],
-     note: "Moderate: stories 11.36 (L13), 11.33 (C11, column and readers), 11.34 (L12, prompt via replay gate after L8), 11.35 (C12, rule M shadow), 11.37 (L14, switch). Owner: option A; daily and weekly recurring items not stored, monthly ones are; Q-l answered (month counts as a date). Open: Q-a name rule, Q-m monthly pattern storage."}
+     note: "Stories 11.36 (L13), 11.33 (C11, column and readers), 11.34 (L12, prompt via gate), 11.35 (C12, rule M shadow), 11.37 (L14). Owner: option A; daily and weekly patterns not stored; Q-l answered. Open: Q-a, Q-m. 11.33 file made 2026-12-23; 11.36 file made 2026-12-24."}
+
+  IDEA-261224-src:
+    {type: idea, status: backlog, created: 2026-12-24, parent: CC-261223-j4n,
+     impact: user-visible, effort: s,
+     title: "Moderator duplicate-events dialog: say which event survives when a month placeholder is merged",
+     ref: [implementation-artifacts/11-35-match-month-placeholders-and-real-dates-in-shadow-mode-rule-m.md],
+     touches: [web:moderation, pkg:ui],
+     note: "Found at Story 11.35 creation. DuplicateEventsPage.mergeConfirmDescription (en, id) says the new extraction merges into the existing event, which is not always the survivor for a month placeholder pair. Copy only."}
 
   IDEA-261223-mmq:
     {type: idea, status: backlog, created: 2026-12-23, parent: CC-261223-j4n,
@@ -4191,7 +4211,7 @@ items:
      title: "Rule M stage 2: attach a later roundup month item to the dated event as a link only, at high",
      ref: [planning-artifacts/sprint-change-proposal-2026-12-23-month-only-event-dates.md],
      touches: [pkg:domain, app:backend],
-     note: "No placeholder would be created. Only after Story 11.37's labels show at least 10 M2 pairs with zero wrong ones."}
+     note: "Decide after Story 11.37's labels."}
 
   IDEA-261223-rkx:
     {type: idea, status: skipped, created: 2026-12-23, parent: CC-261223-j4n,
@@ -4213,6 +4233,70 @@ items:
      ref: [planning-artifacts/sprint-change-proposal-2026-12-23-month-only-event-dates.md],
      touches: [cross:ai-extraction],
      note: "value: loses most items of a calendar post and the dedup goal; owner chose option A (2026-12-23) and confirmed that month-only items are stored (Q-l answered)."}
+
+  FIND-261224-0w2:
+    {type: finding, status: backlog, created: 2026-12-24,
+     title: "Story 11.33 review deferrals: month-precision call sites, evidence precision, negated filter",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:domain],
+     impact: internal, effort: s,
+     note: "Deferred from: code review of story-11.33 (2026-12-24). Latent until 11.34 writes month rows; evidence precision goes to 11.35."}
+
+  FIND-261225-src:
+    {type: finding, status: backlog, created: 2026-12-25, parent: CC-261223-j4n,
+     title: "Re-extract Apply: a month item renamed below the pairing floor becomes a new stub beside the old month event",
+     ref: [implementation-artifacts/11-34-extract-month-only-dates-as-month-precision-through-the-replay-gate.md],
+     touches: [app:backend, pkg:domain],
+     impact: internal, effort: s,
+     note: "Story 11.34 gate answer (b), path D: a renamed item can become a new stub and leave the old event as an orphan. Exists for day rows too; month rows make it likelier."}
+
+  FIND-261225-5m3:
+    {type: finding, status: backlog, created: 2026-12-25, parent: CC-261223-j4n,
+     title: "Accepting a URL correction proposal turns a month row into a day row on the 1st",
+     ref: [implementation-artifacts/11-34-extract-month-only-dates-as-month-precision-through-the-replay-gate.md],
+     touches: [app:backend],
+     impact: user-visible, effort: s,
+     note: "Story 11.34 gate answer (b), path E: the correction job does not call applyMonthPrecision on purpose (a correction is always a day); a month in the proposal stays the invented first day and applying it writes a day row."}
+
+  FIND-261225-een:
+    {type: finding, status: backlog, created: 2026-12-25, parent: CC-261223-j4n,
+     title: "Story 11.34 review deferrals: duplicate month rows, invented-day pairing, local readers, deploy skew, stepped mixed rows",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:domain],
+     impact: internal, effort: s,
+     note: "Deferred from: code review of story-11.34 (2026-12-25). 5 batched edge cases, none user-visible today; 1 batched row."}
+
+  FIND-261225-q58:
+    {type: finding, status: backlog, created: 2026-12-25, parent: CC-261223-j4n,
+     title: "Story 11.34 round 3 review deferrals: scorer matcher pass 3, recording edge cases, earlier-month end date",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:domain],
+     impact: internal, effort: s,
+     note: "Deferred from: code review of story-11.34, round 3 (2026-12-25). 4 batched edge cases, none user-visible; 1 batched row."}
+
+  FIND-261224-cnt:
+    {type: finding, status: backlog, created: 2026-12-24,
+     title: "Story 11.33 round 2 review deferrals: latent month-row edge cases for Story 11.34",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:domain],
+     impact: internal, effort: s,
+     note: "Deferred from: code review of story-11.33, round 2 (2026-12-24). Latent until 11.34 writes month rows; 1 batched row."}
+
+  FIND-261224-t0r:
+    {type: finding, status: backlog, created: 2026-12-24,
+     title: "Story 11.33 round 3 review deferrals: transition-only notification gaps, month rows in scoring and primary choice",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:domain],
+     impact: internal, effort: s,
+     note: "Deferred from: code review of story-11.33, round 3 (2026-12-24). Latent until 11.34 writes month rows; 1 batched row."}
+
+  FIND-261224-dk3:
+    {type: finding, status: backlog, created: 2026-12-24,
+     title: "Story 11.33 part B review deferrals: month rows read differently by readers (predicate, related-events order, calendar views, two pills)",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:ui],
+     impact: internal, effort: s,
+     note: "Deferred from: code review of story-11.33 part B, rounds 2 and 3 (2026-12-24). Latent until 11.34 writes month rows; 5 findings."}
 
   IDEA-261223-p6s:
     {type: idea, status: backlog, created: 2026-12-23, parent: CC-261124-vjh,
@@ -4252,3 +4336,972 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend, pkg:domain],
      note: "Deferred from: slice review 1 of C10 (Story 11.30) (2026-12-24). 10 findings."}
+
+  FIND-261224-9sa:
+    {type: finding, status: backlog, created: 2026-12-24,
+     impact: internal, effort: s,
+     title: "Story 12.6 Part C review leftovers: empty-list focus, placeholder rule, positional row names, spoken trust line",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events, pkg:ui],
+     note: "Deferred from: code review of story 12-6 Part C (2026-12-24). 4 findings."}
+
+  FIND-261224-fkf:
+    {type: finding, status: backlog, created: 2026-12-24,
+     impact: internal, effort: s,
+     title: "Story 12.6 Part C slice review deferrals: reveal guard across sheet close, preview footer, parity ledger depth, e2e popup coverage",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events, pkg:ui],
+     note: "Deferred from: slice review 1 of C6 (Story 12.6 Part C) (2026-12-24). 9 findings."}
+
+  FIND-261224-yey:
+    {type: finding, status: backlog, created: 2026-12-24,
+     impact: internal, effort: s,
+     title: "Story 12.6 Part B API slice review deferrals: fromPrice on list paths, timezone fallback, silent price drop, rule naming",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:domain],
+     note: "Deferred from: slice review 1 of C6 (Story 12.6 Part B API) (2026-12-24). 7 findings."}
+  FIND-261224-ej3:
+    {type: finding, status: backlog, created: 2026-12-24,
+     impact: internal, effort: s,
+     title: "Story 12.6 Part B web slice review deferrals: Harga hold and layout shift, toggle count, from-line duplication, test gaps",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events, pkg:ui],
+     note: "Deferred from: slice review 1 of C6 (Story 12.6 Part B web) (2026-12-24). 7 findings."}
+  BUG-261224-tqr:
+    {type: bug, status: backlog, created: 2026-12-24,
+     impact: user-visible, effort: s,
+     title: "Main extraction can repeat one slideRoles value until the output cap, losing the whole answer",
+     ref: [implementation-artifacts/11-27-add-the-activity-type-and-the-parenting-and-nature-and-adventure-categories-through-the-replay-gate.md],
+     touches: [app:backend],
+     note: "11.27 gates, production prompt too; changes need the replay gate. 2026-12-28: reruns added, cause not fixed."}
+
+  IDEA-261224-td8:
+    {type: idea, status: backlog, created: 2026-12-24,
+     impact: user-visible, effort: m,
+     title: "A Public Service event type for announcements: mobile SIM service, road closures, vehicle tax discounts, toll road openings",
+     note: "Owner's idea. Set it from the second call, not the main prompt (see Story 11.27). Taken up 2026-12-25 by CC-261225-sda (Stories 11.38 POC, 11.39, 11.40; type PUBLIC_SERVICE; display decided: mixed with events). Few such posts found in production by keyword."}
+
+  BUG-261224-bo3:
+    {type: bug, status: done, created: 2026-12-24,
+     impact: user-visible, effort: s,
+     title: "Event popup three-dot menu cannot be clicked or focused: no Report or Correct data there",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events, pkg:ui],
+     note: "Deferred from: quick-dev login-gates popup (2026-12-24)."}
+  BUG-261224-65i:
+    {type: bug, status: backlog, created: 2026-12-24,
+     impact: user-visible, effort: s,
+     title: "Focus drops to the page body after the Report or Correct data dialog closes",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events],
+     note: "Deferred from: quick-dev overlay single copy (2026-12-24)."}
+  BUG-261224-6mh:
+    {type: bug, status: backlog, created: 2026-12-24,
+     impact: user-visible, effort: s,
+     title: "After reporting from the event popup, the only button goes to the home page",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events],
+     note: "Deferred from: quick-dev overlay single copy (2026-12-24)."}
+
+  IDEA-261224-oac:
+    {type: idea, status: backlog, created: 2026-12-24, parent: CC-261221-kjd,
+     impact: user-visible, effort: s,
+     title: "Re-enable the AI filter button and the AI filters settings page, and offer ACTIVITY, PARENTING and NATURE_AND_ADVENTURE to the AI filter prompt",
+     ref: [implementation-artifacts/11-28-offer-the-activity-type-and-the-new-categories-in-the-web-filters-and-the-correction-form.md],
+     touches: [web:events, pkg:ui, pkg:shared-types, pkg:domain, app:backend, cross:ai-extraction, cross:i18n],
+     note: "Owner paused AI filters 2026-12-24 (Story 11.28: drawer button and settings page say coming soon). Do after Story 11.29 and the owner's check of its counts; one switch, steps in Story 11.28 AC 14. From 2026-12-25 the held values also include PUBLIC_SERVICE (Story 11.39; CC-261225-sda)."}
+
+  FIND-261224-uef:
+    {type: finding, status: backlog, created: 2026-12-24,
+     impact: cosmetic, effort: s,
+     title: "Story 11.28 review deferrals: 40 px AI trigger, narrow hold ratchet roots, misleading dropped-value caveat",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events, pkg:ui],
+     note: "Deferred from: code review of story-11.28 (2026-12-24)"}
+
+  FIND-261224-tm2:
+    {type: finding, status: done, created: 2026-12-24, fixed: 2026-12-24,
+     impact: internal, effort: s,
+     title: "CI flakes of 2026-12-17 to 24: triage of the week and the five open causes",
+     ref: [backlog/FIND-261224-tm2-ci-flakes-of-the-week-2026-12-17-to-24.md],
+     touches: [web:events, app:backend, cross:process],
+     note: "Five causes fixed (axe mid-transition, doubled header, sub-pixel height, 100 ms test budget, focus timer)."}
+
+  FIND-261224-h6a:
+    {type: finding, status: backlog, created: 2026-12-24,
+     impact: internal, effort: s,
+     title: "Story 15.1 review leftovers: config validation, boundary-test and golden-test reach, pickAllowed worst case",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:domain],
+     note: "Deferred from: code review of story-15.1 (2026-12-24). 6 findings."}
+
+  FIND-261224-ucc:
+    {type: finding, status: backlog, created: 2026-12-24,
+     impact: internal, effort: s,
+     title: "Story 15.1 slice review leftovers: invalid now and timeZone, golden version comment, empty accountId, example 5 at bucket level",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:domain],
+     note: "Deferred from: slice review C13 (2026-12-24)"}
+
+  BUG-261224-wu4:
+    {type: bug, status: done, created: 2026-12-24,
+     impact: user-visible, effort: xs,
+     title: "Related-event cards on the detail page show English status words (Upcoming, In 7 days) on the /id page",
+     ref: [], touches: [web:events, pkg:ui, cross:i18n],
+     note: "Missed by BUG-044: EventDetailView sends statusLabels to the compact card only for month rows."}
+
+  FIND-261224-9en:
+    {type: finding, status: backlog, created: 2026-12-24,
+     impact: internal, effort: s,
+     title: "Story 15.2 review deferrals: writer rules for the discovery tables (anonymous upsert target, trim and de-duplicate arrays, counter reset)",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:database],
+     note: "Deferred from: code review of story-15.2 (2026-12-24). 3 findings."}
+
+  FIND-261225-ov0:
+    {type: finding, status: backlog, created: 2026-12-25,
+     impact: internal, effort: s,
+     title: "Slice C14 review deferrals: shared edit points of the discovery read, loader limits, ratchet depth, duplicated helpers",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:database],
+     note: "Deferred from: slice review of C14 (stories 15.2 and 15.4) (2026-12-25). 5 findings."}
+
+  FIND-261225-7z7:
+    {type: finding, status: backlog, created: 2026-12-25,
+     impact: internal, effort: s,
+     title: "Slice C14 review 2 deferrals: source label of an ids call against AC 3, switch ratchet regex gaps",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: slice review 2 of C14 (stories 15.2 and 15.4) (2026-12-25). 2 findings."}
+
+  # ── 2026-12-25 ───────────────────────────────────────────────────────────
+  CC-261225-sda:
+    {type: proposal, status: promoted, created: 2026-12-25,
+     impact: user-visible, effort: m,
+     title: "A Public Service event type, set from the post-extraction call (POC first, then the gate, then the web inputs)",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-25-public-service-event-type.md],
+     stories: [11-38-measure-how-precisely-the-post-extraction-call-can-tell-a-public-service-post-read-only-poc, 11-39a-let-the-replay-gate-ab-a-second-call-change, 11-39-add-the-public-service-type-set-from-the-post-extraction-call-through-the-replay-gate, 11-40-offer-the-public-service-type-in-the-web-filters-and-the-correction-form],
+     touches: [pkg:shared-types, pkg:domain, app:backend, web:events, cross:ai-extraction, cross:prd, cross:i18n],
+     note: "Owner 2026-12-25: type only, shown mixed with events, no Youth & Student category, POC of the second call before the build. Stories 11.38, 11.39a, 11.39, 11.40 in slice L15; slice L9 waits for it."}
+
+  IDEA-261225-kv9:
+    {type: idea, status: backlog, created: 2026-12-25, parent: CC-261225-sda,
+     impact: user-visible, effort: m,
+     title: "Show Public Service events apart from the events grid and the Epic 15 ranking",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-25-public-service-event-type.md],
+     touches: [web:events, app:backend],
+     note: "Deferred: the owner chose mixed on 2026-12-25. Revisit after the type has been live for a while and the share of such events in the grid is known."}
+
+  IDEA-261225-vbt:
+    {type: idea, status: skipped, created: 2026-12-25, parent: CC-261225-sda,
+     title: "Backfill PUBLIC_SERVICE on existing events by a separate re-read",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-25-public-service-event-type.md],
+     touches: [app:backend, cross:ai-extraction],
+     note: "value: folded into Story 11.29 as target group G4 (owner, 2026-12-25), so one backfill serves all four values."}
+
+  IDEA-261225-aqq:
+    {type: idea, status: skipped, created: 2026-12-25, parent: CC-261225-sda,
+     title: "A Youth & Student event category",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-25-public-service-event-type.md],
+     touches: [pkg:shared-types],
+     note: "value: the owner dropped it on 2026-12-25 (\"public service saja\"). It would be an audience category (AD-44 keeps categories audience-neutral), overlaps EDUCATION and CAREER, needs the main prompt and the replay gate, and a 26th category worsens IDEA-261221-sqm."}
+
+  FIND-261225-pw2:
+    {type: finding, status: backlog, created: 2026-12-25, impact: internal, effort: s,
+     title: "Story 15.3 history: no per-user row cap, delete loop has no time budget",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of story-15.3 (2026-12-25). 2 findings."}
+
+  FIND-261225-q7v:
+    {type: finding, status: backlog, created: 2026-12-25, impact: internal, effort: s,
+     title: "Scout filter pointing at a soft-deleted saved location",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of story-16-1 (2026-12-25). 1 finding."}
+
+  BUG-261225-kcu:
+    {type: bug, status: backlog, created: 2026-12-25,
+     impact: compliance, effort: m,
+     title: "Privacy gaps the new Privacy Policy had to disclose: PostHog not reset on sign-out, no deletion period for some data, image opt-in mismatch, no Terms link at sign-in",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:auth, pkg:analytics, app:backend, app:infrastructure],
+     note: "Deferred from: quick-dev review of user-menu-legal-pages (2026-12-25). 4 findings. First finding (PostHog not reset on sign-out) fixed by Story 17.2 (2026-12-29); the row stays open for the other 3."}
+
+  FIND-261225-ikg:
+    {type: finding, status: backlog, created: 2026-12-25,
+     impact: user-visible, effort: s,
+     title: "The profile user menu lacks the WAI-ARIA menu keyboard pattern (focus on first item, arrows, Home, End)",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:ui],
+     note: "Deferred from: quick-dev review of user-menu-legal-pages (2026-12-25). 1 finding, the fifth of that section."}
+
+  FIND-261225-2pa:
+    {type: finding, status: backlog, created: 2026-12-25,
+     impact: internal, effort: s,
+     title: "Story 15.5 review deferrals: unindexed staleness scan, uncapped build inputs, repeated settings read, measurement script, loosened test assertion",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of story-15.5 (2026-12-25). 5 findings."}
+
+  FIND-261225-tk5:
+    {type: finding, status: backlog, created: 2026-12-25,
+     impact: internal, effort: s,
+     title: "Story 15.5 round 2 deferrals: client-zone exemption of the 30 minutes, location-mark versus generated_at window, test hygiene, stale loader comments",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review round 2 of story-15.5 (2026-12-25). 4 findings."}
+
+  FIND-261225-3ol:
+    {type: finding, status: backlog, created: 2026-12-25,
+     impact: internal, effort: s,
+     title: "Slice C15 review deferrals: view-history signals after clear or switch-off, history totalCount, refresh error handling, test hygiene",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of slice C15 (2026-12-25). 6 findings."}
+
+  FIND-261225-pl0:
+    {type: finding, status: backlog, created: 2026-12-25,
+     impact: internal, effort: s,
+     title: "Slice C15 review round 2 deferrals: merged loser opened after merge, Not interested counted per mark, refresh statement cost, wording",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review round 2 of slice C15 (2026-12-25). 6 findings."}
+
+  FIND-261225-odh:
+    {type: finding, status: backlog, created: 2026-12-25, impact: internal, effort: s,
+     title: "Sort key edge cases left by Story 16.2: rescue sort, midnight rollover, missing datePrecision, time 24:00:00",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:domain, pkg:ui],
+     note: "Deferred from: code review of story-16-2 (2026-12-25). 4 findings."}
+
+  FIND-261225-j3f:
+    {type: finding, status: backlog, created: 2026-12-25, impact: internal, effort: m,
+     title: "Slice C19 review: scout_filters indexes and CHECK gaps, Discovery loader order, sort-key parity coverage, viewerTimezone fallbacks",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:database, pkg:domain, pkg:ui],
+     note: "Deferred from: code review of slice C19 (2026-12-25). 8 findings."}
+
+  FIND-261225-b56:
+    {type: finding, status: backlog, created: 2026-12-25, impact: internal, effort: s,
+     title: "Slice C19 review round 2: archive and post-events zone not settled, feature_interests cap, Scout label vs card row, ratchet checks presence only",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events, pkg:database, pkg:domain, pkg:ui],
+     note: "Deferred from: code review of slice C19, round 2 (2026-12-25). 4 findings."}
+
+  FIND-261225-c4m:
+    {type: finding, status: backlog, created: 2026-12-25, impact: internal, effort: s,
+     title: "Story 15.6 review deferrals: inline anonymous build budget, algo_version flip-flop, weak ratchet scan, 32 red scraper tests",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of story-15.6 (2026-12-25). 4 findings."}
+
+  FIND-261225-xt8:
+    {type: finding, status: backlog, created: 2026-12-25, impact: internal, effort: s,
+     title: "Story 15.11 review deferrals: alarm blind to a killed tick, last-tick bound, gate held by unrelated rows, posts scan, no build lease",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, app:infrastructure],
+     note: "Deferred from: code review of story-15.11 (2026-12-25). 5 findings."}
+
+  FIND-261225-hxe:
+    {type: finding, status: backlog, created: 2026-12-25, impact: internal, effort: s,
+     title: "Slice C16 review deferrals: daily write race, gate on unrelated batch rows, no re-check before write, test cleanup, per-stage infra",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, app:infrastructure],
+     note: "Deferred from: code review of slice C16 (2026-12-25). 8 findings."}
+
+  FIND-261225-zby:
+    {type: finding, status: backlog, created: 2026-12-25, impact: internal, effort: s,
+     title: "Slice C16 review 2 deferrals: Notifier deps is the Lambda callback, candidates not handed to 15.12, AC 6b wording, test and ratchet nits",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: slice review 2 of C16 (stories 15.6 and 15.11) (2026-12-25). 8 findings."}
+
+  FIND-261226-yux:
+    {type: finding, status: backlog, created: 2026-12-26, impact: internal, effort: s,
+     title: "Story 16.4 review deferrals: device-move counts unusable filters, list key ignores day change, keyword wildcards",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:domain],
+     note: "Deferred from: code review of story-16.4 (2026-12-26). 3 findings."}
+  FIND-261226-2p8:
+    {type: finding, status: backlog, created: 2026-12-26, impact: internal, effort: s,
+     title: "Story 15.3 web review deferrals: no keepalive on level 1/2, History Next stops at loaded pages, settings cache staleness",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events],
+     note: "Deferred from: code review of story-15.3 web batch (2026-12-26). 3 findings."}
+
+  FIND-261226-qdw:
+    {type: finding, status: backlog, created: 2026-12-26, impact: user-visible, effort: xs,
+     title: "Indonesian History page shows the English end-of-list line from EventListView",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events],
+     note: "Deferred from: code review of story-15.3 web batch (2026-12-26). The EventListView string predates 15.3."}
+
+  FIND-261226-niy:
+    {type: finding, status: backlog, created: 2026-12-26, impact: internal, effort: s,
+     title: "Story 15.3 web review 2 deferrals: stale list after failed clear refetch, Back leaving the site, settings cache race, midnight regroup, late recording start, missing browser matrices",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events],
+     note: "Deferred from: code review round 2 of story-15.3 web batch (2026-12-26). 6 findings."}
+
+  FIND-261226-pbe:
+    {type: finding, status: backlog, created: 2026-12-26, impact: internal, effort: s,
+     title: "Slice C15 review 1 deferrals: History card labels built a seventh time, Clear all shown while stalled, switch default while unknown, e2e history spec waits",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events],
+     note: "Deferred from: slice review 1 of slice C15 (2026-12-26). 4 findings."}
+
+  FIND-261226-mos:
+    {type: finding, status: backlog, created: 2026-12-26, impact: internal, effort: s,
+     title: "Slice C15 review 2 deferrals: recording hook re-runs and bfcache, History order store outlives the page, Next stops at loaded pages vs project rule, dialog busy guard, settings cache write",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events],
+     note: "Deferred from: slice review 2 of slice C15 (2026-12-26). 9 bullets."}
+
+  BUG-261225-j6f:
+    {type: bug, status: done, created: 2026-12-25, impact: user-visible, effort: s,
+     title: "The quota warning email links to /settings/api-keys, which does not exist",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, web:settings],
+     note: "Deferred from: review of spec-moderator-only-account-settings-and-follow (2026-12-25). 1 finding."}
+
+  BUG-261225-b2q:
+    {type: bug, status: backlog, created: 2026-12-25, impact: user-visible, effort: s,
+     title: "AI-assisted correction treats a share link of a stored post as a new post (exact URL match)",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, web:events],
+     note: "Deferred from: review of spec-moderator-only-account-settings-and-follow (2026-12-25). 1 finding."}
+
+  BUG-261225-8j7:
+    {type: bug, status: backlog, created: 2026-12-25, impact: user-visible, effort: s,
+     title: "AI-assisted correction borrows keys of the publisher followers only, not co-author or scrape-source followers",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: review of spec-moderator-only-account-settings-and-follow (2026-12-25). 1 finding."}
+
+  FIND-261225-xqj:
+    {type: finding, status: backlog, created: 2026-12-25, impact: internal, effort: s,
+     title: "Demoting a moderator leaves their key, follows and push token with no screen to remove them",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, web:settings],
+     note: "Deferred from: review of spec-moderator-only-account-settings-and-follow (2026-12-25). 1 finding."}
+
+  FIND-261226-tew:
+    {type: finding, status: backlog, created: 2026-12-26, impact: internal, effort: s,
+     title: "Story 16.5 part A review deferrals: retired ids cannot be cleaned, no single-writer ratchet, no toggle throttle, test notes",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of story-16.5 (2026-12-26). 5 findings."}
+  FIND-261226-31a:
+    {type: finding, status: backlog, created: 2026-12-26, impact: user-visible, effort: s,
+     title: "Event detail opened from History: Next and Previous must load the next history page instead of stopping at the loaded ones",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events],
+     note: "Owner, 2026-12-26: the project UI rule (fetch the next page) wins over discovery-shared-contracts section 4.2. Found by the slice review of C15."}
+
+  FIND-261226-sfn:
+    {type: finding, status: backlog, created: 2026-12-26, impact: internal, effort: s,
+     title: "Story 16.7 review deferrals: autocomplete failure looks like no results, Scout a11y cases in apps/web, pre-existing set-default fallback and duplicate field ids",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:locations],
+     note: "Deferred from: code review of story-16.7 (2026-12-26). 3 findings."}
+
+  FIND-261226-gas:
+    {type: finding, status: backlog, created: 2026-12-26, impact: internal, effort: s,
+     title: "Slice C20 review 1 deferrals: Scout validator closed lists and timezone, device position checks, list key and cap edges, legal docs window, place picker and dialog small gaps",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:domain, web:locations, app:backend],
+     note: "Deferred from: slice review 1 of C20 (stories 16.4, 16.5 part A and 16.7) (2026-12-26). 13 findings."}
+
+  FIND-261226-t71:
+    {type: finding, status: backlog, created: 2026-12-26, impact: internal, effort: s,
+     title: "Slice C20 review 2 deferrals: saved and device point range checks, antimeridian bounding box, ILIKE backslash, list key case, place picker retry and dialog small gaps",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:domain, web:locations, app:backend],
+     note: "Deferred from: slice review 2 of C20 (stories 16.4, 16.5 part A and 16.7) (2026-12-26). 12 findings."}
+
+  FIND-261226-jlq:
+    {type: finding, status: backlog, created: 2026-12-26, impact: internal, effort: s,
+     title: "Story 15.12 deferrals: refresh gap, merged-read cost, no index for the due-user selection, selection failure report, contracts 2.7 wording",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: Story 15.12 (rebuild frequent users daily, merged list) (2026-12-26). 6 bullets, 1 done."}
+
+  FIND-261226-hsc:
+    {type: finding, status: backlog, created: 2026-12-26, impact: internal, effort: s,
+     title: "social-media-accounts.test.ts leaves a profile row, so the whole backend run fails the row-count ratchet",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: root check of slice C18 (2026-12-26). 1 finding, seen at base 9fff4b7 too."}
+
+  FIND-261226-0zg:
+    {type: finding, status: backlog, created: 2026-12-26, impact: internal, effort: s,
+     title: "Slice C18 review 1 deferrals: zone rule differs between selection and build, guard bounds only the start, test isolation, GB-seconds header",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: slice review 1 of C18 (story 15.12) (2026-12-26). 6 bullets."}
+
+  FIND-261226-rh6:
+    {type: finding, status: backlog, created: 2026-12-26, impact: internal, effort: s,
+     title: "Flaky backend test: the profile lookup audit row expects budgetMs exactly 25000 and can get 24999",
+     ref: [implementation-artifacts/backlog.yaml],
+     touches: [app:backend],
+     note: "apps/backend/src/lib/scraper/profile-lookup-attempts-store.test.ts, 'a found lookup writes one FOUND row'. The budget comes from the real clock (testing.md, Time in Tests). Seen in the ritual pipeline test check of batch s-C17-api."}
+
+  FIND-261226-da0:
+    {type: finding, status: backlog, created: 2026-12-26, impact: internal, effort: s,
+     title: "Personalization reset and off: request-clock guards leave narrow races that can refill the discovered record or bucket",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of story-15-10-control-personalization-in-settings, round 2 (2026-12-26). 3 findings."}
+
+  FIND-261227-zew:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "Personalization switch and reset clear only this tab's pinned list; another open tab keeps the old order",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:settings],
+     note: "Deferred from: code review of story-15-10-control-personalization-in-settings, web part (2026-12-27). 1 finding."}
+
+  FIND-261227-p1c:
+    {type: finding, status: promoted, created: 2026-12-27, impact: internal, effort: s,
+     title: "Personalization API seams across Stories 15.8 to 15.10: a mark can survive a reset, two settings maps, raw-Tx deleters exported, thin cross-story tests",
+     ref: [implementation-artifacts/deferred-work.md],
+     stories: [17-3-harden-what-a-technical-audience-will-probe],
+     touches: [app:backend],
+     note: "Deferred from: slice review of C17, round 1 (2026-12-27). 5 findings; finding 1 (a mark survives a reset) is Story 17.3, the other four are child FIND-261229-nu3."}
+
+  FIND-261229-nu3:
+    {type: finding, status: backlog, created: 2026-12-29, parent: FIND-261227-p1c, impact: internal, effort: s,
+     title: "Personalization API seams, four left: two settings maps, raw-Tx deleters exported, a settings read and discovered write per scrolled page, thin cross-story tests",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Items 2 to 5 of 'Deferred from: slice review of C17, round 1 (2026-12-27)'; item 1 is fixed by Story 17.3."}
+
+  FIND-261227-ung:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "Shared on-demand budget starved by next batches, discovered write cost per scroll page, control arm recorded, setNotInterested false on a merge loser",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: slice review of C17, round 2 (2026-12-27). 4 findings."}
+
+  FIND-261227-ui5:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "A stalled save leaves the coming-soon popup switch disabled: graphqlClient has no request timeout",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:system],
+     note: "Deferred from: code review of story-16-5-show-one-coming-soon-popup-and-record-interest, part B (2026-12-27). 1 finding."}
+
+  FIND-261227-3na:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "Coming-soon popup: stale list shown as ready while it revalidates, a tap cancels that refetch, and analytics ids are read after the await",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:system],
+     note: "Deferred from: code review of story-16-5-show-one-coming-soon-popup-and-record-interest, part B round 2 (2026-12-27). 2 findings."}
+
+  FIND-261227-c8a:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "Coming-soon popup: failed save leaves stale switch, focus-restore flag and fallback gaps, unknown change silent, browser a11y cases and analytics wording due with Story 16.8",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:system],
+     note: "Deferred from: slice review of C20 (Story 16.5 part B), round 1 (2026-12-27). 6 findings."}
+
+  FIND-261227-2zz:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "Coming-soon popup: stale error for one render at reopen, silent failure after close, no retry on loadError, no-op focus leaves tabindex, a11y labels differ from shipped words",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:system],
+     note: "Deferred from: slice review of C20 (Story 16.5 part B), round 2 (2026-12-27). 7 findings."}
+  FIND-261227-emq:
+    {type: finding, status: done, created: 2026-12-27, impact: compliance, effort: s,
+     parent: BUG-261225-kcu,
+     title: "Raw copies of collection runs keep post captions that the clearing rules remove from posts, with no deletion period",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Seen in Story 11.38 (2026-12-26). The clearing rules need a deletion period for the raw copies too, or they do not take effect."}
+
+  FIND-261227-aph:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "The card's three dots have no parity prototype frame and no visual-audit manifest entry (Story 15.8 AC 13, prototype half): needs a bmad-ux run",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events/EventCard, pkg:ui, cross:ux-tokens],
+     note: "Deferred from: Story 15.8, web part (2026-12-27). 1 finding (the prototype frame and manifest entry; the live card, tests and a11y cases are built). Owner decision 2026-12-27 (answered by the root under the owner's delegation): defer to a bmad-ux run that supplies a frame; design-artifacts is not edited here."}
+  FIND-261227-h3j:
+    {type: finding, status: done, created: 2026-12-27, fixed: 2026-12-27, impact: user-visible, effort: s,
+     title: "Infinite scroll can stall when the sentinel stays in range after a load, because the observer only reports changes",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:ui, web:events],
+     note: "Deferred from: quick-dev of fix-infinite-scroll-observer-entries (2026-12-27). 1 finding."}
+
+  CC-261227-6ji:
+    {type: proposal, status: promoted, created: 2026-12-27, impact: compliance, effort: l,
+     title: "Public launch readiness: consent screen, opt-in personalization, sign-out reset, hardening",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-27-public-launch.md],
+     stories: [17-1-require-consent-on-a-screen-after-the-first-sign-in, 17-1a-show-the-consent-screen-and-opt-in-on-the-web, 17-2-reset-analytics-on-sign-out, 17-3-harden-what-a-technical-audience-will-probe, 17-4-check-capacity-and-plan-limits],
+     touches: [web:auth, web:settings, app:backend, pkg:database, pkg:analytics, cross:prd, cross:architecture]}
+
+  FIND-261227-skw:
+    {type: finding, status: backlog, created: 2026-12-27, parent: CC-261227-6ji, impact: compliance, effort: m,
+     title: "Counsel review and data protection impact assessment of personalization are not done at launch",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-27-public-launch.md],
+     touches: [cross:process],
+     note: "Owner decision 2026-12-27: launch with opt-in first. PP 33/2026 sanctions from 2027-01-16."}
+
+  FIND-261227-9k2:
+    {type: finding, status: done, created: 2026-12-27, parent: CC-261227-6ji, impact: compliance, effort: m,
+     title: "Analytics and session replay run for signed-out visitors without consent",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-27-public-launch.md],
+     touches: [pkg:analytics, app:backend],
+     note: "2026-12-30: a banner asks before PostHog starts, for signed-out and signed-in visitors (spec-analytics-consent-banner.md)."}
+
+  IDEA-261227-pej:
+    {type: idea, status: backlog, created: 2026-12-27, parent: CC-261227-6ji, impact: compliance, effort: l,
+     title: "Self-service account deletion and data export",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-27-public-launch.md],
+     touches: [web:settings, app:backend],
+     note: "Until then requests arrive by email. Also delete the rate-limit rows keyed by user id (user-limit:, Story 17.3; pruned after 2 days anyway)."}
+
+  IDEA-261227-lqy:
+    {type: idea, status: backlog, created: 2026-12-27, parent: CC-261227-6ji, impact: internal, effort: xs,
+     title: "Bring back the Discovery comparison group once there are enough users",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-27-public-launch.md],
+     touches: [pkg:analytics],
+     note: "PostHog flag discovery-personalization is test 100% since 2026-12-27."}
+
+  FIND-261227-s2r:
+    {type: finding, status: backlog, created: 2026-12-27, parent: CC-261227-6ji, impact: compliance, effort: m,
+     title: "Terms acceptance is enforced by the consent screen only; the API does not refuse writes of an account that has not accepted",
+     ref: [planning-artifacts/epic-readiness/epic-17-readiness.md],
+     touches: [app:backend],
+     note: "Owner decision 2026-12-27 (D2): screen only at launch."}
+
+  FIND-261227-3mh:
+    {type: finding, status: promoted, created: 2026-12-27, impact: user-visible, effort: s,
+     title: "An event correction applies at once, with no per-user limit and no copy of the old values",
+     ref: [planning-artifacts/epic-readiness/epic-17-readiness.md],
+     stories: [17-3-harden-what-a-technical-audience-will-probe],
+     touches: [web:events, app:backend],
+     note: "Owner 2026-12-27: the per-user limit goes into Story 17.3. Keeping the old values is child FIND-261229-tc6."}
+
+  FIND-261229-tc6:
+    {type: finding, status: backlog, created: 2026-12-29, parent: FIND-261227-3mh,
+     impact: user-visible, effort: s,
+     title: "A correction keeps no copy of the old values, so a bad one cannot be reverted",
+     ref: [planning-artifacts/epic-readiness/epic-17-readiness.md],
+     touches: [web:events, app:backend],
+     note: "Second half of FIND-261227-3mh: the corrections table stores the new values only. Story 17.3 builds the per-user limit and nothing else."}
+
+  FIND-261229-hh7:
+    {type: finding, status: done, fixed: 2026-12-29, created: 2026-12-29,
+     impact: user-visible, effort: s,
+     title: "No web message for the RATE_LIMITED refusals of extraction and correction (daily caps of Story 17.3)",
+     ref: [implementation-artifacts/17-3-harden-what-a-technical-audience-will-probe.md, implementation-artifacts/deferred-work.md],
+     touches: [web:events],
+     note: "Fixed 2026-12-29: both refusals show their own English or Indonesian text. Sections: Deferred from: Story 17.3 (2026-12-29)."}
+
+  FIND-261229-jed:
+    {type: finding, status: backlog, created: 2026-12-29,
+     impact: user-visible, effort: xs,
+     title: "Per-user caps of Story 17.3 (5 extractions, 10 corrections a day) are untested start values: tune, or count accepted corrections only",
+     ref: [implementation-artifacts/17-3-harden-what-a-technical-audience-will-probe.md],
+     touches: [app:backend],
+     note: "Every correction submission counts, rejected ones too; a user who fixes validation errors spends slots. Revisit with production figures."}
+
+  FIND-261227-hmp:
+    {type: finding, status: backlog, created: 2026-12-27,
+     impact: internal, effort: s,
+     title: "Replay gate second-call candidate: muted console, no quota estimate in plan, baseline ref SHA not recorded",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of 11-39a-let-the-replay-gate-ab-a-second-call-change (2026-12-27). 3 findings."}
+
+  FIND-261227-xzn:
+    {type: finding, status: backlog, created: 2026-12-27,
+     impact: internal, effort: s,
+     title: "Replay gate second-call candidate: resume rebuilds posts for a caption-only call, release id prefixes",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review round 3 of 11-39a-let-the-replay-gate-ab-a-second-call-change (2026-12-27). 2 findings."}
+
+  FIND-261227-3el:
+    {type: finding, status: backlog, created: 2026-12-27, impact: user-visible, effort: s,
+     title: "Finished event pairs stay pending in the moderator queue: nothing runs the expiry tool",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: quick-dev of dedup-review-active-events-only (2026-12-27). 1 finding."}
+
+  FIND-261227-zav:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "Live dedup runs never close the shadow escalation issue of a finished pair",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: quick-dev of dedup-review-active-events-only (2026-12-27). 1 finding."}
+
+  FIND-261227-4lt:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "Catalogue version: column test scope beyond the field map, no guard on the rules-version bump, client contract of a null or per-page version, unbounded sum if the sweep stalls",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of story-16-3-tell-clients-when-the-event-catalogue-has-changed (2026-12-27). 3 findings."}
+
+  FIND-261227-7lz:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: m,
+     title: "Catalogue version: no time component, no epoch, no timeout on the read, no bulk-write cost measure",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of story-16-3-tell-clients-when-the-event-catalogue-has-changed, round 3 (2026-12-27). 4 findings."}
+
+
+  FIND-261227-f8y:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "Consent record: ratchet is a text scan, one-active-row not index-held, codegen fix is fragile, soft-deleted user can write",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of story-17-1-require-consent-on-a-screen-after-the-first-sign-in (2026-12-27), 4 findings; and Deferred from: Story 17.1 (2026-12-27)."}
+
+  FIND-261228-9tr:
+    {type: finding, status: backlog, created: 2026-12-28, impact: internal, effort: s,
+     title: "Personalization controls: in-flight save across a session change, conditional panel unmount mid-work, lost reset answer, legal text and opt-in default to reconcile before the server switch is on",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:settings],
+     note: "Deferred from: code review of story-15-10-control-personalization-in-settings, web part, round 2 (2026-12-28). 4 findings."}
+
+  FIND-261228-c7s:
+    {type: finding, status: backlog, created: 2026-12-28, impact: internal, effort: m,
+     title: "Slice C17 web review: analytics position drift after a dismissal, Undo after a refresh, continuation offset and empty-state edge cases, shared list view and card dots geometry, duplicated Privacy panel logic, wording and e2e a11y gaps",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:settings],
+     note: "Deferred from: slice review C17 (round 1) (2026-12-28). About 20 findings."}
+
+  FIND-261228-wum:
+    {type: finding, status: backlog, created: 2026-12-28, impact: internal, effort: m,
+     title: "Slice C17 web review round 2: anonymous request in flight at first sign-in, empty state with no retry after a failed fetch, focus slot after Undo, favorite race with an in-flight page, dropped queued save, count and impression keys, pull jitter, missing browser and a11y suite coverage",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:settings],
+     note: "Deferred from: slice review C17 (round 2) (2026-12-28). About 14 findings."}
+
+  FIND-261228-oyi:
+    {type: finding, status: backlog, created: 2026-12-28, impact: internal, effort: s,
+     title: "The extraction prompt allows 10 events per post while the stepped path's code cap is 25 per request",
+     ref: [implementation-artifacts/findings-truncated-extraction-2026-12-28.md, apps/backend/src/lib/ai-processor/build-gemini-request.ts],
+     touches: [app:backend, cross:ai-extraction],
+     note: "MAX_EXTRACTED_EVENTS_PER_POST is 10 and not set in CDK; the prompt quotes it. Changing the prompt needs the replay gate."}
+
+  FIND-261228-89q:
+    {type: finding, status: backlog, created: 2026-12-28, impact: user-visible, effort: s,
+     title: "A post first finished by the daily Claude re-read gets no thumbnail or image rehost",
+     ref: [implementation-artifacts/findings-truncated-extraction-2026-12-28.md, apps/backend/src/lib/moderation-bridge/reextract/pending.ts],
+     touches: [app:backend, web:posts],
+     note: "Only the first automatic request rehosts the image and uploads the thumbnail (processAiJob)."}
+
+  FIND-261228-71d:
+    {type: finding, status: backlog, created: 2026-12-28, impact: internal, effort: s,
+     title: "Requeue review leftovers: no second call for re-read events, truncation history lost after a passing fault, invalid_credential counted but never requeued",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: quick-dev of extraction-requeue (2026-12-28). 3 findings."}
+
+  IDEA-261228-fnh:
+    {type: idea, status: backlog, created: 2026-12-28, impact: user-visible, effort: m,
+     title: "Show the schedule rows on the list card of one event that has 2 or more different dates",
+     ref: [implementation-artifacts/backlog/IDEA-261228-fnh-list-card-shows-the-schedules-of-one-event.md],
+     touches: [web:events, pkg:ui],
+     note: "Owner chose it on 2026-12-28. Not an event group, so AD-63 does not change; proposed as separate from Epic 13."}
+
+  FIND-261229-up5:
+    {type: finding, status: backlog, created: 2026-12-29, impact: compliance, effort: s,
+     title: "PostHog identity not reset on an account switch in another tab or an expired session at start",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:auth, pkg:analytics],
+     note: "Sections: Deferred from: Story 17.2 (2026-12-29); Deferred from: code review of 17-2-reset-analytics-on-sign-out (2026-12-29)."}
+
+  FIND-261229-2os:
+    {type: finding, status: backlog, created: 2026-12-29, impact: internal, effort: s,
+     title: "A numeric cap variable set to 0 or a non-number deploys and then throws at runtime",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, app:infrastructure],
+     note: "Deferred from: code review of story-16-6-save-scout-filters-for-the-account (2026-12-29). 1 finding."}
+
+  FIND-261229-rk1:
+    {type: finding, status: backlog, created: 2026-12-29, impact: internal, effort: s,
+     title: "Scout API leftovers: test state shared between subtests, a vacuous enum assertion, a lone surrogate answers a generic error, sweep loop has no time budget",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: slice review C22 (round 1) (2026-12-29). 4 findings."}
+
+  FIND-261229-yvn:
+    {type: finding, status: backlog, created: 2026-12-29, impact: internal, effort: s,
+     title: "Scout filter leftovers: create is not idempotent after an ambiguous failure, Terms hard-code the free cap of three",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:ui],
+     note: "Deferred from: code review of story 16-8-create-and-edit-a-filter, round 2 (2026-12-29). 2 findings."}
+
+  FIND-261229-tvg:
+    {type: finding, status: backlog, created: 2026-12-29, impact: internal, effort: s,
+     title: "Scout filter editor leftovers: unreadable stored rows cannot be deleted, open editor after sign-out, stale location issue, no keyword length guard, a11y nits",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:system, pkg:ui],
+     note: "Deferred from: slice review C22 (round 1, Story 16.8 web) (2026-12-29). 5 findings."}
+  FIND-261229-tpc:
+    {type: finding, status: backlog, created: 2026-12-29, impact: latent, effort: s,
+     title: "The Discovery read misses its 500 ms budget under load: p95 1.2 s at 50 in flight, about 45 a second",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: Story 17.4 capacity check (2026-12-29). 1 finding. 2026-12-30, from Indonesia direct to the API, 1 reader: read p50 1.02 s, empty query p50 0.73 s."}
+
+  FIND-261229-jvu:
+    {type: finding, status: backlog, created: 2026-12-29, impact: internal, effort: s,
+     title: "No alarm for AWS cost, API errors or latency, and no uptime check",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:infrastructure],
+     note: "Deferred from: Story 17.4 capacity check (2026-12-29). 1 finding. 2026-12-30: still no AWS budget."}
+
+  FIND-261229-ea3:
+    {type: finding, status: backlog, created: 2026-12-29, impact: latent, effort: s,
+     title: "Event group leftovers: stale group after merge or soft delete, capped or unsettled events never re-evaluated, attach does not raise review",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of story-13-1 part A (2026-12-29). 3 findings."}
+
+  FIND-261229-kya:
+    {type: finding, status: backlog, created: 2026-12-29, impact: latent, effort: s,
+     title: "Event group leftovers round 2: dead anchor after merge, unevaluated events never retried, stale pending dedup suggestion, offset cursor, small edge cases",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of story-13-1 part A, round 2 (2026-12-29). 5 findings."}
+
+  FIND-261229-4l6:
+    {type: finding, status: backlog, created: 2026-12-29, impact: latent, effort: s,
+     title: "Scout list leftovers: unbounded notIn on later ID blocks, device entry kept after a cold-start session change, state gaps for the 16.10 screen",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:system],
+     note: "Deferred from: slice review C23 (round 1, Story 16.9) (2026-12-29). 5 findings."}
+
+  FIND-261230-lfu:
+    {type: finding, status: backlog, created: 2026-12-30, impact: internal, effort: s,
+     title: "Scout page leftovers: list waits for saved places even when no filter needs them, a11y and test nits",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:system, pkg:ui],
+     note: "Deferred from: Story 16.10 (code review round 2) (2026-12-30). 2 findings."}
+
+  FIND-261230-yae:
+    {type: finding, status: backlog, created: 2026-12-30, impact: internal, effort: s,
+     title: "Scout page day-change regroup, rare running-key SQL/domain gaps, small a11y and test nits",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:system, pkg:ui],
+     note: "Deferred from: Story 16.10 (code review round 3) (2026-12-30). 3 findings."}
+  IDEA-261230-gz8:
+    {type: idea, status: backlog, created: 2026-12-30, impact: user-visible, effort: m,
+     title: "Warn on an upcoming event when the organizer post is gone, and send it to a moderator",
+     ref: [implementation-artifacts/backlog/IDEA-261230-gz8-warn-when-the-organizer-post-is-gone.md],
+     touches: [web:events, web:moderation, app:backend]}
+
+  IDEA-261230-xbu:
+    {type: idea, status: backlog, created: 2026-12-30, impact: user-visible, effort: m,
+     title: "Detect posts that announce a cancellation or postponement of a stored event",
+     ref: [implementation-artifacts/backlog/IDEA-261230-xbu-detect-cancellation-and-postponement-posts.md],
+     touches: [cross:ai-extraction, app:backend, web:events, web:moderation]}
+
+  IDEA-261230-pt4:
+    {type: idea, status: backlog, created: 2026-12-30, impact: user-visible, effort: s,
+     title: "Show another source post when the primary post cannot be embedded",
+     ref: [implementation-artifacts/backlog/IDEA-261230-pt4-embed-another-source-post-when-the-primary-is-gone.md],
+     touches: [web:events, pkg:ui, app:backend]}
+
+  FIND-261230-591:
+    {type: finding, status: backlog, created: 2026-12-30, impact: latent, effort: s,
+     title: "The public embed-by-slug query calls Meta for any well-formed slug, with no limit of its own",
+     ref: [implementation-artifacts/backlog/FIND-261230-591-public-embed-lookup-has-no-limit.md],
+     touches: [app:backend]}
+
+  BUG-261230-6hx:
+    {type: bug, status: done, created: 2026-12-30, impact: user-visible, effort: xs,
+     title: "Toggle looks the same on and off: both states use the ink colour, only the knob moves",
+     ref: [], touches: [pkg:ui, cross:ux-tokens, web:settings],
+     note: "packages/ui switch.tsx: bg-primary and --input are the same ink in light, near-same cream in dark; the knob's shadow-lg is a 6px hard shadow outside the track."}
+  BUG-261230-7xe:
+    {type: bug, status: backlog, created: 2026-12-30, impact: user-visible, effort: xs,
+     title: "The repeat icon on list and calendar cards says 'Repeats on' in English on /id",
+     ref: [implementation-artifacts/deferred-work.md], touches: [web:events, pkg:ui, cross:i18n],
+     note: "Deferred from: quick batch toggle, related-card words, quota link (2026-12-30). No surface passes repeatBadgeAriaLabel."}
+  FIND-261230-d0l:
+    {type: finding, status: backlog, created: 2026-12-30, impact: internal, effort: s,
+     title: "The EventCard status words are mapped by hand on each card surface, so a new one misses them",
+     ref: [implementation-artifacts/deferred-work.md], touches: [web:events, cross:i18n],
+     note: "Deferred from: quick batch toggle, related-card words, quota link (2026-12-30). BUG-261224-wu4 came from this."}
+
+  IDEA-261230-ig4:
+    {type: idea, status: backlog, created: 2026-12-30, impact: latent, effort: l,
+     title: "Multi-city Discovery: detect the visitor's area and build a list that is mostly local events",
+     ref: [implementation-artifacts/backlog/IDEA-261230-ig4-multi-city-discovery-bucket.md],
+     touches: [web:locations, app:backend, pkg:domain, pkg:database]}
+
+  FIND-261230-k6t:
+    {type: finding, status: backlog, created: 2026-12-30, impact: latent, effort: s,
+     title: "Drop the old one-anonymous-row index of discovery_buckets before a second area is written",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:database],
+     note: "Deferred from: bmad-quick-dev discovery rotation review (2026-12-30). 1 finding."}
+
+  FIND-261230-5rg:
+    {type: finding, status: backlog, created: 2026-12-30, impact: internal, effort: m,
+     title: "Test suite fails on a Windows checkout and has two timing- or order-dependent tests",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, web:events],
+     note: "Deferred from: bmad-quick-dev discovery rotation review (2026-12-30). 1 finding."}
+
+  BUG-261230-163:
+    {type: bug, status: done, created: 2026-12-30, impact: user-visible, effort: xs,
+     title: "No push was ever sent in production: the Firebase private key could not be parsed",
+     ref: [implementation-artifacts/spec-fix-push-key-and-end-before-start.md],
+     touches: [app:backend, cross:notifications],
+     note: "Secret holds the base64 body only and env.ts never unfolded \\n. Fixed in PR #586, deployed 2026-12-30; the key was rotated before the deploy. No real push confirmed yet (FIND-261230-lrh)."}
+
+  BUG-261230-e7g:
+    {type: bug, status: done, created: 2026-12-30, impact: user-visible, effort: s,
+     title: "A schedule ending before its start (mostly over New Year) lost the whole post at ingestion",
+     ref: [implementation-artifacts/spec-fix-push-key-and-end-before-start.md],
+     touches: [app:backend, pkg:domain, cross:ai-extraction],
+     note: "Fixed in PR #586, deployed 2026-12-30. The posts lost on 26, 28 and 30 Dec were restored the same day. The errors of 26 Oct, 10 and 17 Dec were not traced."}
+
+  FIND-261230-hl6:
+    {type: finding, status: backlog, created: 2026-12-30, impact: user-visible, effort: s,
+     title: "No alarm on the ingestion dead-letter queue: a failed post is gone after 1 day unnoticed",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:infrastructure],
+     note: "Deferred from: launch checks (2026-12-30). 1 finding."}
+
+  FIND-261230-v4g:
+    {type: finding, status: backlog, created: 2026-12-30, impact: user-visible, effort: s,
+     title: "SES is still in the sandbox and the domain identity failed: mail reaches verified addresses only",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:infrastructure],
+     note: "Deferred from: launch checks (2026-12-30). 1 finding."}
+
+  FIND-261230-2cy:
+    {type: finding, status: backlog, created: 2026-12-30, impact: user-visible, effort: xs,
+     title: "AWS is on the free plan: access ends about 2027-02-21, or earlier if the credits run out",
+     ref: [docs/infrastructure/10-capacity-and-plan-limits.md],
+     touches: [app:infrastructure, cross:process],
+     note: "Read by the owner 2026-12-30: USD 97.32 credits, 53 days left. Upgrade to a paid plan before either runs out. Estimate after the free plan: about USD 6-7 a month plus tax."}
+
+  FIND-261230-lrh:
+    {type: finding, status: backlog, created: 2026-12-30, impact: user-visible, effort: xs,
+     title: "After deploying the launch fixes: confirm one real push and re-extract the lost posts",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, cross:process],
+     note: "Deferred from: launch checks (2026-12-30). 1 finding. 2026-12-30: deployed and the three lost posts restored (5 events). Still open: see one real push arrive, then delete the old Firebase key."}
+
+  BUG-261230-0l6:
+    {type: bug, status: backlog, created: 2026-12-30, impact: latent, effort: xs,
+     title: "An unreadable schedule end date still reaches the insert, and the correction job does not repair one",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:domain],
+     note: "Deferred from: launch checks (2026-12-30). 2 findings."}
+
+  FIND-261230-uoa:
+    {type: finding, status: backlog, created: 2026-12-30, impact: latent, effort: m,
+     title: "Event groups: events never re-evaluated, stale windows and dead anchors after merges, candidate query cut, no unique index per ACTIVITY anchor",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:database],
+     note: "Deferred from: bmad-code-review Story 13.1 part A, round 3 (2026-12-30). 1 batch of related findings; belongs with the Story 13.3 backfill or part B."}
+
+  FIND-261230-dof:
+    {type: finding, status: backlog, created: 2026-12-30, impact: latent, effort: s,
+     title: "Moderator event groups list pages by an offset cursor: a concurrent insert or dissolve can repeat or skip a group between pages",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: bmad-code-review Story 13.1 part B, round 4 (2026-12-30). Keyset cursor on (createdAt, id) fixes it."}
+
+  IDEA-261230-yso:
+    {type: idea, status: backlog, created: 2026-12-30, impact: user-visible, effort: l,
+     title: "Scout filters: switch each filter on or off, and richer plain-language operators",
+     ref: [implementation-artifacts/backlog/IDEA-261230-yso-scout-filter-on-off-and-richer-operators.md],
+     touches: [web:events, pkg:ui, pkg:domain, app:backend, pkg:database, cross:i18n]}
+
+  FIND-261230-ljq:
+    {type: finding, status: backlog, created: 2026-12-30, impact: latent, effort: s,
+     title: "The API Lambda environment is about 100 bytes under the 4 KB limit, and no check fails before the deploy does",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:infrastructure],
+     note: "Deferred from: deploy of Story 13.1 part A (2026-12-30): 4151 bytes, limit 4096; fixed by removing the four detector switches from the API. The next variable added to the API Lambda can break the deploy again."}
+
+  IDEA-261230-6uw:
+    {type: idea, status: backlog, created: 2026-12-30, impact: internal, effort: s,
+     title: "Per-user rate limit for the Scout bell (setScoutFilterNotification), whose toggling and delete or undo are unlimited",
+     ref: [specs/ritual-session-orchestrator/decisions/s-C25-parta.md],
+     touches: [app:backend],
+     note: "Owner 2026-12-30: no limit in 16.11. See also FIND-261226-tew."}
+
+  FIND-261230-doo:
+    {type: finding, status: backlog, created: 2026-12-30, impact: internal, effort: xs,
+     title: "The orchestrator's load-env keeps inline .env comments, so SCRAPE_* reach children broken and 32 backend tests fail",
+     ref: [specs/ritual-session-orchestrator/mailbox-runner/src/load-env.ts],
+     touches: [cross:process],
+     note: "Found 2026-12-30 in the Story 16.11 fix pass."}
+
+  FIND-261230-6ia:
+    {type: finding, status: backlog, created: 2026-12-30, impact: latent, effort: s,
+     title: "Event groups tab: small cosmetic gaps (pagination meta after the last row of a page, raw date strings, rename no-op message, slug encoding, test-only import)",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:moderation],
+     note: "Deferred from: bmad-code-review Story 13.1 part B, round 2 (2026-12-30). 1 batch of related findings, all low."}
+
+  FIND-261230-s70:
+    {type: finding, status: backlog, created: 2026-12-30, impact: latent, effort: s,
+     title: "Sticky header and ambient banner use bare z-10 and z-20 outside the AD-33 tiers",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:ui],
+     note: "Deferred from: mobile filter drawer layering fix (2026-12-30). 1 finding."}
+
+  IDEA-261230-n7d:
+    {type: idea, status: backlog, created: 2026-12-30, impact: latent, effort: s,
+     title: "Stop building the Next 7 days Discovery bucket once no client reads it",
+     ref: [planning-artifacts/festgrid-architecture-spine.md],
+     touches: [app:backend, pkg:database],
+     note: "AD-78 rule 6 (owner, 2026-12-30): after the search redesign is out and older clients have gone."}
+
+  FIND-261230-5se:
+    {type: finding, status: backlog, created: 2026-12-30, impact: latent, effort: s,
+     title: "Event groups tab: history entry on open, extra requests after Dissolve, rename input editable during an action, small target sizes",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:moderation],
+     note: "Deferred from: bmad-code-review Story 13.1 part B, round 3 (2026-12-30). 1 batch of related findings, all low."}
+
+  FIND-261231-xsu:
+    {type: finding, status: backlog, created: 2026-12-31, impact: latent, effort: s,
+     title: "useRequireModerator: a failed or paused me read sends a moderator home or loads forever; UX rail text stale",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:auth],
+     note: "Deferred from: bmad-code-review Story 16.12 (2026-12-31). 1 batch of related findings, all low."}
+
+  FIND-261231-4cb:
+    {type: finding, status: backlog, created: 2026-12-31, impact: latent, effort: s,
+     title: "Route ratchet for /feed and /scout: residual pattern and scan gaps; a few weak assertions in the 16.12 tests",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:auth],
+     note: "Deferred from: bmad-code-review Story 16.12, round 3 (2026-12-31). 1 batch of related findings, all low."}
+
+  CC-261231-v6j:
+    {type: proposal, status: triaged, created: 2026-12-31, impact: internal, effort: xs,
+     title: "Merge Epic 18 stories 18.3 and 18.6 into neighbours; add a story merge check",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-31-merge-epic-18-stories.md],
+     touches: [cross:process]}
+
+  FIND-270101-smx:
+    {type: finding, status: backlog, created: 2027-01-01, impact: user-visible, effort: s,
+     title: "A timed-out second extraction call is never retried: the event keeps no core name, activity type or participation mode",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, cross:ai-extraction],
+     note: "Deferred from: production verification of the port refactor (2027-01-01). Since 2026-12-22, 7 of 1,055 second calls ended with failed naming (timeout, 20 s). No retry, no backfill."}
+  FIND-270101-deh:
+    {type: finding, status: backlog, created: 2027-01-01, impact: internal, effort: m,
+     title: "Tracked files still hold real post links and sample data that the public-repository rule keeps out",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [cross:process],
+     note: "Deferred from: sample data in tracked files (2027-01-01). 1 finding."}
+
+  IDEA-270102-xfb:
+    {type: idea, status: backlog, created: 2027-01-02, impact: user-visible, effort: m,
+     title: "Discovery: rank events partly by what many users favorite, schedule and read",
+     ref: [implementation-artifacts/backlog/IDEA-270102-xfb-discovery-trend-signal.md],
+     touches: [app:backend, pkg:domain, pkg:database, cross:prd]}

@@ -169,6 +169,27 @@ test('processManualExtractionJob REEXTRACT_PREVIEW (AD-40)', async (t) => {
     assert.strictEqual((row.requestPayload as ManualExtractionRequestPayload).message.content, '', 'caption blanked after the job');
   });
 
+  await t.test('Story 11.34: the preview normalises a month row before Apply keeps it (whole month, no times, precision kept) and logs one line', async () => {
+    const post = await makePost('The caption to extract');
+    const monthItem = { ...previewEvent('2027-05-09', 'Reex Month Fair ' + suffix), schedules: [{ isMainSchedule: true, eventStartDate: '2027-05-09', eventStartTime: '19:00:00', datePrecision: 'month', location: 'Reex Zoo' }] };
+    gemini([monthItem]);
+    const info = t.mock.method(console, 'info', () => {});
+    const before = await fixtureCounts();
+
+    const id = await insertJob({ message: message(post, 'The caption to extract'), existingPostAccountId: account.id, mode: 'REEXTRACT_PREVIEW', postStored: true, rescraped: false });
+    await processManualExtractionJob(id);
+
+    const row = await readJob(id);
+    assert.strictEqual(row.status, 'SUCCEEDED');
+    const preview = row.resultData as ReextractionPreviewResult;
+    const kept = (preview.extracted as any).events[0].schedules[0];
+    assert.deepStrictEqual([kept.eventStartDate, kept.eventEndDate, kept.datePrecision, 'eventStartTime' in kept], ['2027-05-01', '2027-05-31', 'month', false]);
+    const lines = info.mock.calls.map((c) => String(c.arguments[0])).filter((l) => l.includes('month-precision'));
+    assert.deepStrictEqual(lines, [`[generateReextractionPreview] month-precision post=${post.id} monthRows=1 monthTimeDropped=1 monthSpanKeptAsDay=0 monthWeekdaysKeptAsDay=0 monthDateInvalid=0`]);
+    info.mock.restore();
+    assert.deepStrictEqual(await fixtureCounts(), before, 'preview must not write events/schedules/event_posts');
+  });
+
   await t.test('rescraped caption for a post with null content: posts.content stays null, payload blanked', async () => {
     const post = await makePost(null);
     gemini([previewEvent('2026-12-20', 'Reex Unrelated Gala ' + suffix)]);

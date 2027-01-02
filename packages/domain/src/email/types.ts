@@ -14,6 +14,7 @@ export interface EmailTemplateVariables {
     userName: string;
     queuedPostCount: number;
     queuedDays: number;
+    windowDays: number;
     apiKeyManagementUrl: string;
   };
   INVALID_API_KEY_ALERT: {

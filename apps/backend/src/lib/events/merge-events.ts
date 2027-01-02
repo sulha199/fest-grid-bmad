@@ -1,4 +1,4 @@
-import { eq, and, inArray } from 'drizzle-orm';
+import { eq, and, inArray, notExists, sql } from 'drizzle-orm';
 import { refreshEventDerivedFields } from './refresh-event-derived-fields.js';
 import {
   events,
@@ -16,7 +16,9 @@ import {
 import { normalizeEventLinkUrl } from '@festgrid/domain/events';
 import { activeOnly } from '@festgrid/graphql-select';
 import type { DbExecutor } from './set-event-primary-post.js';
+import { gainedFirstDayRowFromMonth, readHasDisplayedDayRow } from './event-notification-eligibility.js';
 import { findScheduleByStartDate } from './schedule-date-match.js';
+import { releaseMembershipForMerge, restoreMembershipAfterUndo, takeEventGroupWriteLock } from '../event-groups/event-group-writer.js';
 
 /** Who decided a dedup: `moderator` (a person) or `ai_skill` (the AI reviewer). */
 export type ResolutionSource = (typeof resolutionSourceEnum.enumValues)[number];
@@ -80,6 +82,11 @@ async function assertMergeable(executor: DbExecutor, winnerId: string, loserId: 
 export interface MergeEventsResult {
   merge: EventMergeRow;
   winner: EventRow;
+  /**
+   * Story 11.33: the winner was month-only before the merge (a `month` row, no displayed `day` row) and has a displayed `day` row after it. A caller that notifies (the moderator
+   * accept, post-commit) passes it to `isNotificationOwedAfterWrite`; the bulk tools and the AI-review apply never notify.
+   */
+  gainedFirstDisplayedDayRow: boolean;
 }
 
 /**
@@ -109,6 +116,7 @@ export async function mergeEvents(
   // only repoints what references a schedule, it never removes the schedule rows themselves).
   const loserSchedules = await executor.select().from(schedules).where(eq(schedules.eventId, loserId));
   const winnerSchedules: ScheduleRow[] = await executor.select().from(schedules).where(eq(schedules.eventId, winnerId));
+  const winnerSchedulesBefore = [...winnerSchedules]; // the copy step pushes onto `winnerSchedules`
 
   // Step 2: favorites -- repoint, or dedupe-soft-delete when the winner already has an active
   // favorite for the same user (favorites.unique(userId, eventId)).
@@ -136,8 +144,10 @@ export async function mergeEvents(
   // enrichment) -- both schedules remain independently readable until the loser is excluded by
   // `activeOnly`.
   const scheduleIdMap = new Map<string, string>();
+  // Story 11.35 (owner answer 1): the ids of the rows copied onto the winner, journaled so an undo can remove a copied month row.
+  const copiedScheduleIds: string[] = [];
   for (const loserSchedule of loserSchedules) {
-    const match = findScheduleByStartDate(winnerSchedules, loserSchedule.eventStartDate);
+    const match = findScheduleByStartDate(winnerSchedules, loserSchedule.eventStartDate, loserSchedule.datePrecision);
     if (match) {
       scheduleIdMap.set(loserSchedule.id, match.id);
       continue;
@@ -151,6 +161,8 @@ export async function mergeEvents(
         // stored stage is not a new stage decision, so the stage switch does not govern it.
         stage: loserSchedule.stage,
         stageSource: loserSchedule.stageSource,
+        // Story 11.33: a copied `month` row stays `month`, never silently a guessed first-of-month `day`.
+        datePrecision: loserSchedule.datePrecision,
         eventStartDate: loserSchedule.eventStartDate,
         eventEndDate: loserSchedule.eventEndDate,
         eventStartTime: loserSchedule.eventStartTime,
@@ -170,11 +182,13 @@ export async function mergeEvents(
       })
       .returning();
     winnerSchedules.push(copy);
+    copiedScheduleIds.push(copy.id);
     scheduleIdMap.set(loserSchedule.id, copy.id);
   }
 
   // Story 11.13 (AD-58 Rule 2): the winner's schedule set changed, so its flags, main row and highlight are derived again.
   await refreshEventDerivedFields(executor, winnerId);
+  const gainedFirstDisplayedDayRow = gainedFirstDayRowFromMonth(winnerSchedulesBefore, await readHasDisplayedDayRow(executor, winnerId));
 
   // Step 4: calendar additions -- repoint to the mapped winner schedule, or dedupe-soft-delete
   // when the winner already has an active row for the same (userId, targetScheduleId)
@@ -275,6 +289,9 @@ export async function mergeEvents(
   // Step 9: soft-delete the loser.
   await executor.update(events).set({ deletedAt: new Date(), mergedIntoEventId: winnerId }).where(eq(events.id, loserId));
 
+  // Step 9b (Story 13.1, AD-63 Rule 9): the loser leaves its group (the survivor keeps its own); the group id is journaled so undo can restore it.
+  const loserPriorGroupId = await releaseMembershipForMerge(executor, loserId);
+
   // Step 10: the journal row -- the single source of truth `undoEventMerge` reads from.
   const [merge] = await executor
     .insert(eventMerges)
@@ -296,6 +313,8 @@ export async function mergeEvents(
       repointedEventPostIds,
       repointedAliasIds,
       repointedRegistrationOptionIds,
+      copiedScheduleIds,
+      loserPriorGroupId,
     })
     .returning();
 
@@ -310,7 +329,7 @@ export async function mergeEvents(
   // Step 12: the re-selected winner row reflects the notified_at change above, if any.
   const [updatedWinner] = await executor.select().from(events).where(eq(events.id, winnerId));
 
-  return { merge, winner: updatedWinner };
+  return { merge, winner: updatedWinner, gainedFirstDisplayedDayRow };
 }
 
 /**
@@ -327,6 +346,9 @@ export async function undoEventMerge(executor: DbExecutor, mergeId: string, _mod
     throw new EventMergeAlreadyUndoneError(`Event merge ${mergeId} has already been undone.`);
   }
 
+  // Lock order (Story 13.1): a loser that goes back into a group takes the group write lock BEFORE the row lock of the UPDATE below.
+  if (merge.loserPriorGroupId !== null) await takeEventGroupWriteLock(executor);
+
   // Step 1: restore the loser -- un-delete, clear the merge pointer, restore its slug and
   // notified_at exactly as they were immediately before the merge.
   await executor
@@ -338,6 +360,9 @@ export async function undoEventMerge(executor: DbExecutor, mergeId: string, _mod
       notifiedAt: merge.loserPriorNotifiedAt,
     })
     .where(eq(events.id, merge.loserEventId));
+
+  // Step 1b (Story 13.1, AD-63 Rule 9): the loser goes back into the group it left, only while that group is still ACTIVE.
+  await restoreMembershipAfterUndo(executor, merge.loserEventId, merge.loserPriorGroupId);
 
   // Step 2: restore the winner's notified_at, only if the merge actually changed it.
   if (merge.winnerNotifiedAtChanged) {
@@ -416,9 +441,32 @@ export async function undoEventMerge(executor: DbExecutor, mergeId: string, _mod
   // Step 10: mark the journal row itself as undone -- guards against undo-after-undo.
   await executor.update(eventMerges).set({ undoneAt: new Date() }).where(eq(eventMerges.id, mergeId));
 
-  // Step 11: schedules copied onto the winner during the original merge are deliberately never
-  // deleted here -- harmless, unreferenced leftovers once their calendar_additions repoint is
-  // reversed (see Story 3.6w Dev Notes "Why copied schedules are never deleted on undo").
+  // Step 11 (Story 11.35, owner answer 1): a schedule row the merge copied onto the winner is removed again only when it is still a
+  // `month` row and nothing references it (no calendar addition, active or soft-deleted: `calendar_additions.schedule_id` cascades) and no merge not yet undone names it as a `previousScheduleId` of its journal.
+  // A copied `day` row stays, as Story 3.6w decided (a user may have used it since); a journal row from before the column has [] and
+  // leaves its copies. `schedules` has no `deleted_at`, so this is a hard delete, and it is the one `schedules` delete of the undo
+  // (the owner role runs it; `dedup_review_apply` never undoes).
+  const copiedScheduleIds = merge.copiedScheduleIds ?? [];
+  if (copiedScheduleIds.length > 0) {
+    await executor
+      .delete(schedules)
+      .where(
+        and(
+          inArray(schedules.id, copiedScheduleIds),
+          eq(schedules.eventId, merge.winnerEventId),
+          eq(schedules.datePrecision, 'month'),
+          notExists(executor.select({ one: sql`1` }).from(calendarAdditions).where(eq(calendarAdditions.scheduleId, schedules.id))),
+          // Round 3: a merge not yet undone that repointed an addition away from this row (`previousScheduleId`) restores it on its own
+          // undo; the jsonb may be the double-encoded string of drizzle (BUG-063), hence the unwrap; deleting the row first would make that undo fail on the foreign key (merge B into A, then A into C, undo the first).
+          sql`NOT EXISTS (
+            SELECT 1 FROM ${eventMerges} AS later, jsonb_array_elements(CASE WHEN jsonb_typeof(later.repointed_calendar_addition_ids) = 'string' THEN (later.repointed_calendar_addition_ids #>> '{}')::jsonb ELSE later.repointed_calendar_addition_ids END) AS entry
+            WHERE later.undone_at IS NULL AND later.id <> ${mergeId} AND entry ->> 'previousScheduleId' = ${schedules.id}::text
+          )`
+        )
+      );
+    // The winner's schedule set changed, so its flags, main row and highlight are derived again (AD-58 Rule 2).
+    await refreshEventDerivedFields(executor, merge.winnerEventId);
+  }
 
   const [restoredLoser] = await executor.select().from(events).where(eq(events.id, merge.loserEventId));
   return restoredLoser;

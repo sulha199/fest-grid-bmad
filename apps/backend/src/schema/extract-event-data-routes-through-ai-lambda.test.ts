@@ -2,6 +2,7 @@ import test from 'node:test';
 import * as assert from 'node:assert';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
+import { readResolverSources } from '../lib/test-support/resolver-source.js';
 
 // Story 4.2b (replaces Story 3.20's Task 4.3 guard, FIND-068) -- source-scan invariants that keep
 // the pre-AI face blur (Story 3.20) covering manual "AI-Assisted Correction" extraction.
@@ -14,15 +15,14 @@ import { resolve } from 'path';
 //     (no opt-in exception for manual extraction, user decision). Its two callers must go through it and never build a request.
 //
 // Paths resolve from __dirname so the test works from any working directory.
-const RESOLVERS_PATH = resolve(__dirname, 'resolvers.ts');
 const AI_DIR = resolve(__dirname, '../lib/ai-processor');
 const MANUAL_JOB_PATH = resolve(AI_DIR, 'extract-events-with-gemini.ts');
 const MANUAL_EXTRACTION_CALLERS = ['process-manual-extraction-job.ts', 'generate-reextraction-preview.ts', 'reextract-preview-handler.ts'];
 
-test('resolvers.ts never builds a Gemini request or calls the builder (Story 4.2b, FIND-068)', () => {
-  const content = readFileSync(RESOLVERS_PATH, 'utf8');
-  assert.ok(!/buildGeminiExtractionRequest/.test(content), 'resolvers.ts must not reference buildGeminiExtractionRequest at all');
-  assert.ok(!/build-gemini-request/.test(content), 'resolvers.ts must not import build-gemini-request (it statically pulls in the blur-adjacent runtime)');
+test('the resolvers never build a Gemini request or calls the builder (Story 4.2b, FIND-068)', () => {
+  const content = readResolverSources();
+  assert.ok(!/buildGeminiExtractionRequest/.test(content), 'the resolvers must not reference buildGeminiExtractionRequest at all');
+  assert.ok(!/build-gemini-request/.test(content), 'the resolvers must not import build-gemini-request (it statically pulls in the blur-adjacent runtime)');
 });
 
 test('the shared manual extraction call passes the blur option with no owner opt-in (Story 4.2b, FIND-068, Story 10.6)', () => {

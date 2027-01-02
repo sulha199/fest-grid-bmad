@@ -20,6 +20,7 @@ query getEvents($limit: Int, $offset: Int, $query: EventQueryConditionInput, $ti
         displayStartDate
         displayEndDate
         displayIsDummy
+        datePrecision
         id
         isMainSchedule
         eventStartDate
@@ -77,6 +78,17 @@ query getEventBySlug($slug: String!) {
     hashtags
     organizerName
     contactInfo
+    fromPrice
+    eventTiers {
+      label
+      kind
+      audience
+      conditions
+      price
+      startDate
+      endDate
+      lowConfidence
+    }
     hasPrivateContact
     links {
       id
@@ -144,6 +156,7 @@ query getEventBySlug($slug: String!) {
       displayStartDate
       displayEndDate
       displayIsDummy
+      datePrecision
       id
       isMainSchedule
       title
@@ -237,16 +250,26 @@ query getEventForIcsExport($id: ID!) {
     eventName
     slug
     description
+    highlight
+    organizerName
     location
-    locationKeywords    schedules {
+    schedules {
       id
+      title
+      stage
       eventStartDate
       eventEndDate
       eventStartTime
       eventEndTime
       timezone
+      timezoneStatus
+      datePrecision
+      displayIsDummy
+      performers
+      ticketPrice
+      applicableDaysOfWeek
       location
-      locationKeywords      locationDetails {
+      locationDetails {
         formattedAddress
       }
     }
@@ -273,6 +296,7 @@ query getEventsForCalendar($limit: Int, $offset: Int, $perDayLimit: Int, $query:
         displayStartDate
         displayEndDate
         displayIsDummy
+        datePrecision
         id
         isMainSchedule
         eventStartDate
@@ -316,6 +340,7 @@ query getEventsForMyCalendar($limit: Int, $offset: Int, $query: EventQueryCondit
         displayStartDate
         displayEndDate
         displayIsDummy
+        datePrecision
         id
         isMainSchedule
         eventStartDate
@@ -359,6 +384,7 @@ query getArchivedEvents($limit: Int, $offset: Int, $timezone: String) {
         displayStartDate
         displayEndDate
         displayIsDummy
+        datePrecision
         isMainSchedule
         eventStartDate
         ticketPrice

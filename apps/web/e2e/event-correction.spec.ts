@@ -6,9 +6,13 @@ if (storageStatePath) {
 }
 
 // A submitted correction is applied to the event straight away (name, location, schedule), and the E2E
-// database is shared by every spec. These tests therefore edit a fixture no other spec reads, rather
+// database is shared by every spec. These tests therefore edit a fixture few other specs read, rather
 // than the Ongoing Culture Fest that discovery, details, reports and the calendar specs look up by name.
+// Those that do read it (registration-cta searches Discovery for it) run after this file in some shards, so
+// every value saved here must keep it findable: the name still starts with the seeded one, and the dates stay
+// in the future (Discovery hides events that are over).
 const CORRECTION_FIXTURE_PATH = "/en/events/upcoming-family-workshop-2027-fixed";
+const AI_EVENT_NAME = "Upcoming Family Workshop 2027 AI Extracted";
 
 test.describe("Event Correction E2E", () => {
   test("authenticated happy path: open more actions, click Correct Data, edit field, submit and assert success toast", async ({ page }) => {
@@ -83,7 +87,7 @@ test.describe("Event Correction E2E", () => {
               extractionJob: {
                 status: "SUCCEEDED",
                 data: {
-                  eventName: "AI Extracted Event",
+                  eventName: AI_EVENT_NAME,
                   types: ["FESTIVAL"],
                   categories: ["MUSIC"],
                   location: "AI Extracted Location",
@@ -93,8 +97,8 @@ test.describe("Event Correction E2E", () => {
                   schedules: [
                     {
                       isMainSchedule: true,
-                      eventStartDate: "2026-11-20",
-                      eventEndDate: "2026-11-22",
+                      eventStartDate: "2027-11-20",
+                      eventEndDate: "2027-11-22",
                       eventStartTime: "12:00",
                       eventEndTime: "21:00",
                       title: "AI Extracted Stage",
@@ -149,7 +153,7 @@ test.describe("Event Correction E2E", () => {
 
     // Wait for the form fields to be updated with extracted event name
     const eventNameInput = page.getByLabel("Event Name");
-    await expect(eventNameInput).toHaveValue("AI Extracted Event");
+    await expect(eventNameInput).toHaveValue(AI_EVENT_NAME);
 
     // Click Submit
     const submitBtn = page.getByRole("button", { name: "Submit Correction" });
@@ -162,6 +166,6 @@ test.describe("Event Correction E2E", () => {
     await expect(dialogTitle).not.toBeVisible();
 
     // Verify React Query patch
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("AI Extracted Event");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(AI_EVENT_NAME);
   });
 });

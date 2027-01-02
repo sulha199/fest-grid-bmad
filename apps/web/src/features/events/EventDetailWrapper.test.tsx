@@ -6,6 +6,8 @@ import userEvent from "@testing-library/user-event"
 import * as RadixDialog from "@radix-ui/react-dialog"
 import { AppShell } from "@festgrid/ui"
 import { EventDetailLoading } from "./EventDetailLoading"
+import { selectShownIds, useDiscoveryListStore } from "@/lib/state/discovery-list-store"
+import { DiscoveryList, DiscoverySource } from "@/generated/graphql"
 
 class MockResizeObserver {
   observe() {}
@@ -81,12 +83,14 @@ vi.mock("@festgrid/analytics", () => ({
     capture: mockPosthogCapture,
   }),
   capturePostHogEvent: (...args: unknown[]) => mockCapturePostHogEvent(...args),
+  // Story 15.7: the navigation hook reads the Discovery list through `useDiscoveryEvents` (no request here: `enabled: false`).
+  useFeatureFlagVariant: () => ({ settled: true, variant: null }),
 }))
 
+// Story 15.8: `toast(...)` itself is called by the Not interested flow (the Undo toast), so the mock is callable.
+const mockToast = vi.hoisted(() => Object.assign(vi.fn(() => "toast-id"), { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() }))
 vi.mock("sonner", () => ({
-  toast: {
-    success: vi.fn(),
-  },
+  toast: mockToast,
 }))
 
 let mockSession: any = null
@@ -96,16 +100,25 @@ vi.mock("@/components/providers/auth-session-provider", () => ({
   }),
 }))
 
+const mockRequestLogin = vi.fn((): Promise<boolean> => Promise.resolve(false));
+vi.mock('@/components/providers/login-prompt-provider', () => ({
+  useLoginPrompt: () => ({ requestLogin: mockRequestLogin }),
+}));
+
 // Mock next-intl
 // When `mockIntlMessages` is set (a test that needs the real strings) the mock reads the real locale file and fills `{name}` values;
 // otherwise it returns `Namespace.key` as before. `mockLocale` drives `useLocale`.
 let mockIntlMessages: Record<string, Record<string, unknown>> | null = null
 let mockLocale = "en"
 vi.mock("next-intl", () => ({
-  useTranslations: (namespace: string) => (key: string, values?: Record<string, unknown>) => {
-    const message = mockIntlMessages?.[namespace]?.[key]
-    if (typeof message === "string") return message.replace(/\{(\w+)\}/g, (_m, name: string) => String(values?.[name] ?? ""))
-    return `${namespace}.${key}`
+  useTranslations: (namespace: string) => {
+    const translate = (key: string, values?: Record<string, unknown>) => {
+      const message = mockIntlMessages?.[namespace]?.[key]
+      if (typeof message === "string") return message.replace(/\{(\w+)\}/g, (_m, name: string) => String(values?.[name] ?? ""))
+      return `${namespace}.${key}`
+    }
+    // The correction dialog formats one message with markup.
+    return Object.assign(translate, { rich: (key: string) => `${namespace}.${key}`, raw: (key: string) => mockIntlMessages?.[namespace]?.[key] ?? `${namespace}.${key}` })
   },
   useLocale: () => mockLocale,
 }))
@@ -203,7 +216,17 @@ const expandPoster = async () => {
 
 const api = graphql.link("*/api/graphql")
 
+// Story 15.8: the server switch as `getMySettings` says it, and the mutation calls the mocked server received.
+let mockPersonalizationAvailable = false
+const mockSetNotInterestedCalls: Array<{ eventId: string; value: boolean }> = []
 const handlers = [
+  api.query("getMySettings", () =>
+    HttpResponse.json({ data: { mySettings: { id: "s_1", hidePastEventsAfterDays: 0, pushNotificationsEnabled: false, keepViewHistory: true, personalizationAvailable: mockPersonalizationAvailable, createdAt: "x", updatedAt: "x" } } }),
+  ),
+  api.mutation("setNotInterested", ({ variables }) => {
+    mockSetNotInterestedCalls.push({ eventId: variables.eventId as string, value: variables.value as boolean })
+    return HttpResponse.json({ data: { setNotInterested: true } })
+  }),
   api.query("getEventBySlug", ({ query, variables }) => {
     return HttpResponse.json({
       data: {
@@ -247,6 +270,7 @@ const handlers = [
         {
           id: `${id}-schedule`,
           isMainSchedule: true,
+          datePrecision: id === "evt_3" ? "month" : "day",
           eventStartDate: new Date().toISOString(),
           ticketPrice: null,
         },
@@ -418,6 +442,9 @@ describe("EventDetailWrapper", () => {
     currentMockMeRole = "user"
     mockSearchParams = new URLSearchParams()
     mockToggleFavoriteCount = 42
+    mockPersonalizationAvailable = false
+    mockSetNotInterestedCalls.length = 0
+    mockToast.mockClear()
     currentMockEmbedBySlugResult = { status: "NOT_RESOLVABLE_FROM_SLUG", html: null, durableImageUrl: null }
     currentMockEmbedForEventResult = null
     currentMockEmbedForEventDelayMs = 0
@@ -498,6 +525,9 @@ describe("EventDetailWrapper", () => {
     server.resetHandlers()
     queryClient.clear()
     vi.clearAllMocks()
+    // Unmount first: emptying the body alone leaves every earlier tree mounted, and one of them can still ask for data after the next
+    // test has installed its request counter (CI saw two contact requests where the test counts one).
+    cleanup()
     document.body.innerHTML = ""
   })
 
@@ -524,7 +554,7 @@ describe("EventDetailWrapper", () => {
     const ended = () => setSchedules({ eventStartDate: "2026-07-01", eventEndDate: "2026-07-02" })
     const upcoming = () => setSchedules({ eventStartDate: "2026-09-01" })
 
-    const labelsMap = { discover: "Discover", feed: "Feed", favorites: "Favorites", calendar: "Calendar", login: "Login" }
+    const labelsMap = { discover: "Discover", scout: "Scout", favorites: "Favorites", calendar: "Calendar", login: "Login", menu: "Menu" }
     const ShellLink = ({ href, children, className }: any) => <a href={href} className={className}>{children}</a>
     const renderIn = (opts: { modal?: boolean; shell?: boolean } = {}) => {
       const node = (
@@ -574,6 +604,32 @@ describe("EventDetailWrapper", () => {
       expect(within(aside).queryByRole("button", { name: "EventDetailsPage.actionCalendarLabel" })).toBeNull()
     })
 
+    it("a month-only event during its month is not LIVE and offers no add-to-calendar control (Story 11.33 part B review)", async () => {
+      // `live()` dates are 2026-07-31 to 08-03, so the suite's clock is inside August 2026.
+      setSchedules({ eventStartDate: "2026-08-01", eventEndDate: "2026-08-31", datePrecision: "month" })
+      renderIn()
+      await screen.findByRole("heading", { name: "Test Event" })
+      const aside = await waitFor(() => regions().find((el) => el.className.includes("lg:w-[352px]"))!)
+      await waitFor(() => expect(within(aside).queryAllByRole("button").length + within(aside).queryAllByRole("link").length).toBeGreaterThan(0))
+      expect(within(aside).queryByText("EventDetailsPage.liveStatusUntil")).toBeNull()
+      expect(within(aside).queryByRole("button", { name: "EventDetailsPage.addToCalendarButtonLabel" })).toBeNull()
+      expect(within(aside).queryByRole("button", { name: "EventDetailsPage.actionCalendarLabel" })).toBeNull()
+    })
+
+    it("saving the calendar sends nothing for a month row marked as added (Story 11.33 part B review)", async () => {
+      // The API refuses a month id, and one refused id fails the whole batch.
+      setSchedules(
+        { id: "sched_day", eventStartDate: "2026-09-01", isAddedToCalendar: true },
+        { id: "sched_month", eventStartDate: "2026-09-01", eventEndDate: "2026-09-30", datePrecision: "month", isAddedToCalendar: true },
+      )
+      renderIn()
+      await screen.findByRole("heading", { name: "Test Event" })
+      await waitFor(() => expect(capturedEventDetailViewProps.onAddToCalendar).toBeDefined())
+      await capturedEventDetailViewProps.onAddToCalendar([])
+      await waitFor(() => expect(setCalendarAdditionsCalls).toHaveLength(1))
+      expect(setCalendarAdditionsCalls[0].changes).toEqual([{ scheduleId: "sched_day", isAddedToCalendar: false }])
+    })
+
     it("directions open is captured with the event id only", async () => {
       live()
       renderIn()
@@ -591,12 +647,34 @@ describe("EventDetailWrapper", () => {
       expect(await screen.findByRole("dialog")).toBeInTheDocument()
     })
 
-    it("the calendar control redirects a signed-out visitor to /login", async () => {
+    it("the calendar control opens the dialog once a signed-out visitor signs in", async () => {
+      live()
+      mockSession = null
+      mockRequestLogin.mockResolvedValueOnce(true)
+      renderIn()
+      fireEvent.click(await screen.findByRole("button", { name: "EventDetailsPage.actionCalendarLabel" }))
+      expect(await screen.findByRole("dialog")).toBeInTheDocument()
+    })
+
+    it("a session that ends while the calendar dialog is open keeps the dialog open on confirm", async () => {
+      live()
+      renderIn()
+      const calendar = await screen.findByRole("button", { name: "EventDetailsPage.actionCalendarLabel" })
+      // The click opens the dialog with the session of the last render; the render after it sees none.
+      mockSession = null
+      fireEvent.click(calendar)
+      expect(await screen.findByRole("dialog")).toBeInTheDocument()
+      await expect(capturedEventDetailViewProps.onAddToCalendar(["sched_1"])).rejects.toThrow()
+      expect(mockRequestLogin).toHaveBeenCalled()
+      expect(setCalendarAdditionsCalls).toHaveLength(0)
+    })
+
+    it("the calendar control asks a signed-out visitor to sign in", async () => {
       live()
       mockSession = null
       renderIn()
       fireEvent.click(await screen.findByRole("button", { name: "EventDetailsPage.actionCalendarLabel" }))
-      expect(mockRouterPush).toHaveBeenCalledWith("/login")
+      expect(mockRequestLogin).toHaveBeenCalled()
       expect(screen.queryByRole("dialog")).toBeNull()
     })
 
@@ -1375,6 +1453,163 @@ describe("EventDetailWrapper", () => {
         mockIntlMessages = null
       })
 
+      // Story 12.6 Part B (owner gate 2026-12-24): the "Harga" section, the "from" line in the side card and the sheet header.
+      const tiers = (...items: Array<Record<string, unknown>>) =>
+        items.map((i) => ({ kind: "VARIANT", audience: "PUBLIC", conditions: null, price: null, startDate: null, endDate: null, lowConfidence: false, ...i }))
+      // With the real messages the region name is translated, so the side card is found by its class.
+      const realAside = async () =>
+        waitFor(() => {
+          const card = screen.getAllByRole("region").find((el) => el.className.includes("lg:w-[352px]"))
+          expect(card).toBeTruthy()
+          return card as HTMLElement
+        })
+      const setTiers = (list: unknown[], fromPrice: number | null) => {
+        ;(currentMockEvent as any).eventTiers = list
+        ;(currentMockEvent as any).fromPrice = fromPrice
+      }
+
+      it("English: the price section sits between About and the schedule, shows two rows collapsed, cheapest first, vendor and ended last", async () => {
+        mockIntlMessages = enMessages as never
+        mockLocale = "en"
+        upcoming()
+        setTiers(
+          tiers(
+            { label: "Pre-sale", price: 20000, endDate: "2026-07-01" },
+            { label: "Booth", audience: "VENDOR", price: 100000 },
+            { label: "Regular", price: 75000 },
+            { label: "Early bird", price: 50000, conditions: "First 100 tickets" },
+          ),
+          50000,
+        )
+        renderIn()
+        const heading = await screen.findByRole("heading", { name: "Price" })
+        const section = heading.closest("section") as HTMLElement
+        expect(within(section).getAllByRole("listitem")).toHaveLength(2)
+        const names = within(section).getAllByRole("listitem").map((li) => li.textContent ?? "")
+        expect(names[0]).toContain("Early bird")
+        expect(names[0]).toContain("First 100 tickets")
+        expect(names[1]).toContain("Regular")
+        const toggle = within(section).getByRole("button", { name: "Show all prices (4)" })
+        await userEvent.click(toggle)
+        const all = within(section).getAllByRole("listitem").map((li) => li.textContent ?? "")
+        expect(all[2]).toContain("Booth")
+        expect(all[3]).toContain("Pre-sale")
+        expect(all[3]).toContain("Ended")
+        expect(within(section).getByText(/^From Rp\s50,000$/)).toBeInTheDocument()
+      })
+
+      it("Indonesian: 'Harga', 'Mulai dari Rp 50.000' in the side card, and no button carries a price", async () => {
+        mockIntlMessages = idMessages as never
+        mockLocale = "id"
+        upcoming()
+        setTiers(tiers({ label: "Early bird", price: 50000 }), 50000)
+        withOptions([option()])
+        renderIn()
+        expect(await screen.findByRole("heading", { name: "Harga" })).toBeInTheDocument()
+        const card = await realAside()
+        expect(within(card).getByText(/Mulai dari\s+Rp\s*50\.000/)).toBeInTheDocument()
+        for (const control of [...within(card).queryAllByRole("button"), ...within(card).queryAllByRole("link")]) expect(control.textContent).not.toMatch(/Rp/)
+      })
+
+      // Review round 3: the section counts "today" in the EVENT's zone (like the API's `fromPrice`), with the viewer's zone only as the fallback.
+      const meWithTimezone = (timezone: string, gate?: Promise<void>) =>
+        server.use(
+          api.query("me", async () => {
+            if (gate) await gate
+            return HttpResponse.json({ data: { me: { id: "u_1", email: "test@example.com", role: currentMockMeRole, timezone } } })
+          }),
+        )
+      const zoneTiers = () =>
+        tiers({ label: "Flash sale", price: 20000, endDate: "2026-08-01" }, { label: "Regular", price: 75000 })
+
+      it("a tier ending today in the viewer's zone but already past in the event's zone is drawn as ended (the event's zone decides)", async () => {
+        mockIntlMessages = enMessages as never
+        mockLocale = "en"
+        // 12:00 UTC: 2026-08-02 in Kiritimati (the event's zone) and still 2026-08-01 in Pago Pago (the viewer's zone).
+        vi.setSystemTime(new Date("2026-08-01T12:00:00Z"))
+        meWithTimezone("Pacific/Pago_Pago")
+        setSchedules({ eventStartDate: "2026-09-01", timezone: "Pacific/Kiritimati" })
+        setTiers(zoneTiers(), 75000)
+        renderIn()
+        const section = ((await screen.findByRole("heading", { name: "Price" })).closest("section")) as HTMLElement
+        // Viewer's zone would keep "Flash sale" active and first (cheapest); the event's zone puts it last, under the ended group.
+        const rows = within(section).getAllByRole("listitem").map((li) => li.textContent ?? "")
+        expect(rows).toHaveLength(2)
+        expect(rows[0]).toContain("Regular")
+        expect(rows[1]).toContain("Flash sale")
+        expect(rows[1]).toContain("Ended")
+      })
+
+      it("the reverse: still today in the event's zone (past in the viewer's zone) keeps the tier active", async () => {
+        mockIntlMessages = enMessages as never
+        mockLocale = "en"
+        // 12:00 UTC: 2026-08-01 in Pago Pago (the event's zone) and 2026-08-02 in Kiritimati (the viewer's zone).
+        vi.setSystemTime(new Date("2026-08-01T12:00:00Z"))
+        meWithTimezone("Pacific/Kiritimati")
+        setSchedules({ eventStartDate: "2026-09-01", timezone: "Pacific/Pago_Pago" })
+        setTiers(zoneTiers(), 20000)
+        renderIn()
+        const section = ((await screen.findByRole("heading", { name: "Price" })).closest("section")) as HTMLElement
+        const rows = within(section).getAllByRole("listitem").map((li) => li.textContent ?? "")
+        expect(rows[0]).toContain("Flash sale")
+        expect(rows[0]).not.toContain("Ended")
+      })
+
+      it("holds the section back until the viewer's zone has settled: no 'Price' heading first, then the right grouping at once", async () => {
+        mockIntlMessages = enMessages as never
+        mockLocale = "en"
+        vi.setSystemTime(new Date("2026-08-01T12:00:00Z"))
+        let release!: () => void
+        meWithTimezone("Pacific/Pago_Pago", new Promise<void>((resolve) => { release = resolve }))
+        setSchedules({ eventStartDate: "2026-09-01", timezone: "Pacific/Kiritimati" })
+        setTiers(zoneTiers(), 75000)
+        renderIn()
+        // The page is up (its heading is drawn), but the section is not drawn while the zone is unsettled.
+        await screen.findAllByText("Test Event")
+        await new Promise((resolve) => setTimeout(resolve, 100))
+        expect(screen.queryByRole("heading", { name: "Price" })).toBeNull()
+        release()
+        const section = ((await screen.findByRole("heading", { name: "Price" })).closest("section")) as HTMLElement
+        // First paint of the section is already the final order: no re-sort afterwards.
+        expect(within(section).getAllByRole("listitem")[0].textContent).toContain("Regular")
+      })
+
+      it("no tiers: no section and no line; the served fromPrice is shown as it is (never recomputed)", async () => {
+        upcoming()
+        withOptions([option()])
+        renderIn()
+        await aside()
+        expect(screen.queryByRole("heading", { name: "EventDetailsPage.pricesHeading" })).toBeNull()
+        expect(screen.queryByText(/priceFromText/)).toBeNull()
+      })
+
+      it("a tier without a price shows its label only, and a low-confidence tier carries the mark", async () => {
+        mockIntlMessages = enMessages as never
+        mockLocale = "en"
+        upcoming()
+        setTiers(tiers({ label: "Open to all" }, { label: "Poster price", price: 10000, lowConfidence: true }), 10000)
+        renderIn()
+        const section = ((await screen.findByRole("heading", { name: "Price" })).closest("section")) as HTMLElement
+        expect(within(section).getByText("Open to all")).toBeInTheDocument()
+        expect(within(section).getByText("Read from the image, please check")).toBeInTheDocument()
+        expect(within(section).queryByRole("button")).toBeNull()
+      })
+
+      it("the sheet header shows the served 'from' price under the title", async () => {
+        mockIntlMessages = enMessages as never
+        mockLocale = "en"
+        upcoming()
+        setTiers(tiers({ label: "Early bird", price: 50000 }), 50000)
+        withOptions([option({ id: LINK_B, destinationHost: "z.example", label: null }), option({ id: LINK_A })])
+        renderIn()
+        const card = await realAside()
+        await userEvent.click(await within(card).findByRole("button", { name: /Choose registration/ }))
+        const dialog = await screen.findByRole("dialog", { name: "Choose registration" })
+        expect(within(dialog).getByText(/^From Rp\s50,000$/)).toBeInTheDocument()
+        await userEvent.keyboard("{Escape}")
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+      })
+
       // Story 12.6 Part A (lifts the 12.5a rule "only the primary option is shown", owner 2026-12-23).
       describe("Story 12.6 Part A: the sheet of several options", () => {
         // A sheet left open by a test must not leak Radix's body lock into the next one.
@@ -1963,6 +2198,50 @@ describe("EventDetailWrapper", () => {
     expect(screen.getByText("EventDetailsPage.favoriteSuccessAnnouncement")).toBeInTheDocument()
   })
 
+  describe("the Discovery list (Story 15.7 AC 5 and 11)", () => {
+    const pinForViewer = () => {
+      const store = useDiscoveryListStore.getState()
+      store.clear()
+      store.pin(DiscoveryList.Anytime, { ids: ["evt_0", "evt_1"], source: DiscoverySource.Merged, generatedAt: null }, { viewer: "u_1", day: "d" })
+      store.setCurrentList(DiscoveryList.Anytime)
+    }
+    afterEach(() => useDiscoveryListStore.getState().clear())
+
+    it("adds position and source to event_favorited when the page was opened from Discovery", async () => {
+      pinForViewer()
+      mockSearchParams = new URLSearchParams("fromList=discovery")
+      renderComponent()
+      fireEvent.click((await screen.findAllByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" }))[0])
+      await waitFor(() =>
+        expect(mockPosthogCapture).toHaveBeenCalledWith("event_favorited", expect.objectContaining({ eventId: "evt_1", position: 2, source: "MERGED" })),
+      )
+    })
+
+    it("adds nothing when the event is in the pinned list but the page was opened from elsewhere", async () => {
+      pinForViewer()
+      mockSearchParams = new URLSearchParams()
+      renderComponent()
+      fireEvent.click((await screen.findAllByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" }))[0])
+      await waitFor(() => expect(mockPosthogCapture).toHaveBeenCalledWith("event_favorited", expect.anything()))
+      const payload = mockPosthogCapture.mock.calls.find(([name]) => name === "event_favorited")![1]
+      expect(payload).not.toHaveProperty("position")
+      expect(payload).not.toHaveProperty("source")
+    })
+
+    it("a favorite change also patches the cached cards of the pinned list under ['discovery']", async () => {
+      queryClient.setQueryData(["discovery", { viewer: "u_1" }], {
+        pages: [{ events: { items: [{ id: "evt_1", isFavorited: false, favoriteCount: 0 }] } }],
+        pageParams: [],
+      })
+      renderComponent()
+      fireEvent.click((await screen.findAllByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" }))[0])
+      await waitFor(() => {
+        const data = queryClient.getQueryData<any>(["discovery", { viewer: "u_1" }])
+        expect(data.pages[0].events.items[0]).toMatchObject({ isFavorited: true })
+      })
+    })
+  })
+
   // Story 12.4 part B (B-AC1, AC 12): the page (`events/[slug]/page.tsx`) and the intercepted `@modal` route both render this wrapper from
   // the same cached read. The server answers a marker `url` here on purpose: the mapper is a whitelist, so the rendered HTML carries the
   // opaque `/go/{id}` link and the host, never the destination.
@@ -2202,7 +2481,7 @@ describe("EventDetailWrapper", () => {
     expect(screen.queryAllByText("4")).toHaveLength(0)
   })
 
-  it("redirects unauthenticated users to /login and does not fire mutation", async () => {
+  it("asks unauthenticated users to sign in and does not fire the mutation", async () => {
     mockSession = null
     
     renderComponent()
@@ -2212,8 +2491,8 @@ describe("EventDetailWrapper", () => {
     const favBtn = (await screen.findAllByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" }))[0]
     fireEvent.click(favBtn)
 
-    // Verify router pushed to login
-    expect(mockRouterPush).toHaveBeenCalledWith("/login")
+    // The sign-in prompt is asked for
+    expect(mockRequestLogin).toHaveBeenCalled()
     
     // UI remains unfavorited (no optimistic update)
     expect(favBtn).toHaveAttribute("aria-pressed", "false")
@@ -2274,10 +2553,15 @@ describe("EventDetailWrapper", () => {
     });
   })
 
-  it("handles add to calendar flow: ONE batched request with only the changed schedule, ICS download and analytics", async () => {
-    const assignMock = vi.fn()
-    vi.stubGlobal("location", { assign: assignMock })
+  const calendarSheetName = "EventDetailsPage.calendarSheetTitle"
+  const calendarSheetLinks = async () => within(await screen.findByRole("dialog", { name: calendarSheetName })).getAllByRole("link")
+  // A portal still mounted when the outer afterEach empties the body cannot be removed, so each test closes its sheet.
+  const closeCalendarSheet = async () => {
+    await userEvent.keyboard("{Escape}")
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: calendarSheetName })).toBeNull())
+  }
 
+  it("handles add to calendar flow: the schedule is recorded as added only when a calendar choice is pressed, in ONE request, with analytics", async () => {
     renderComponent()
 
     expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
@@ -2288,35 +2572,38 @@ describe("EventDetailWrapper", () => {
     // leaving sched_2's already-checked box checked.
     await capturedEventDetailViewProps.onAddToCalendar(["sched_1", "sched_2"])
 
-    // Exactly one request, carrying only sched_1 (changed) -- not sched_2 (unchanged)
-    expect(setCalendarAdditionsCalls).toEqual([
-      { eventId: "evt_1", changes: [{ scheduleId: "sched_1", isAddedToCalendar: true }] },
+    // Choices only for sched_1 (transitioned false -> true); jsdom reads as a desktop: Google, Outlook.com, file.
+    const links = await calendarSheetLinks()
+    expect(links.map((a) => a.getAttribute("href"))).toEqual([
+      "/api/calendar/google?eventId=evt_1&scheduleId=sched_1&locale=en",
+      "/api/calendar/outlook?eventId=evt_1&scheduleId=sched_1&locale=en",
+      expect.stringMatching(/^\/api\/calendar\/ics\/[a-z0-9-]+\.ics\?eventId=evt_1&scheduleId=sched_1&locale=en$/),
     ])
+    // The open sheet alone records nothing.
+    expect(setCalendarAdditionsCalls).toEqual([])
+    expect(mockPosthogCapture).not.toHaveBeenCalledWith("event_added_to_calendar", expect.anything())
 
-    // Download only for sched_1 (transitioned false -> true)
-    await waitFor(() => {
-      expect(assignMock).toHaveBeenCalledWith(expect.stringContaining("/api/calendar/ics?eventId=evt_1&scheduleId=sched_1"))
-    })
-    expect(assignMock).toHaveBeenCalledTimes(1)
+    fireEvent.click(links[0])
+    expect(mockPosthogCapture).toHaveBeenCalledWith("calendar_export_selected", { eventId: "evt_1", scheduleIds: ["sched_1"], target: "google" })
+    // A second choice while the first is being saved adds nothing more.
+    fireEvent.click(links[2])
+    expect(mockPosthogCapture).toHaveBeenCalledWith("calendar_ics_downloaded", { eventId: "evt_1", scheduleIds: ["sched_1"] })
 
-    // Analytics capture
     await waitFor(() => {
       expect(mockPosthogCapture).toHaveBeenCalledWith("event_added_to_calendar", {
         eventId: "evt_1",
         scheduleId: "sched_1",
       })
-      expect(mockPosthogCapture).toHaveBeenCalledWith("calendar_ics_downloaded", {
-        eventId: "evt_1",
-        scheduleIds: ["sched_1"],
-      })
     })
-    expect(toast.success).toHaveBeenCalled()
+    // Exactly one request, carrying only sched_1 -- not sched_2 (unchanged)
+    expect(setCalendarAdditionsCalls).toEqual([
+      { eventId: "evt_1", changes: [{ scheduleId: "sched_1", isAddedToCalendar: true }] },
+    ])
+    await waitFor(() => expect(toast.success).toHaveBeenCalled())
+    await closeCalendarSheet()
   })
 
-  it("sends a multi-schedule confirm (adds and removals together) as ONE request and downloads only the toggled-on schedules", async () => {
-    const assignMock = vi.fn()
-    vi.stubGlobal("location", { assign: assignMock })
-
+  it("a confirm with adds and removals saves the removals at once and offers the calendar choices for the toggled-on schedules", async () => {
     renderComponent()
 
     expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
@@ -2325,14 +2612,11 @@ describe("EventDetailWrapper", () => {
     await capturedEventDetailViewProps.onAddToCalendar(["sched_1"])
 
     expect(setCalendarAdditionsCalls).toHaveLength(1)
-    expect(setCalendarAdditionsCalls[0].changes).toEqual([
-      { scheduleId: "sched_1", isAddedToCalendar: true },
-      { scheduleId: "sched_2", isAddedToCalendar: false },
-    ])
+    expect(setCalendarAdditionsCalls[0].changes).toEqual([{ scheduleId: "sched_2", isAddedToCalendar: false }])
 
-    expect(assignMock).toHaveBeenCalledTimes(1)
-    expect(assignMock).toHaveBeenCalledWith(expect.stringContaining("scheduleId=sched_1"))
-    expect(assignMock).not.toHaveBeenCalledWith(expect.stringContaining("scheduleId=sched_2"))
+    const hrefs = (await calendarSheetLinks()).map((a) => a.getAttribute("href"))
+    expect(hrefs.every((href) => href?.includes("scheduleId=sched_1"))).toBe(true)
+    expect(hrefs.some((href) => href?.includes("scheduleId=sched_2"))).toBe(false)
 
     await waitFor(() => {
       expect(mockPosthogCapture).toHaveBeenCalledWith("event_removed_from_calendar", {
@@ -2340,12 +2624,10 @@ describe("EventDetailWrapper", () => {
         scheduleId: "sched_2",
       })
     })
+    await closeCalendarSheet()
   })
 
-  it("never downloads an .ics for a removal-only change", async () => {
-    const assignMock = vi.fn()
-    vi.stubGlobal("location", { assign: assignMock })
-
+  it("offers no calendar choices for a removal-only change", async () => {
     renderComponent()
 
     expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
@@ -2354,7 +2636,7 @@ describe("EventDetailWrapper", () => {
     await capturedEventDetailViewProps.onAddToCalendar([])
 
     expect(setCalendarAdditionsCalls).toHaveLength(1)
-    expect(assignMock).not.toHaveBeenCalled()
+    expect(screen.queryByRole("dialog", { name: calendarSheetName })).toBeNull()
     // Let the mutation's onSuccess settle before the test ends (this file never unmounts trees).
     await waitFor(() => {
       expect(mockPosthogCapture).toHaveBeenCalledWith("event_removed_from_calendar", {
@@ -2365,33 +2647,24 @@ describe("EventDetailWrapper", () => {
     expect(mockPosthogCapture).not.toHaveBeenCalledWith("calendar_ics_downloaded", expect.anything())
   })
 
-  it("starts the .ics download immediately on toggle-on, without waiting for the save to finish", async () => {
-    const assignMock = vi.fn()
-    vi.stubGlobal("location", { assign: assignMock })
-
+  it("opens the choices at once on toggle-on, and closing them records nothing", async () => {
     renderComponent()
 
     expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
 
-    // Not awaited: the download must already have fired synchronously, before any network round trip.
-    const pending = capturedEventDetailViewProps.onAddToCalendar(["sched_1", "sched_2"])
-    expect(assignMock).toHaveBeenCalledWith(expect.stringContaining("/api/calendar/ics?eventId=evt_1&scheduleId=sched_1"))
-    expect(setCalendarAdditionsCalls).toHaveLength(0)
-    await pending
-    expect(setCalendarAdditionsCalls).toHaveLength(1)
-    // Let the mutation's onSuccess settle before the test ends (this file never unmounts trees).
-    await waitFor(() => {
-      expect(mockPosthogCapture).toHaveBeenCalledWith("event_added_to_calendar", {
-        eventId: "evt_1",
-        scheduleId: "sched_1",
-      })
+    act(() => {
+      void capturedEventDetailViewProps.onAddToCalendar(["sched_1", "sched_2"])
     })
+    expect(screen.getByRole("dialog", { name: calendarSheetName })).toBeInTheDocument()
+    await closeCalendarSheet()
+
+    expect(setCalendarAdditionsCalls).toHaveLength(0)
+    expect(mockPosthogCapture).not.toHaveBeenCalledWith("event_added_to_calendar", expect.anything())
+    expect(mockPosthogCapture).not.toHaveBeenCalledWith("calendar_export_selected", expect.anything())
+    expect(toast.success).not.toHaveBeenCalled()
   })
 
-  it("a failed batch is atomic: error announced and rejected (dialog stays open), no success toast -- but every toggled-on schedule still downloads its .ics (BUG-007)", async () => {
-    const assignMock = vi.fn()
-    vi.stubGlobal("location", { assign: assignMock })
-
+  it("a failed batch is atomic: error announced and shown, no success toast -- and every toggled-on schedule stays on offer (BUG-007)", async () => {
     currentMockEvent.schedules = [
       {
         id: "sched_ok",
@@ -2421,25 +2694,42 @@ describe("EventDetailWrapper", () => {
 
     expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
 
-    // Real UI usage (AddToCalendarDialog's handleConfirm) awaits onAddToCalendar inside a
-    // try/catch and keeps the dialog open on rejection, so the promise must reject.
-    await expect(capturedEventDetailViewProps.onAddToCalendar(["sched_ok", "sched_fail"])).rejects.toThrow()
+    await act(() => capturedEventDetailViewProps.onAddToCalendar(["sched_ok", "sched_fail"]))
+    const links = await calendarSheetLinks()
+    const all = links.find((a) => {
+      const href = a.getAttribute("href") ?? ""
+      return href.includes("scheduleId=sched_ok") && href.includes("scheduleId=sched_fail")
+    })
+    fireEvent.click(all!)
 
     await waitFor(() => {
       expect(screen.getByText("EventDetailsPage.calendarErrorAnnouncement")).toBeInTheDocument()
     })
-
-    // Both toggled-on schedules downloaded in one file request, whatever the save did.
-    expect(assignMock).toHaveBeenCalledTimes(1)
-    expect(assignMock).toHaveBeenCalledWith(expect.stringContaining("scheduleId=sched_ok"))
-    expect(assignMock).toHaveBeenCalledWith(expect.stringContaining("scheduleId=sched_fail"))
+    expect(toast.error).toHaveBeenCalledWith("EventDetailsPage.calendarErrorAnnouncement")
+    // The choices stay on offer, so the visitor can still fill their own calendar and press again.
+    expect(screen.getByRole("dialog", { name: calendarSheetName })).toBeInTheDocument()
 
     // Nothing was reported as added, and no success toast.
     expect(mockPosthogCapture).not.toHaveBeenCalledWith("event_added_to_calendar", expect.anything())
     expect(toast.success).not.toHaveBeenCalled()
+    await closeCalendarSheet()
   })
 
-  it("surfaces an error and keeps the dialog open when add to calendar mutation fails", async () => {
+  it("offers the calendar choices again when the dialog is confirmed unchanged, and saves nothing", async () => {
+    renderComponent()
+
+    expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
+    act(() => capturedEventDetailViewProps.addToCalendarDialog.onOpenChange(true))
+
+    await act(() => capturedEventDetailViewProps.onAddToCalendar(["sched_2"]))
+
+    const hrefs = (await calendarSheetLinks()).map((a) => a.getAttribute("href"))
+    expect(hrefs.every((href) => href?.includes("scheduleId=sched_2"))).toBe(true)
+    expect(setCalendarAdditionsCalls).toHaveLength(0)
+    await closeCalendarSheet()
+  })
+
+  it("surfaces an error and keeps the choices open when saving the addition fails", async () => {
     currentMockEvent.schedules = [
       {
         id: "sched_fail",
@@ -2458,16 +2748,17 @@ describe("EventDetailWrapper", () => {
 
     expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
 
-    // Directly invoke onAddToCalendar (Story 1.6f Task 7) instead of driving the
-    // removed button/dialog UI -- real usage swallows the rejection the same way.
-    await capturedEventDetailViewProps.onAddToCalendar(["sched_fail"]).catch(() => {})
+    // Directly invoke onAddToCalendar (Story 1.6f Task 7), then press a calendar choice: that press saves.
+    await act(() => capturedEventDetailViewProps.onAddToCalendar(["sched_fail"]))
+    fireEvent.click((await calendarSheetLinks())[0])
 
     await waitFor(() => {
       expect(screen.getByText("EventDetailsPage.calendarErrorAnnouncement")).toBeInTheDocument()
     })
+    await closeCalendarSheet()
   })
 
-  it("surfaces an error and keeps the dialog open when setCalendarAdditions succeeds with null data (BUG-009)", async () => {
+  it("surfaces an error and keeps the choices open when setCalendarAdditions succeeds with null data (BUG-009)", async () => {
     currentMockEvent.schedules = [
       {
         id: "sched_null_data",
@@ -2486,9 +2777,9 @@ describe("EventDetailWrapper", () => {
 
     expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
 
-    // Directly invoke onAddToCalendar (Story 1.6f Task 7) instead of driving the
-    // removed button/dialog UI.
-    await capturedEventDetailViewProps.onAddToCalendar(["sched_null_data"]).catch(() => {})
+    // Directly invoke onAddToCalendar (Story 1.6f Task 7), then press a calendar choice: that press saves.
+    await act(() => capturedEventDetailViewProps.onAddToCalendar(["sched_null_data"]))
+    fireEvent.click((await calendarSheetLinks())[0])
 
     // A null-data "success" response must not be mistaken for a real success: no
     // false-success toast (this is the rejection contract that handleAddToCalendar
@@ -2497,9 +2788,34 @@ describe("EventDetailWrapper", () => {
       expect(screen.getByText("EventDetailsPage.calendarErrorAnnouncement")).toBeInTheDocument()
     })
     expect(toast.success).not.toHaveBeenCalled()
+    await closeCalendarSheet()
   })
 
-  it("unauthenticated calendar click redirects to /login and does not open dialog", async () => {
+  // A toggle is never run by itself after sign-in (it could undo a favorite the signed-out page did not know about).
+  it("a signed-out favorite press does not toggle even when the sign-in succeeds", async () => {
+    mockSession = null
+    mockRequestLogin.mockResolvedValueOnce(true)
+    renderComponent()
+    expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
+    const favBtn = (await screen.findAllByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" }))[0]
+    await act(async () => { fireEvent.click(favBtn) })
+    expect(mockRequestLogin).toHaveBeenCalledTimes(1)
+    expect(favBtn).toHaveAttribute("aria-pressed", "false")
+    expect(mockPosthogCapture).not.toHaveBeenCalledWith("event_favorited", expect.anything())
+  })
+
+  it.each(["correctDataMenuItemLabel", "reportMenuItemLabel"])("a signed-out %s pick opens its dialog once the sign-in succeeds", async (item) => {
+    mockSession = null
+    mockRequestLogin.mockResolvedValueOnce(true)
+    renderComponent()
+    expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole("button", { name: "EventDetailsPage.moreActionsButtonLabel" }))
+    fireEvent.click(await screen.findByRole("menuitem", { name: `EventDetailsPage.${item}` }))
+    expect(await screen.findByRole("dialog")).toBeInTheDocument()
+    expect(mockRouterPush).not.toHaveBeenCalled()
+  })
+
+  it("unauthenticated calendar click asks to sign in and opens no dialog when the popup is closed", async () => {
     mockSession = null
     renderComponent()
 
@@ -2507,14 +2823,14 @@ describe("EventDetailWrapper", () => {
 
     // Directly invoke onAddToCalendar (Story 1.6f Task 7) instead of driving the
     // removed button/dialog UI -- handleAddToCalendar's own unauthenticated
-    // shortcut (redirect, no mutation) is unchanged by Task 6's relocation.
+    // shortcut (sign-in prompt, no mutation) is unchanged by Task 6's relocation.
     await capturedEventDetailViewProps.onAddToCalendar(["sched_1"])
 
-    expect(mockRouterPush).toHaveBeenCalledWith("/login")
+    expect(mockRequestLogin).toHaveBeenCalled()
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
   })
 
-  it("unauthenticated correct data click redirects to /login and does not open dialog", async () => {
+  it("unauthenticated correct data click asks to sign in and opens no dialog when the popup is closed", async () => {
     mockSession = null
     renderComponent()
 
@@ -2526,11 +2842,11 @@ describe("EventDetailWrapper", () => {
     const correctBtn = await screen.findByRole("menuitem", { name: "EventDetailsPage.correctDataMenuItemLabel" })
     fireEvent.click(correctBtn)
 
-    expect(mockRouterPush).toHaveBeenCalledWith("/login")
+    expect(mockRequestLogin).toHaveBeenCalled()
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
   })
 
-  it("unauthenticated report click redirects to /login and does not open dialog", async () => {
+  it("unauthenticated report click asks to sign in and opens no dialog when the popup is closed", async () => {
     mockSession = null
     renderComponent()
 
@@ -2542,7 +2858,7 @@ describe("EventDetailWrapper", () => {
     const reportBtn = await screen.findByRole("menuitem", { name: "EventDetailsPage.reportMenuItemLabel" })
     fireEvent.click(reportBtn)
 
-    expect(mockRouterPush).toHaveBeenCalledWith("/login")
+    expect(mockRequestLogin).toHaveBeenCalled()
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
   })
 
@@ -2573,8 +2889,121 @@ describe("EventDetailWrapper", () => {
       "EventDetailsPage.reportMenuItemLabel",
     ])
     fireEvent.click(screen.getByRole("menuitem", { name: "EventDetailsPage.reportMenuItemLabel" }))
-    expect(mockRouterPush).not.toHaveBeenCalledWith("/login")
+    expect(mockRequestLogin).not.toHaveBeenCalled()
     expect(await screen.findByRole("dialog")).toBeInTheDocument()
+  })
+
+  describe("Not interested in the detail menu (Story 15.8 AC 15)", () => {
+    beforeEach(() => useDiscoveryListStore.getState().clear())
+    afterEach(() => useDiscoveryListStore.getState().clear())
+    const openMenu = async () => {
+      expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
+      fireEvent.click(await screen.findByRole("button", { name: "EventDetailsPage.moreActionsButtonLabel" }))
+    }
+
+    it("adds the item after the existing ones for a signed-in user while the server switch is on", async () => {
+      mockPersonalizationAvailable = true
+      renderComponent()
+      await openMenu()
+      await waitFor(() =>
+        expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual([
+          "EventDetailsPage.correctDataMenuItemLabel",
+          "EventDetailsPage.reportMenuItemLabel",
+          "NotInterested.menuItem",
+        ]),
+      )
+    })
+
+    it("is not offered while the server switch is off, or to a signed-out visitor", async () => {
+      mockPersonalizationAvailable = false
+      const first = renderComponent()
+      await openMenu()
+      await waitFor(() => expect(screen.getAllByRole("menuitem")).toHaveLength(2))
+      expect(screen.queryByRole("menuitem", { name: "NotInterested.menuItem" })).toBeNull()
+      first.unmount()
+      mockPersonalizationAvailable = true
+      mockSession = null
+      renderComponent()
+      await openMenu()
+      expect(screen.getAllByRole("menuitem")).toHaveLength(2)
+    })
+
+    // The page was opened from the Discovery list inside the app: the pinned list is in memory (a reload empties it).
+    const pinList = () => {
+      const store = useDiscoveryListStore.getState()
+      store.pin(DiscoveryList.Anytime, { ids: [currentMockEvent.id, "other"], source: DiscoverySource.Own, generatedAt: null }, { viewer: "u_1", day: "2026-12-27" })
+      store.setCurrentList(DiscoveryList.Anytime)
+    }
+
+    it("sends the mutation, shows the Undo toast and goes back to the Discovery list it came from, where the card is already gone", async () => {
+      mockPersonalizationAvailable = true
+      mockSearchParams = new URLSearchParams("fromList=discovery")
+      pinList()
+      renderComponent()
+      await openMenu()
+      fireEvent.click(await screen.findByRole("menuitem", { name: "NotInterested.menuItem" }))
+      await waitFor(() => expect(mockRouterBack).toHaveBeenCalledTimes(1))
+      expect(mockSetNotInterestedCalls).toEqual([{ eventId: currentMockEvent.id, value: true }])
+      expect(mockToast).toHaveBeenCalledWith("NotInterested.hiddenToast", expect.objectContaining({ action: expect.objectContaining({ label: "NotInterested.undo" }) }))
+      expect(mockPosthogCapture).not.toHaveBeenCalledWith(expect.stringMatching(/interested/i), expect.anything())
+      // A dismissal made here is what the list shows when the user is back (the pinned store is shared).
+      const state = useDiscoveryListStore.getState()
+      expect(state.dismissedIds).toEqual([currentMockEvent.id])
+      expect(selectShownIds(state, DiscoveryList.Anytime, "u_1")).toEqual(["other"])
+    })
+
+    it("a double activation sends one save, shows one toast and goes back once (review 2026-12-27)", async () => {
+      mockPersonalizationAvailable = true
+      mockSearchParams = new URLSearchParams("fromList=discovery")
+      pinList()
+      renderComponent()
+      await openMenu()
+      const item = await screen.findByRole("menuitem", { name: "NotInterested.menuItem" })
+      act(() => {
+        fireEvent.click(item)
+        fireEvent.click(item)
+      })
+      await waitFor(() => expect(mockRouterBack).toHaveBeenCalled())
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(mockRouterBack).toHaveBeenCalledTimes(1)
+      expect(mockSetNotInterestedCalls).toHaveLength(1)
+      expect(mockToast).toHaveBeenCalledTimes(1)
+    })
+
+    it("does not go back when the user left the page while the save was still running (review round 2)", async () => {
+      mockPersonalizationAvailable = true
+      mockSearchParams = new URLSearchParams("fromList=discovery")
+      pinList()
+      renderComponent()
+      await openMenu()
+      fireEvent.click(await screen.findByRole("menuitem", { name: "NotInterested.menuItem" }))
+      window.history.pushState({}, "", "/en/somewhere-else") // the modal was closed or the user moved on before the answer
+      await waitFor(() => expect(mockSetNotInterestedCalls).toHaveLength(1))
+      await new Promise((resolve) => setTimeout(resolve, 80))
+      expect(mockRouterBack).not.toHaveBeenCalled()
+      window.history.pushState({}, "", "/")
+    })
+
+    it("fromList=discovery with no list in memory (a reload or a pasted link) stays on the page (review 2026-12-27)", async () => {
+      mockPersonalizationAvailable = true
+      mockSearchParams = new URLSearchParams("fromList=discovery")
+      renderComponent()
+      await openMenu()
+      fireEvent.click(await screen.findByRole("menuitem", { name: "NotInterested.menuItem" }))
+      await waitFor(() => expect(mockSetNotInterestedCalls).toHaveLength(1))
+      expect(mockToast).toHaveBeenCalled()
+      expect(mockRouterBack).not.toHaveBeenCalled()
+    })
+
+    it("with no list context (a direct link) the user stays and the toast shows", async () => {
+      mockPersonalizationAvailable = true
+      renderComponent()
+      await openMenu()
+      fireEvent.click(await screen.findByRole("menuitem", { name: "NotInterested.menuItem" }))
+      await waitFor(() => expect(mockSetNotInterestedCalls).toHaveLength(1))
+      expect(mockToast).toHaveBeenCalled()
+      expect(mockRouterBack).not.toHaveBeenCalled()
+    })
   })
 
   it("@modal route: the kebab sits at the right end of the modal header card; there is no Close button, Back closes it as in the prototype (layout fix L10, owner 2026-12-23)", async () => {
@@ -2993,6 +3422,26 @@ describe("EventDetailWrapper", () => {
       displayName: "Coauthor B",
       profileImageUrl: null,
     }
+
+    // Only moderators follow accounts.
+    beforeEach(() => {
+      currentMockMeRole = "moderator"
+    })
+
+    it("a regular user gets no follow button, and keeps the unfollow button of an account they still follow", async () => {
+      currentMockMeRole = "user"
+      currentMockEvent.coauthors = [coauthorA, coauthorB]
+      currentMockSubscriptions = [{ id: "sub_coauthor-b", account: { accountId: "coauthor-b" } }]
+
+      renderComponent()
+
+      const list = await screen.findByRole("list", { name: "EventDetailsPage.coauthorsListAriaLabel" })
+      const items = within(list).getAllByRole("listitem")
+      await waitFor(() => {
+        expect(within(items[1]).getByTestId("subscribe-toggle")).toHaveAttribute("aria-pressed", "true")
+      })
+      expect(within(items[0]).queryByTestId("subscribe-toggle")).not.toBeInTheDocument()
+    })
 
     it("renders two coauthors as two SubscribedAccountCards", async () => {
       currentMockEvent.coauthors = [coauthorA, coauthorB]
@@ -3562,6 +4011,25 @@ describe("EventDetailWrapper", () => {
       ])
     })
 
+    it("passes the date precision of a related event's main schedule on, so its compact card can show a month (Story 11.33 part B review)", async () => {
+      currentMockEvent.sourcePosts = [
+        {
+          postId: "post-1",
+          isPrimary: true,
+          account: { accountId: "acct-1", platform: "instagram", username: "acct_one", displayName: "Acct One", profileImageUrl: null },
+        },
+      ]
+      currentMockRelatedEventGroups = [{ postId: "post-1", eventIds: ["evt_2", "evt_3"] }]
+      renderComponent()
+      expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
+      triggerSentinelVisible()
+      await waitFor(() => {
+        expect(capturedEventDetailViewProps.relatedEventGroups?.[0]?.events).toHaveLength(2)
+      })
+      const byId = Object.fromEntries(capturedEventDetailViewProps.relatedEventGroups[0].events.map((e: any) => [e.id, e.datePrecision]))
+      expect(byId).toEqual({ evt_2: "day", evt_3: "month" })
+    })
+
     it("never delays or blocks the primary eventBySlug render while the related-events queries are pending", async () => {
       currentMockEvent.sourcePosts = [
         {
@@ -3695,7 +4163,10 @@ describe("EventDetailWrapper", () => {
       contactOptions([phone])
       const { container } = renderPage(isModal)
       expect(await screen.findByRole("heading", { level: 2, name: "RegistrationContact.sectionHeading" })).toBeInTheDocument()
-      expect(screen.getByRole("button", { name: "RegistrationContact.showNumber" })).toBeInTheDocument()
+      // The rows are in a sheet that is closed until its button is pressed: no row, no number in the page.
+      const button = screen.getByRole("button", { name: "RegistrationContact.contactsButton" })
+      expect(button).toHaveAttribute("aria-expanded", "false")
+      expect(screen.queryByRole("button", { name: "RegistrationContact.showNumber" })).toBeNull()
       expect(container.innerHTML).not.toContain("62800000001")
     })
 
@@ -3708,5 +4179,47 @@ describe("EventDetailWrapper", () => {
     })
   })
 
+  // Story 15.3 (AC 12, 13): the opening is recorded for the viewed-history page.
+  describe("recording the opening (Story 15.3)", () => {
+    const recordedLevels: Array<{ eventId: string; level: number }> = []
+    const useSettings = (keepViewHistory: boolean) => {
+      recordedLevels.length = 0
+      server.use(
+        api.query("getMySettings", () =>
+          HttpResponse.json({ data: { mySettings: { id: "s_1", hidePastEventsAfterDays: null, pushNotificationsEnabled: true, keepViewHistory, createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z" } } }),
+        ),
+        api.mutation("recordEventView", ({ variables }) => {
+          recordedLevels.push(variables as { eventId: string; level: number })
+          return HttpResponse.json({ data: { recordEventView: true } })
+        }),
+      )
+    }
 
+    it("a signed-in user with the keep switch on sends level 0 for the opened event", async () => {
+      useSettings(true)
+      renderComponent()
+      await waitFor(() => expect(recordedLevels).toHaveLength(1))
+      expect(recordedLevels[0]).toEqual({ eventId: currentMockEvent.id, level: 0 })
+    })
+
+    it("sends nothing while the keep switch is off", async () => {
+      useSettings(false)
+      renderComponent()
+      expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
+      await new Promise((resolve) => setTimeout(resolve, 150))
+      expect(recordedLevels).toHaveLength(0)
+    })
+
+    it("sends nothing, and asks for no settings, when signed out", async () => {
+      useSettings(true)
+      let settingsReads = 0
+      server.use(api.query("getMySettings", () => { settingsReads += 1; return HttpResponse.json({ data: { mySettings: null } }) }))
+      mockSession = null
+      renderComponent()
+      expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
+      await new Promise((resolve) => setTimeout(resolve, 150))
+      expect(recordedLevels).toHaveLength(0)
+      expect(settingsReads).toBe(0)
+    })
+  })
 })

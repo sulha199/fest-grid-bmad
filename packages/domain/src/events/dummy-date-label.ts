@@ -51,7 +51,7 @@ export function getDummyDateLabelParts(schedule: DummyDateLabelScheduleInput): D
 }
 
 /** The `YYYY-MM-DD` date of `now` in `timeZone`; an invalid or missing zone uses the runtime zone. `null` for an invalid instant. */
-function localDay(now: Date, timeZone: string | undefined): string | null {
+export function localDay(now: Date, timeZone: string | undefined): string | null {
   if (Number.isNaN(now.getTime())) return null;
   const format = (zone: string | undefined) =>
     new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', ...(zone ? { timeZone: zone } : {}) }).format(now);

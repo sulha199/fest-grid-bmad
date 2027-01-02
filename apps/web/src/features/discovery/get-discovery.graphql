@@ -1,0 +1,53 @@
+# Story 15.7 (contracts 4.1): the Discovery list. The field is aliased `events`, so its pages have the shape the favorite updates already
+# patch (`page.events.items`). The item selection is the same as `getEvents` (a test fails when they differ).
+query getDiscovery($input: DiscoveryInput!, $limit: Int, $offset: Int, $timezone: String) {
+  events: discovery(input: $input, limit: $limit, offset: $offset, timezone: $timezone) {
+    items {
+      id
+      eventName
+      slug
+      isFavorited
+      favoriteCount
+      imageUrl
+      durableImageUrl
+      durableThumbnailUrl
+      location
+      locationKeywords
+      types
+      categories
+      highlight
+      schedules {
+        stage
+        isDisplay
+        displayStartDate
+        displayEndDate
+        displayIsDummy
+        datePrecision
+        id
+        isMainSchedule
+        eventStartDate
+        eventStartTime
+        eventEndDate
+        eventEndTime
+        ticketPrice
+        timezone
+        timezoneStatus
+        applicableDaysOfWeek
+        locationDetails {
+          coordinates {
+            lat
+            lng
+          }
+        }
+      }
+    }
+    hasMore
+    totalCount
+    discovery {
+      ids
+      generatedAt
+      stale
+      source
+    }
+  }
+}

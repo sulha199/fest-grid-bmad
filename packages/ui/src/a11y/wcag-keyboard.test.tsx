@@ -6,8 +6,12 @@
  * keyboard pass in project-context.md "Accessibility").
  */
 import React from 'react';
+import { DiscoveryTitleRow } from '../features/events/DiscoveryTitleRow';
+import { EventActionsMenu as ListOptionsMenu, PLAIN_OVERFLOW_TRIGGER_CLASS } from '../features/events/EventActionsMenu';
+import { ComingSoonHarness, comingSoonProps } from './coming-soon-support';
+import { ComingSoonDialog } from '../core/coming-soon-dialog';
 import { ContactSectionHarness, phoneOption, whatsAppOption } from './registration-contact-support';
-import { render, screen, cleanup, within, waitFor } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { describe, it, expect, afterEach, vi } from 'vitest';
@@ -19,13 +23,20 @@ import { TemporalFilterToggle } from '../features/events/TemporalFilterToggle';
 import { CalendarRangeFilterToggle } from '../features/events/CalendarRangeFilterToggle';
 import { FilterHub } from '../features/events/FilterHub';
 import { LocationFilterDialog } from '../features/events/LocationFilterDialog';
+import { ScoutLocationDialog } from '../features/scout/ScoutLocationDialog';
+import { scoutLocationLabels, exampleSaved } from '../features/scout/test-labels';
+import { ScoutFilterEditor } from '../features/scout/ScoutFilterEditor';
+import { ScoutFilterRow } from '../features/scout/ScoutFilterRow';
+import { editorProps, EditorHarness, emptyParts, rowProps } from './scout-editor-support';
+import { scoutBellProps, scoutFilterEditorLabels } from '../features/scout/test-labels';
 import { AIFilterOverlay } from '../features/events/AIFilterOverlay';
 import { EventDetailView } from '../features/events/EventDetailView';
 import { EventActionPanel } from '../features/events/EventActionPanel';
 import { EventHeaderActions } from '../features/events/EventHeaderActions';
 import { EventActionsMenu } from '../features/events/EventActionsMenu';
 import { DestinationCaution } from '../features/events/DestinationCaution';
-import { EventWithCalendarControl, panelLabels, actionsFor, registerActions, registrations, RegistrationSheetHarness } from './event-action-support';
+import { EventWithCalendarControl, panelLabels, actionsFor, registerActions, registrations, RegistrationSheetHarness, tiersSectionProps } from './event-action-support';
+import { EventTiersSection } from '../features/events/EventTiersSection';
 import { ReextractOptionList } from '../features/moderation/ReextractOptionList';
 import { CorrectionForm } from '../features/events/CorrectionForm';
 import { bodyTestLabels } from '../features/events/test-body-labels';
@@ -47,7 +58,7 @@ afterEach(() => {
 function TestLink({ href, children, className, ...rest }: { href: string; className?: string; children: React.ReactNode }) {
   return <a href={href} className={className} {...rest}>{children}</a>;
 }
-const navLabels = { discover: 'Discover', feed: 'Feed', favorites: 'Favorites', calendar: 'Calendar', login: 'Login' };
+const navLabels = { discover: 'Discover', scout: 'Scout', favorites: 'Favorites', calendar: 'Calendar', login: 'Login', menu: 'Menu' };
 
 /** Names of the focused elements after each Tab press, de-duplicated in order (the mobile and desktop navbars both exist in jsdom). */
 async function tabOrder(user: ReturnType<typeof userEvent.setup>, presses: number) {
@@ -87,7 +98,7 @@ describe('keyboard: navbar', () => {
     const user = userEvent.setup();
     render(<AppShell isAuthenticated displayName="Shulha" currentPath="/" renderLink={TestLink} labels={navLabels}><h1>Page</h1></AppShell>);
     const order = await tabOrder(user, 12);
-    expect(order.slice(0, 5)).toEqual(['Discover', 'Feed', 'Favorites', 'Calendar', 'Shulha']);
+    expect(order.slice(0, 5)).toEqual(['Discover', 'Scout', 'Favorites', 'Calendar', 'Shulha']);
   });
 
   it('Enter opens the profile menu, Escape closes it and returns focus to the trigger', async () => {
@@ -100,6 +111,104 @@ describe('keyboard: navbar', () => {
     await user.keyboard('{Escape}');
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     expect(trigger).toHaveFocus();
+  });
+});
+
+describe('keyboard: signed-in menu, History entry (Story 15.3)', () => {
+  it('Tab reaches the History link from the Archive link, and it links to /history', async () => {
+    const user = userEvent.setup();
+    render(
+      <AppShell isAuthenticated displayName="Shulha" currentPath="/" renderLink={TestLink} labels={navLabels}
+        userMenuLabels={{ archive: 'Archive', history: 'History', widgets: 'Widgets', close: 'Close' }}>
+        <h1>Page</h1>
+      </AppShell>,
+    );
+    fireEvent.click(screen.getAllByRole('button', { name: 'Shulha' })[0]);
+    const menu = screen.getByTestId('user-menu');
+    const history = within(menu).getByRole('link', { name: 'History' });
+    expect(history).toHaveAttribute('href', '/history');
+    within(menu).getByRole('link', { name: 'Archive' }).focus();
+    await user.tab();
+    expect(history).toHaveFocus();
+  });
+});
+
+describe('keyboard: signed-in menu, Feed entry (Story 16.12)', () => {
+  const open = (role: string) => {
+    render(
+      <AppShell isAuthenticated role={role} displayName="Shulha" currentPath="/" renderLink={TestLink} labels={navLabels}
+        userMenuLabels={{ widgets: 'Widgets', feed: 'Feed', moderatorMark: 'Moderator', moderatorItems: 'Moderator Items', close: 'Close' }}>
+        <h1>Page</h1>
+      </AppShell>,
+    );
+    fireEvent.click(screen.getAllByRole('button', { name: 'Shulha' })[0]);
+    return screen.getByTestId('user-menu');
+  };
+
+  it('a moderator Tabs from Embed Widgets to the Feed, then to Moderator Items', async () => {
+    const user = userEvent.setup();
+    const menu = open('moderator');
+    const feed = within(menu).getByRole('link', { name: 'Feed Moderator' });
+    expect(feed).toHaveAttribute('href', '/feed');
+    within(menu).getByRole('link', { name: 'Widgets' }).focus();
+    await user.tab();
+    expect(feed).toHaveFocus();
+    await user.tab();
+    expect(within(menu).getByRole('link', { name: /Moderator Items/ })).toHaveFocus();
+  });
+
+  it('a user has no Feed link to reach', () => {
+    const menu = open('user');
+    expect(within(menu).queryByRole('link', { name: /^Feed/ })).toBeNull();
+  });
+});
+
+describe('keyboard: signed-out menu', () => {
+  const SignedOut = ({ onSelectLanguage }: { onSelectLanguage?: (code: string) => void }) => (
+    <AppShell
+      isAuthenticated={false} currentPath="/" renderLink={TestLink} labels={navLabels}
+      userMenuLabels={{ language: 'Language', terms: 'Terms of Service', privacy: 'Privacy Policy', close: 'Close' }}
+      languageOptions={[{ code: 'en', label: 'English' }, { code: 'id', label: 'Bahasa Indonesia' }]} currentLanguage="en"
+      onSelectLanguage={onSelectLanguage}
+    >
+      <h1>Page</h1>
+    </AppShell>
+  );
+
+  it('Enter opens it, Tab reaches every entry, Escape closes it and returns focus to the trigger', async () => {
+    const user = userEvent.setup();
+    render(<SignedOut />);
+    const trigger = screen.getAllByRole('button', { name: 'Menu' })[0];
+    trigger.focus();
+    await user.keyboard('{Enter}');
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    const menu = screen.getByTestId('user-menu');
+    const entries = [
+      within(menu).getByRole('link', { name: 'Login' }),
+      within(menu).getByRole('button', { name: 'English' }),
+      within(menu).getByRole('button', { name: 'Bahasa Indonesia' }),
+      within(menu).getByRole('link', { name: 'Terms of Service' }),
+      within(menu).getByRole('link', { name: 'Privacy Policy' }),
+    ];
+    entries[0].focus();
+    for (const next of entries.slice(1)) {
+      await user.tab();
+      expect(next).toHaveFocus();
+    }
+    await user.keyboard('{Escape}');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).toHaveFocus();
+  });
+
+  it('Space on the other language chooses it', async () => {
+    const user = userEvent.setup();
+    const onSelectLanguage = vi.fn();
+    render(<SignedOut onSelectLanguage={onSelectLanguage} />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Menu' })[0]);
+    screen.getByRole('button', { name: 'Bahasa Indonesia' }).focus();
+    await user.keyboard(' ');
+    expect(onSelectLanguage).toHaveBeenCalledWith('id');
+    expect(screen.queryByTestId('user-menu')).not.toBeInTheDocument();
   });
 });
 
@@ -152,6 +261,19 @@ describe('keyboard: event list', () => {
   it('card: Tab reaches the favorite toggle and the card control, in that order', async () => {
     const user = userEvent.setup();
     render(<EventCard eventName="Summer Music Festival" startDate={new Date('2026-08-15T18:00:00Z')} prominentPoster imageUrl="https://example.com/p.jpg" onFavoriteToggle={vi.fn()} href="/en/events/summer" />);
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Toggle favorite' }));
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole('link'));
+  });
+
+  it('card: with the month-date line the link and the favorite stay reachable in order and nothing is nested (Story 11.33 part B)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2999-05-10T05:00:00Z'));
+    const user = userEvent.setup();
+    const { container } = render(<EventCard eventName="Summer Music Festival" startDate="2999-05-01" endDate="2999-05-31" locale="en-US" timezone="UTC" monthDate={{ stage: 'event', month: '2999-05-01', lastDay: '2999-05-31' }} labels={{ monthDateLabel: (_stage, m) => `${m} · date TBC`, monthDateSentence: (m) => `The exact date has not been announced; planned for ${m}.`, statusThisMonth: 'This month' }} onFavoriteToggle={vi.fn()} href="/en/events/summer" />);
+    expect(container.querySelector('[data-event-card-meta]')).toHaveTextContent('May 2999 · date TBC');
+    expect(container.querySelector('a button, button a, a a')).toBeNull();
     await user.tab();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Toggle favorite' }));
     await user.tab();
@@ -263,6 +385,34 @@ describe('keyboard: event list', () => {
     expect(category).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it('filter hub: the coming-soon AI button opens with Enter and with Space, focus enters the popover, Tab stays inside, Escape closes it and focus returns to the button (Story 11.28)', async () => {
+    const user = userEvent.setup();
+    const onAITriggerClick = vi.fn();
+    render(
+      <FilterHub labels={{ typeLabel: 'Types', categoryLabel: 'Categories', clearLabel: 'Clear all', locationFilterLabels: hubLocationLabels }} types={[{ value: 'festival', label: 'Festival' }]} categories={[{ value: 'music', label: 'Music' }]}
+        isAuthenticated={false} {...hubProps} showAITrigger onAITriggerClick={onAITriggerClick} aiComingSoon={{ message: 'AI filters are coming soon.', closeLabel: 'Close' }} />,
+    );
+    const trigger = screen.getByRole('button', { name: 'Filter with AI' });
+    for (const key of ['{Enter}', ' ']) {
+      trigger.focus();
+      await user.keyboard(key);
+      const dialog = await screen.findByRole('dialog');
+      await vi.waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement));
+      expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
+      await user.tab();
+      expect(dialog).toContainElement(document.activeElement as HTMLElement);
+      await user.keyboard('{Escape}');
+      await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(trigger).toHaveFocus();
+    }
+    // The Close button is a real button: Enter closes the popover as well.
+    await user.keyboard('{Enter}');
+    await screen.findByRole('dialog');
+    await user.keyboard('{Enter}');
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(onAITriggerClick).not.toHaveBeenCalled();
+  });
+
   it('filter hub: with a chosen category the preview x is the next tab stop after its header', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
@@ -352,6 +502,43 @@ describe('keyboard: schedule calendar toggle (Story 11.25, rule A-11)', () => {
     await user.keyboard(' ');
     expect(onAddToCalendar).toHaveBeenCalledTimes(2);
     expect(toggle).toHaveFocus();
+  });
+});
+
+describe('keyboard: the schedule rail with a month row (Story 11.33 part B review)', () => {
+  it('only the day row has a calendar toggle in the Tab order; the month row adds no stop', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2999-05-12T05:00:00Z'));
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const onAddToCalendar = vi.fn();
+    const props = {
+      ...detailProps,
+      onAddToCalendar,
+      labels: { ...detailLabels, scheduleRemindLabel: 'Remind me', scheduleStatusUpcoming: 'Upcoming', scheduleStatusMonthUpcoming: 'Upcoming', scheduleStatusThisMonth: 'This month', scheduleStatusMonthEnded: 'Ended', monthDateSentence: (m: string) => `The exact date has not been announced; planned for ${m}.` },
+      schedules: [
+        { id: 's1', eventStartDate: '2999-05-10T10:00:00Z', title: 'Morning Session', isAddedToCalendar: false },
+        { id: 'm1', title: 'Month plan', eventStartDate: '2999-05-01', eventEndDate: '2999-05-31', datePrecision: 'month', stage: 'event' },
+      ],
+    } as unknown as DetailProps;
+    render(<EventDetailView {...props} />);
+    expect(screen.getByText('The exact date has not been announced; planned for May 2999.')).toBeInTheDocument();
+    const toggles = screen.getAllByRole('button', { name: 'Remind me: Add to Calendar' });
+    expect(toggles).toHaveLength(1);
+    const stops: Element[] = [];
+    for (let i = 0; i < 20; i++) {
+      await user.tab();
+      const el = document.activeElement;
+      if (!el || el === document.body || stops.includes(el)) break;
+      stops.push(el);
+    }
+    expect(stops).toContain(toggles[0]);
+    // No stop sits inside the month row (its list item holds the sentence).
+    const monthItem = screen.getByText('The exact date has not been announced; planned for May 2999.').closest('li') as HTMLElement;
+    expect(stops.filter((el) => monthItem.contains(el))).toEqual([]);
+    // Enter on the one toggle that exists sends the day id only.
+    toggles[0].focus();
+    await user.keyboard('{Enter}');
+    expect(onAddToCalendar.mock.calls).toEqual([[['s1']]]);
   });
 });
 
@@ -547,6 +734,26 @@ describe('keyboard: event detail', () => {
     expect(linkAt).toBeGreaterThan(posterAt);
   });
 
+  it('co-author rows for a viewer who may not follow: no Follow button, and unfollowing with Enter moves focus to the account, not to the body', async () => {
+    const user = userEvent.setup();
+    const onUnsubscribe = vi.fn();
+    const props = {
+      ...detailProps,
+      coauthors: [
+        { accountId: 'a1', platform: 'instagram', username: 'followed', displayName: 'Followed Co', accountHref: '/ig/followed', isSubscribed: true },
+        { accountId: 'a2', platform: 'instagram', username: 'other', displayName: 'Other Co', accountHref: '/ig/other', isSubscribed: false },
+      ],
+      onUnsubscribeFromCoauthor: onUnsubscribe,
+    } as unknown as DetailProps;
+    render(<EventDetailView {...props} />);
+    const toggles = screen.getAllByTestId('subscribe-toggle');
+    expect(toggles).toHaveLength(1);
+    toggles[0].focus();
+    await user.keyboard('{Enter}');
+    expect(onUnsubscribe).toHaveBeenCalledWith('a1');
+    expect(screen.getByRole('link', { name: /Followed Co/ })).toHaveFocus();
+  });
+
   it('an online-only location is not a tab stop', async () => {
     const user = userEvent.setup();
     const props = { ...detailProps, schedules: [{ id: 's1', eventStartDate: '2026-08-10T10:00:00Z', location: 'Online' }] } as unknown as DetailProps;
@@ -684,6 +891,20 @@ describe('keyboard: the sheet of registration options (Story 12.6)', () => {
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       expect(button).toHaveFocus();
     });
+  });
+  it('the "from" line (side card and sheet header) is text, not a Tab stop: the first Tab from the side card reaches its button', async () => {
+    const user = userEvent.setup();
+    render(<RegistrationSheetHarness />);
+    expect(screen.getByText('From Rp50.000')).toBeInTheDocument();
+    await user.tab();
+    expect(document.activeElement).not.toBe(screen.getByText('From Rp50.000'));
+    expect(document.activeElement?.tagName).toBe('BUTTON');
+    await user.click(screen.getByRole('button', { name: 'Choose registration (2)' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('From Rp50.000')).toBeInTheDocument();
+    await user.tab();
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).not.toBe(within(dialog).getByText('From Rp50.000'));
   });
   it('Tab order inside: the close button, then each row in order (the post link before its action), closed rows keep their link', async () => {
     const user = userEvent.setup();
@@ -900,7 +1121,7 @@ describe('contact the organizer (Story 12.10 part B): keyboard', () => {
     render(<ContactSectionHarness options={[whatsAppOption]} />);
     const trigger = screen.getByRole('button', { name: 'Message on WhatsApp' });
     await user.click(trigger);
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: 'Preview your message' });
     expect(dialog.contains(document.activeElement)).toBe(true);
     for (let i = 0; i < 6; i++) {
       await user.tab();
@@ -910,7 +1131,7 @@ describe('contact the organizer (Story 12.10 part B): keyboard', () => {
     open.focus();
     expect(open).toHaveFocus();
     await user.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Preview your message' })).toBeNull());
     expect(trigger).toHaveFocus();
   });
   it('Cancel is operable with Enter and Space', async () => {
@@ -920,7 +1141,7 @@ describe('contact the organizer (Story 12.10 part B): keyboard', () => {
     const cancel = await screen.findByRole('button', { name: 'Cancel' });
     cancel.focus();
     await user.keyboard('{Enter}');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Preview your message' })).toBeNull());
   });
   it('after a refused reveal the focus is never lost to <body>', async () => {
     const user = userEvent.setup();
@@ -963,11 +1184,11 @@ describe('contact the organizer (Story 12.10 part B): keyboard', () => {
       const cancel = await screen.findByRole('button', { name: 'Cancel' });
       cancel.focus();
       await user.keyboard(key);
-      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Preview your message' })).toBeNull());
       expect(trigger).toHaveFocus();
     }
     await user.click(trigger);
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: 'Preview your message' });
     const open = within(dialog).getByRole('link', { name: /Open WhatsApp/ });
     expect(open).toHaveAttribute('href', expect.stringMatching(/^\/go\/ro_/));
     open.focus();
@@ -998,16 +1219,537 @@ describe('contact the organizer (Story 12.10 part B): keyboard', () => {
     };
     render(<Harness />);
     await user.click(screen.getAllByRole('button', { name: 'Message on WhatsApp' })[0]);
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: 'Preview your message' });
     const show = within(dialog).getByRole('button', { name: 'Show number' });
     show.focus();
     await user.keyboard('{Enter}');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Preview your message' })).toBeNull());
     const [remaining] = screen.getAllByRole('listitem');
     await waitFor(() => expect(remaining.contains(document.activeElement)).toBe(true));
     expect(document.body).not.toHaveFocus();
     await user.keyboard('{Enter}');
     const heading = await screen.findByRole('heading', { level: 2, name: 'Contact the organizer' });
     await waitFor(() => expect(heading).toHaveFocus());
+  });
+  it('"Contacts (N)": Enter and Space open the sheet, Tab stays inside it, Escape closes it and focus returns to the button', async () => {
+    const user = userEvent.setup();
+    render(<ContactSectionHarness open={false} options={[phoneOption, whatsAppOption]} />);
+    const button = screen.getByRole('button', { name: 'Contacts (2)' });
+    for (const key of ['{Enter}', ' ']) {
+      button.focus();
+      await user.keyboard(key);
+      const sheet = await screen.findByRole('dialog', { name: 'Contact the organizer' });
+      expect(button).toHaveAttribute('aria-expanded', 'true');
+      for (let i = 0; i < 8; i++) {
+        await user.tab();
+        expect(sheet.contains(document.activeElement)).toBe(true);
+      }
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(button).toHaveAttribute('aria-expanded', 'false');
+      expect(button).toHaveFocus();
+    }
+  });
+  it('Escape on the message preview closes the preview and leaves the contact sheet open', async () => {
+    const user = userEvent.setup();
+    render(<ContactSectionHarness options={[whatsAppOption]} />);
+    await user.click(screen.getByRole('button', { name: 'Message on WhatsApp' }));
+    await screen.findByRole('dialog', { name: 'Preview your message' });
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Preview your message' })).toBeNull());
+    expect(screen.getByRole('dialog', { name: 'Contact the organizer' })).toBeInTheDocument();
+  });
+  it('the preview Close button is focusable and closes the preview with Enter and with Space', async () => {
+    const user = userEvent.setup();
+    render(<ContactSectionHarness options={[whatsAppOption]} />);
+    const trigger = screen.getByRole('button', { name: 'Message on WhatsApp' });
+    for (const key of ['{Enter}', ' ']) {
+      await user.click(trigger);
+      const dialog = await screen.findByRole('dialog', { name: 'Preview your message' });
+      const close = within(dialog).getByRole('button', { name: 'Close' });
+      close.focus();
+      expect(close).toHaveFocus();
+      await user.keyboard(key);
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Preview your message' })).toBeNull());
+      expect(trigger).toHaveFocus();
+    }
+  });
+});
+
+describe('keyboard: the price section (Story 12.6 Part B)', () => {
+  it('Tab reaches the toggle, Enter and Space expand and collapse it, and focus stays on the toggle', async () => {
+    const user = userEvent.setup();
+    render(<EventTiersSection {...tiersSectionProps} />);
+    await user.tab();
+    const toggle = screen.getByRole('button', { name: 'Show all prices (5)' });
+    expect(toggle).toHaveFocus();
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    await user.keyboard('{Enter}');
+    const open = screen.getByRole('button', { name: 'Show less' });
+    expect(open).toHaveFocus();
+    expect(screen.getAllByRole('listitem')).toHaveLength(5);
+    await user.keyboard(' ');
+    expect(screen.getByRole('button', { name: 'Show all prices (5)' })).toHaveFocus();
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+  });
+  it('collapsed, nothing but the toggle is a Tab stop (the hidden rows are not in the document)', async () => {
+    const user = userEvent.setup();
+    render(<EventTiersSection {...tiersSectionProps} />);
+    await user.tab();
+    await user.tab();
+    expect(document.body).toHaveFocus();
+  });
+});
+
+describe('keyboard: coming-soon popup (Story 16.5)', () => {
+  it('opens with the switch focused, keeps Tab inside, Space toggles through the callback, Escape closes and focus returns to the opener', async () => {
+    const user = userEvent.setup();
+    const onInterestedChange = vi.fn();
+    render(<ComingSoonHarness over={{ onInterestedChange }} />);
+    const opener = screen.getByRole('button', { name: 'Open popup' });
+    await user.click(opener);
+    const dialog = await screen.findByRole('dialog');
+    await vi.waitFor(() => expect(screen.getByRole('switch')).toHaveFocus());
+    await user.keyboard(' ');
+    expect(onInterestedChange).toHaveBeenCalledWith(true);
+    for (let i = 0; i < 4; i++) {
+      await user.tab();
+      expect(dialog).toContainElement(document.activeElement as HTMLElement);
+    }
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+  });
+
+  it('while loading, focus starts on Close (the switch is disabled)', async () => {
+    const user = userEvent.setup();
+    render(<ComingSoonHarness over={{ interestStatus: 'loading' }} />);
+    await user.click(screen.getByRole('button', { name: 'Open popup' }));
+    await screen.findByRole('dialog');
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus());
+  });
+});
+
+describe('keyboard: coming-soon popup after a failed read (Story 16.5 review patch)', () => {
+  it('with loadError, focus starts on Close (the switch is disabled) and Escape returns focus to the opener', async () => {
+    const user = userEvent.setup();
+    render(<ComingSoonHarness over={{ interestStatus: 'loadError' }} />);
+    const opener = screen.getByRole('button', { name: 'Open popup' });
+    await user.click(opener);
+    await screen.findByRole('dialog');
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus());
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+  });
+});
+
+describe('keyboard: coming-soon popup while saving (Story 16.5 review patch)', () => {
+  it('a Space on the switch enters saving, and when saving ends focus is back on the switch', async () => {
+    const user = userEvent.setup();
+    let finish: () => void = () => {};
+    function SavingHarness() {
+      const [status, setStatus] = React.useState<'ready' | 'saving'>('ready');
+      return (
+        <ComingSoonDialog
+          {...comingSoonProps({ interestStatus: status })}
+          onInterestedChange={() => {
+            // What the browser does when the focused button becomes disabled: focus is dropped.
+            (document.activeElement as HTMLElement | null)?.blur();
+            setStatus('saving');
+            finish = () => setStatus('ready');
+          }}
+        />
+      );
+    }
+    render(<SavingHarness />);
+    const toggle = screen.getByRole('switch');
+    await vi.waitFor(() => expect(toggle).toHaveFocus());
+    await user.keyboard(' ');
+    await vi.waitFor(() => expect(screen.getByRole('switch')).toBeDisabled());
+    React.act(() => finish());
+    await vi.waitFor(() => expect(screen.getByRole('switch')).toBeEnabled());
+    await vi.waitFor(() => expect(screen.getByRole('switch')).toHaveFocus());
+  });
+
+  it('with the switch disabled during a save, Tab stays inside, Escape still closes and focus returns to the opener', async () => {
+    const user = userEvent.setup();
+    render(<ComingSoonHarness over={{ interestStatus: 'saving' }} />);
+    const opener = screen.getByRole('button', { name: 'Open popup' });
+    await user.click(opener);
+    await screen.findByRole('dialog');
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus());
+    await user.tab();
+    expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+  });
+});
+
+describe('keyboard: Scout location dialog (Story 16.7)', () => {
+  function ScoutHarness({ onOpenChangeSpy, onRequest = vi.fn() }: { onOpenChangeSpy?: (open: boolean) => void; onRequest?: () => void }) {
+    const [open, setOpen] = React.useState(false);
+    return (
+      <div>
+        <button type="button" onClick={() => setOpen(true)}>Location row</button>
+        <ScoutLocationDialog
+          open={open}
+          onOpenChange={(next) => { onOpenChangeSpy?.(next); setOpen(next); }}
+          value={{ kind: 'SAVED_LOCATION', locationPreferenceId: 'loc-home', radiusMeters: 8000 }}
+          onConfirm={vi.fn()}
+          savedLocations={exampleSaved}
+          savedLocationsStatus="ready"
+          devicePositionStatus="ready"
+          onRequestDevicePosition={onRequest}
+          placePicker={<input aria-label="Address" type="text" />}
+          pickedPlace={null}
+          labels={scoutLocationLabels}
+        />
+      </div>
+    );
+  }
+
+  it('opens with the selected row focused, keeps Tab inside, Escape closes and focus returns to the opener', async () => {
+    const user = userEvent.setup();
+    render(<ScoutHarness />);
+    const opener = screen.getByRole('button', { name: 'Location row' });
+    await user.click(opener);
+    const dialog = await screen.findByRole('dialog', { name: 'Choose event location' });
+    await vi.waitFor(() => expect(screen.getByRole('radio', { name: 'Home, 8 km' })).toHaveFocus());
+    for (let i = 0; i < 8; i++) {
+      await user.tab();
+      expect(dialog).toContainElement(document.activeElement as HTMLElement);
+    }
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+  });
+
+  it('Tab order: the rows are one stop, then the radius slider, Cancel and Use this place; Close comes before the rows', async () => {
+    const user = userEvent.setup();
+    render(<ScoutHarness />);
+    await user.click(screen.getByRole('button', { name: 'Location row' }));
+    await screen.findByRole('dialog');
+    await vi.waitFor(() => expect(screen.getByRole('radio', { name: 'Home, 8 km' })).toHaveFocus());
+    await user.tab();
+    expect(screen.getByRole('slider', { name: 'Radius' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Use this place' })).toHaveFocus();
+    // Close is in the title bar, before the rows: Shift+Tab from the rows reaches it.
+    screen.getByRole('radio', { name: 'Home, 8 km' }).focus();
+    await user.tab({ shift: true });
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
+  });
+
+  it('arrow keys move the choice between the rows, and never ask for the device position', async () => {
+    const user = userEvent.setup();
+    const onRequest = vi.fn();
+    render(<ScoutHarness onRequest={onRequest} />);
+    await user.click(screen.getByRole('button', { name: 'Location row' }));
+    await screen.findByRole('dialog');
+    await vi.waitFor(() => expect(screen.getByRole('radio', { name: 'Home, 8 km' })).toHaveFocus());
+    await user.keyboard('{ArrowUp>}');
+    await vi.waitFor(() => expect(screen.getByRole('radio', { name: /^My location now/ })).toHaveFocus());
+    await vi.waitFor(() => expect(screen.getByRole('radio', { name: /^My location now/ })).toBeChecked());
+    await user.keyboard('{/ArrowUp}');
+    expect(onRequest).not.toHaveBeenCalled();
+  });
+
+  it('Space and Enter on the "My location now" row ask for the position, once each', async () => {
+    const user = userEvent.setup();
+    const onRequest = vi.fn();
+    render(<ScoutHarness onRequest={onRequest} />);
+    await user.click(screen.getByRole('button', { name: 'Location row' }));
+    await screen.findByRole('dialog');
+    const device = screen.getByRole('radio', { name: /^My location now/ });
+    device.focus();
+    await user.keyboard(' ');
+    expect(onRequest).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('radio', { name: /^Everywhere/ }));
+    device.focus();
+    await user.keyboard('{Enter}');
+    expect(onRequest).toHaveBeenCalledTimes(2);
+    expect(device).toBeChecked();
+  });
+
+  it('the device retry is a button reached and pressed by keyboard, and it keeps focus while it runs', async () => {
+    const user = userEvent.setup();
+    const onRequest = vi.fn();
+    const props = {
+      open: true, onOpenChange: vi.fn(), value: { kind: 'CURRENT_POSITION' as const, radiusMeters: 3000 }, onConfirm: vi.fn(),
+      savedLocations: exampleSaved, savedLocationsStatus: 'ready' as const, onRequestDevicePosition: onRequest,
+      placePicker: <input aria-label="Address" type="text" />, pickedPlace: null, labels: scoutLocationLabels,
+    };
+    const { rerender } = render(<ScoutLocationDialog {...props} devicePositionStatus="denied" />);
+    await screen.findByRole('dialog');
+    await vi.waitFor(() => expect(screen.getByRole('radio', { name: /^My location now/ })).toHaveFocus());
+    await user.tab(); // the rows are one stop (the device row); the retry button comes before the slider
+    const retry = screen.getByRole('button', { name: 'Try finding my position again' });
+    expect(retry).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(onRequest).toHaveBeenCalledTimes(1);
+    rerender(<ScoutLocationDialog {...props} devicePositionStatus="capturing" />);
+    expect(screen.getByRole('button', { name: 'Try finding my position again' })).toHaveFocus();
+    rerender(<ScoutLocationDialog {...props} devicePositionStatus="ready" />);
+    expect(screen.getByRole('radio', { name: /^My location now/ })).toHaveFocus();
+  });
+
+  it('the saved-places retry is reached and pressed by keyboard, and focus is never left on a removed button', async () => {
+    const user = userEvent.setup();
+    const onRetry = vi.fn();
+    const props = {
+      open: true, onOpenChange: vi.fn(), value: null, onConfirm: vi.fn(), savedLocations: [], devicePositionStatus: 'ready' as const,
+      onRequestDevicePosition: vi.fn(), onRetrySavedLocations: onRetry, placePicker: <input aria-label="Address" type="text" />,
+      pickedPlace: null, labels: scoutLocationLabels,
+    };
+    const { rerender } = render(<ScoutLocationDialog {...props} savedLocationsStatus="error" />);
+    await screen.findByRole('dialog');
+    await vi.waitFor(() => expect(screen.getByRole('radio', { name: /^Everywhere/ })).toHaveFocus());
+    await user.tab(); // the rows are one stop (Everywhere, no slider), then the retry button
+    const retry = screen.getByRole('button', { name: 'Reload saved places' });
+    expect(retry).toHaveFocus();
+    await user.keyboard(' ');
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    rerender(<ScoutLocationDialog {...props} savedLocationsStatus="loading" />);
+    expect(screen.getByRole('button', { name: 'Reload saved places' })).toHaveFocus();
+    rerender(<ScoutLocationDialog {...props} savedLocationsStatus="ready" />);
+    expect(screen.queryByRole('button', { name: 'Reload saved places' })).toBeNull();
+    expect(screen.getAllByRole('radio').some((r) => r === document.activeElement)).toBe(true);
+  });
+
+  it('the Cancel button closes it and returns focus to the opener', async () => {
+    const user = userEvent.setup();
+    const spy = vi.fn();
+    render(<ScoutHarness onOpenChangeSpy={spy} />);
+    const opener = screen.getByRole('button', { name: 'Location row' });
+    await user.click(opener);
+    await screen.findByRole('dialog');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(spy).toHaveBeenLastCalledWith(false);
+    expect(opener).toHaveFocus();
+  });
+});
+
+const listOptions = <ListOptionsMenu items={[{ label: 'Refresh', onClick: () => undefined, brand: true }]} triggerLabel="List options" triggerClassName={PLAIN_OVERFLOW_TRIGGER_CLASS} />;
+
+describe('keyboard: Discovery list options (Story 15.7)', () => {
+  it('the three dots open the menu with Enter, focus lands on "Refresh", Escape closes it and returns focus to the trigger', async () => {
+    const user = userEvent.setup();
+    render(<DiscoveryTitleRow title="Discover Events" summary="All events" actions={listOptions} />);
+    const trigger = screen.getByRole('button', { name: 'List options' });
+    trigger.focus();
+    await user.keyboard('{Enter}');
+    const item = await screen.findByRole('menuitem', { name: 'Refresh' });
+    await vi.waitFor(() => expect(item).toHaveFocus());
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+  it('the trigger is box-less with a 44 px hit area', () => {
+    render(listOptions);
+    const trigger = screen.getByRole('button', { name: 'List options' });
+    expect(trigger.className).toContain('min-h-11');
+    expect(trigger.className).toContain('min-w-11');
+    expect(trigger.className).toContain('bg-transparent');
+    expect(trigger.className).toContain('shadow-none');
+    expect(trigger.className).not.toMatch(/\bborder\b/);
+  });
+  it('the trigger is reachable by Tab in the title row after the summary', async () => {
+    const user = userEvent.setup();
+    render(<DiscoveryTitleRow title="Discover Events" summary="All events" actions={listOptions} />);
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'List options' })).toHaveFocus();
+  });
+});
+
+describe('keyboard: the card three dots (Story 15.8)', () => {
+  const renderCard = (onNotInterested = vi.fn()) =>
+    render(<EventCard eventName="Summer Music Festival" startDate="2999-08-15" href="/en/events/summer" onFavoriteToggle={vi.fn()} onNotInterested={onNotInterested} />);
+  it('Tab reaches the favorite, the card link and then the three dots, in that order', async () => {
+    const user = userEvent.setup();
+    renderCard();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Toggle favorite' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('link', { name: /Summer Music Festival/ })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'More actions for this event' })).toHaveFocus();
+  });
+  it('Enter opens the menu, focus lands on "Not interested", Enter picks it and closes the menu; Escape returns focus to the dots', async () => {
+    const user = userEvent.setup();
+    const pick = vi.fn();
+    renderCard(pick);
+    const trigger = screen.getByRole('button', { name: 'More actions for this event' });
+    trigger.focus();
+    await user.keyboard('{Enter}');
+    const item = await screen.findByRole('menuitem', { name: 'Not interested' });
+    await vi.waitFor(() => expect(item).toHaveFocus());
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+    await user.keyboard('{Enter}');
+    await vi.waitFor(() => expect(screen.getByRole('menuitem', { name: 'Not interested' })).toHaveFocus());
+    await user.keyboard('{Enter}');
+    expect(pick).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+  it('the three dots are box-less with a 44 px hit area, like the list options', () => {
+    renderCard();
+    const trigger = screen.getByRole('button', { name: 'More actions for this event' });
+    for (const c of ['min-h-11', 'min-w-11', 'bg-transparent', 'shadow-none']) expect(trigger.className).toContain(c);
+  });
+});
+
+describe('keyboard: Scout filter editor (Story 16.8)', () => {
+  it('focus enters the sheet; Tab order is close, keyword, time group, location row, type chips, category chips, Delete, Save; Escape closes and focus returns to the opener', async () => {
+    const user = userEvent.setup();
+    render(<EditorHarness />);
+    const opener = screen.getByRole('button', { name: 'Open editor' });
+    await user.click(opener);
+    const dialog = await screen.findByRole('dialog', { name: 'Filter 1' });
+    await vi.waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    const nameOf = (el: HTMLElement) => (el as HTMLInputElement).labels?.[0]?.textContent || el.getAttribute('aria-label') || el.textContent || '';
+    const names: string[] = [nameOf(document.activeElement as HTMLElement)];
+    for (let i = 0; i < 9; i++) {
+      await user.tab();
+      expect(dialog).toContainElement(document.activeElement as HTMLElement);
+      names.push(nameOf(document.activeElement as HTMLElement));
+    }
+    // The exact order, one stop per control: the time group is one stop (its checked radio), every chip is a stop.
+    expect(names[3]).toMatch(/Choose/);
+    expect(names.map((n, i) => (i === 3 ? 'Location row' : n))).toEqual(['Close', 'Keyword', 'Anytime', 'Location row', 'Concert', 'Festival', 'Music', 'Food & Drink', 'Delete', 'Save filter']);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+  });
+
+  it('the time group is one tab stop and the arrow keys move and choose', async () => {
+    const user = userEvent.setup();
+    render(<EditorHarness />);
+    await user.click(screen.getByRole('button', { name: 'Open editor' }));
+    await screen.findByRole('dialog');
+    screen.getByRole('radio', { name: 'Anytime' }).focus();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('radio', { name: 'Today' })).toHaveFocus();
+    expect(screen.getByRole('radio', { name: 'Today' })).toBeChecked();
+  });
+
+  it('Space toggles a chip; Enter on Save presses it', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    const onChange = vi.fn();
+    render(<ScoutFilterEditor {...editorProps({ onSave, onChange, value: { types: [], categories: [], keyword: 'jazz', time: null, location: null } })} />);
+    const chip = screen.getByRole('button', { name: 'Concert' });
+    chip.focus();
+    await user.keyboard(' ');
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith({ types: ['CONCERT'], categories: [], keyword: 'jazz', time: null, location: null });
+    screen.getByRole('button', { name: 'Save filter' }).focus();
+    await user.keyboard('{Enter}');
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+
+  it('Save is reachable by keyboard when off (aria-disabled), and Enter on it moves focus to the keyword input', async () => {
+    const user = userEvent.setup();
+    render(<ScoutFilterEditor {...editorProps({ issues: ['EMPTY_FILTER'] })} />);
+    const save = screen.getByRole('button', { name: 'Save filter' });
+    save.focus();
+    expect(save).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByLabelText('Keyword')).toHaveFocus();
+  });
+
+  it('a blocked Save (the filter is gone) stays focusable, keeps its description and Enter moves focus to the reason', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    render(<ScoutFilterEditor {...editorProps({ onSave, onDelete: vi.fn(), saveBlocked: true, saveError: 'This filter no longer exists. Close this and open the list again.' })} />);
+    const save = screen.getByRole('button', { name: 'Save filter' });
+    save.focus();
+    expect(save).toHaveAttribute('aria-disabled', 'true');
+    await user.keyboard('{Enter}');
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveFocus();
+  });
+
+  it('while a write runs the chips, the time group and Delete keep focus and do nothing', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const onDelete = vi.fn();
+    render(<ScoutFilterEditor {...editorProps({ isSaving: true, busyAction: 'delete', onChange, onDelete })} />);
+    const chip = screen.getByRole('button', { name: 'Concert' });
+    chip.focus();
+    await user.keyboard(' ');
+    expect(chip).toHaveFocus();
+    const del = screen.getByRole('button', { name: 'Delete' });
+    expect(del).toHaveAttribute('aria-disabled', 'true');
+    del.focus();
+    await user.keyboard('{Enter}');
+    expect(del).toHaveFocus();
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onDelete).not.toHaveBeenCalled();
+  });
+});
+
+describe('keyboard: Scout filter bell (Story 16.11)', () => {
+  it('Tab goes edit then bell; Enter and Space press the bell and never open the editor', async () => {
+    const user = userEvent.setup();
+    const onEdit = vi.fn();
+    const onPress = vi.fn();
+    render(<ScoutFilterRow {...rowProps({ onEdit, bell: scoutBellProps({ onPress, name: 'Notifications for filter 1, PRO' }) })} />);
+    await user.tab();
+    expect(screen.getByRole('button', { name: /Edit filter 1/ })).toHaveFocus();
+    await user.tab();
+    const bell = screen.getByRole('button', { name: 'Notifications for filter 1, PRO' });
+    expect(bell).toHaveFocus();
+    await user.keyboard('{Enter}');
+    await user.keyboard(' ');
+    expect(onPress).toHaveBeenCalledTimes(2);
+    expect(onEdit).not.toHaveBeenCalled();
+  });
+});
+
+describe('keyboard: Scout filter bell in the editor header (Story 16.11)', () => {
+  it('the header bell is reached by Tab before Close, and Enter and Space press it', async () => {
+    const user = userEvent.setup();
+    const onPress = vi.fn();
+    render(<ScoutFilterEditor {...editorProps({ onDelete: () => {}, value: { ...emptyParts, keyword: 'jazz' }, bell: scoutBellProps({ onPress, name: 'Notifications for filter 1, PRO' }) })} />);
+    const bell = screen.getByRole('button', { name: 'Notifications for filter 1, PRO' });
+    bell.focus();
+    await user.keyboard('{Enter}');
+    await user.keyboard(' ');
+    expect(onPress).toHaveBeenCalledTimes(2);
+    expect(bell.closest('[data-sheet-header]')).not.toBeNull();
+    await user.tab();
+    expect(screen.getByRole('button', { name: scoutFilterEditorLabels.close })).toHaveFocus();
+  });
+});
+
+describe('keyboard: Scout filter row (Story 16.10)', () => {
+  it('Tab reaches the row button once and Enter and Space both open the editor', async () => {
+    const user = userEvent.setup();
+    const onEdit = vi.fn();
+    render(<ScoutFilterRow {...rowProps({ onEdit })} />);
+    await user.tab();
+    const button = screen.getByRole('button', { name: /Edit filter 1/ });
+    expect(button).toHaveFocus();
+    await user.keyboard('{Enter}');
+    await user.keyboard(' ');
+    expect(onEdit).toHaveBeenCalledTimes(2);
+    await user.tab();
+    expect(button).not.toHaveFocus();
+  });
+
+  it('the delete-only row is reached by Tab and Delete works from the keyboard; there is no edit stop', async () => {
+    const user = userEvent.setup();
+    const onDelete = vi.fn();
+    render(<ScoutFilterRow {...rowProps({ variant: 'unreadable', onDelete })} />);
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Delete filter 1' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(onDelete).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByRole('button')).toHaveLength(1);
   });
 });

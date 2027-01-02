@@ -26,6 +26,7 @@ const ALLOWED_CONTENT_NULL_WRITERS: Record<string, string> = {
   'lib/ai-processor/process-extraction-step.ts': 'the stepped extraction clears the CURATOR_GUIDE caption',
   'lib/posts/persist-scraped-post.ts': 'a rescrape backfill passes a variable to `.set(`; it holds only video and image links, never `content` (pinned by the rescrape test)',
   'lib/ai-processor/resume-stalled-chains.ts': 'the resume pass clears the CURATOR_GUIDE caption',
+  'lib/moderation-bridge/reextract/pending.ts': 'the Claude re-read that finishes a stranded post clears the CURATOR_GUIDE caption (privacy)',
 };
 
 /**

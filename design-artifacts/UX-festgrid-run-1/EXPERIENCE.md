@@ -24,7 +24,8 @@ The application's structure is as follows:
 *   **/ (Event Discovery):** The main landing page for authenticated users.
 *   **/favorites:** A dedicated page showing the user's favorited events.
 *   **/my-calendar:** A dedicated page showing events the user has added to their calendar.
-*   **/feed:** The page where a user views events from their subscribed accounts.
+*   **/feed:** The page where a moderator views events from their subscribed accounts. *(Story 16.12, 2026-12-31)* Not in the main navigation: a moderator reaches it from the user menu (entry marked MODERATOR); any other user is sent to Discovery.
+*   **/scout:** *(Epic 16)* The Scout page: saved filters in one list. The second item of the main navigation.
 *   **/settings:** A parent page for all user settings.
 *   **/settings/account:** *(rewritten 2026-08-25, `sprint-change-proposal-2026-08-24-ux-rework-batch.md` Section 4.2 — see Component Patterns § Account Settings & Moderator Tools Shells)* The "Account Settings" tabbed shell — collapses the four routes below into tabs of one page: **API Keys**, **Subscribed Accounts**, **Posts** (manual post selection, Story 5.1), **Notifications**. Replaces the four former standalone routes `/settings/api-keys`, `/settings/subscriptions`, `/settings/notifications`, and `/settings/queue-status` (dissolved — its pending-extraction count moves into the Subscribed Accounts tab, its API-key-health banner moves into the API Keys tab).
 *   **/settings/locations:** The "Manage Locations" screen. Stays a standalone route — not part of the Account Settings shell.
@@ -36,17 +37,17 @@ The application's structure is as follows:
 
 ### Global Navigation
 
-The five top-level destinations, always reachable from the app shell (see Component Patterns and Responsive & Platform below):
+The top-level destinations (four navigation items plus Profile; *Story 16.12, 2026-12-31: Scout replaced Feed*), always reachable from the app shell (see Component Patterns and Responsive & Platform below):
 
 | Label | Route | Icon (Lucide) |
 |---|---|---|
 | Discover | `/` | `Compass` |
-| Feed | `/feed` | `Rss` |
+| Scout | `/scout` | `Radar` |
 | Favorites | `/favorites` | `Heart` |
 | Calendar | `/my-calendar` | `CalendarDays` |
 | Profile | see below (auth-dependent) | `UserCircle` / `LogIn` |
 
-"Feed" (not "Following") to stay consistent with the `/feed` route name above.
+The Feed (`/feed`) is no longer a navigation item: it is an entry of the user menu for moderators, with the visible tag MODERATOR (Story 16.12).
 
 #### Profile item — authentication states
 
@@ -114,7 +115,7 @@ The feeling of using FestDaily should be one of exciting discovery. Microcopy sh
 - **Motion & Animation:** Subtle animations will be used on interactive elements (like button presses or card selection) to provide feedback and enhance the sense of discovery.
 - **Content Density:** Components will adjust their information density based on the screen size, showing more detailed information on larger screens and a more concise version on smaller screens.
 - **In-Table Add Form:** For managing lists of items (e.g., API Keys, Subscriptions), the mechanism for adding a new item is an always-present, editable row at the bottom of the table. This row contains the necessary input fields and an "Add" (`+`) action button.
-- **Global Navigation:** A single, persistent nav element (never remounted across route changes, never duplicated in the DOM) renders the five items from Information Architecture § Global Navigation, laid out per the breakpoint rules in Responsive & Platform below.
+- **Global Navigation:** A single, persistent nav element (never remounted across route changes, never duplicated in the DOM) renders the items (Discover, Scout, Favorites, Calendar and Profile) from Information Architecture § Global Navigation, laid out per the breakpoint rules in Responsive & Platform below.
   - **Active item:** indicated by `{colors.nav_active_indicator}` as a leading bar (vertical on the rail, top edge on the mobile tab bar) *and* a filled-vs-outline icon-style swap, so the cue survives even where the bar's contrast is hard to perceive. `aria-current="page"` is set on the active item independent of any visual styling.
   - **Icon-only rail (768–1279px):** every item carries an explicit `aria-label` matching its ≥1280px visible label — this is the accessible name, not the tooltip. The label tooltip appears on `:hover` **and** `:focus-visible` alike, stays visible while focus remains on the item, and dismisses on `Escape` or focus-out.
   - **Touch on the icon-only rail:** a single tap both navigates *and* flashes the item's label for ≥2000ms before it fades (never shortened, only extended, under `prefers-reduced-motion`) — not a two-step reveal-then-navigate.
@@ -464,6 +465,7 @@ Upcoming / All toggle with `TemporalFilterDropdown` (a `Popover` with a core
   name, every prize, promos, the price hook, free entry, take-home items); its first item is the card highlight. A
   list item of two or more values reads "<Label> (<count>): <every value>". The full dummy-date sentence
   ("Pendaftaran sampai 6 November 2026"; EN wording a draft `[ASSUMPTION]`, final in Story 11.14).
+- **Month-only date (BUILT, Story 11.33 part B, owner 2026-12-24):** an event whose date is only a month ("May 2027") is shown as that month with a text marker ("May 2027 · date TBC" / "Mei 2027 · tgl menyusul") and never as a guessed day. The card's pill says upcoming before the month, "This month" / "Bulan ini" during it, "Ended" / "Berakhir" after it, never "Today" or live; a screen reader hears the full sentence ("The exact date has not been announced; planned for May 2027."). On the detail page the "Schedule and stages" card shows that sentence in place of a date, the badge follows the same three words (the card words, not the day-row words "Mendatang" / "Selesai"), and the card has no calendar toggle (the add-to-calendar dialog and the `.ics` file leave a month row out; an event with only month rows offers no add-to-calendar action, and the `.ics` route answers 404 when nothing is left to put in the file). The action panel never reads a month row as live or starting soon, and the related-events card shows its month and year with the same pill words. The marker is text, not colour.
 - **No pin:** a schedule without its own location whose deciding account is not a confirmed organizer or venue
   account (Story 11.19), an online-only schedule (Story 11.9) and a schedule whose re-geocode found nothing (Story
   11.21) have no pin: the card's distance slot falls through to its next rung and the map link is hidden.
@@ -547,7 +549,7 @@ Global Navigation is the app's original 3-tier responsive component (Tailwind de
 | `768–1279px` | Left sidenav rail, icon-only | Label on hover/focus tooltip; tap-to-flash on touch |
 | `≥ 1280px` | Same rail, permanently expanded | Icon + label always visible |
 
-At the rail tiers (≥768px), the app logo is pinned to the top of the rail; Profile is pinned to the bottom (`mt-auto`); Discover/Feed/Favorites/Calendar sit between them in that order. There is no manual collapse/expand control — the tier is purely a function of viewport width. Only one layout variant is ever present in the accessibility tree at a time (see Accessibility Floor).
+At the rail tiers (≥768px), the app logo is pinned to the top of the rail; Profile is pinned to the bottom (`mt-auto`); Discover/Scout/Favorites/Calendar sit between them in that order. There is no manual collapse/expand control — the tier is purely a function of viewport width. Only one layout variant is ever present in the accessibility tree at a time (see Accessibility Floor).
 
 ## Accessibility Floor
 
@@ -573,7 +575,7 @@ project-wide rules are in `_bmad-output/project-context.md`, "Accessibility (WCA
 - **A-1 Colours come from the semantic tokens** as changed by the contrast work of 2026-11-27
   (`_bmad-output/planning-artifacts/a11y-contrast-proposal-2026-11-27.md`, `design-artifacts/a11y-contrast-proposal/`,
   `apps/web/src/app/globals.css`): `text-foreground`, `text-muted-foreground`, `bg-success`/`text-success-foreground`,
-  `border-field-border` for text-entry controls, `text-destructive` with `dark:text-red-400`. Test: a new colour
+  `border-field-border` for text-entry controls, `text-destructive` with `dark:text-red-400` (or the one token `text-destructive-text`, which is both: the Scout page uses it). Test: a new colour
   pair is added to `apps/web/src/a11y/token-contrast.test.ts` and passes 4.5:1 (text) or 3:1 (large text, UI parts),
   in light and dark.
 - **A-2 Banned pairings:** no `text-slate-400` (or `text-gray-400` on a light surface) text; no muted text faded by
@@ -611,6 +613,95 @@ project-wide rules are in `_bmad-output/project-context.md`, "Accessibility (WCA
   (`prototypes/registration-cta/event-card/grid-card-owner-layout.html`) is updated to the new tokens and these
   rules and approved by the owner. The action bar, sheet and filter prototypes are translated during `bmad-dev-story`
   of their stories using these rules; they are not updated first.
+
+### Planned: Epic 13 series card [PLANNED: Story 13.4; not yet built]
+
+*Added 2026-12-27 from the owner's choice in chat (design "C2"). Reference drawing with fictional data:
+`prototypes/neobrutalism/event-series-card.html` (layout only, not a parity contract; the tokens and the rules above win).*
+
+- **Where:** the default Discovery list, for a collapsed series (AD-63 Rule 7). The card stands for the nearest upcoming
+  occurrence among those matching the current filters and opens that occurrence.
+- **Image:** the grid card's image, category pill and favorite button as today, plus a count pill at the lower left:
+  "N LOKASI" / "N locations", or "N JADWAL" / "N dates" when every occurrence is at one place. N counts the matching
+  occurrences' places (or dates), the shown one included.
+- **Body:** status pill of the nearest occurrence, then the title, then **at most three rows**. The rows replace the
+  date line and the venue line of a normal card: date, place, distance.
+- **Which rows:** (1) the nearest date; (2) the nearest location, on a green row; (3) the best balance of the two
+  (`[ASSUMPTION]` the lowest sum of date rank and distance rank among the rest, a tie going to the nearer one). One
+  occurrence that fills two places takes one row, and the next best fills the free row. Rows are ordered by date.
+- **No user location:** the three soonest occurrences, with no distance and no green row.
+- **One place, several dates:** the venue line shows the place once (distance in the meta position); the rows carry
+  dates only.
+- **Fewer than three:** only the rows that exist. A filter narrows both the rows and the count.
+- **Unchanged:** the highlight footer stays the highlight. The card stays one link; the rows are text, never controls
+  (A-5). A long place name is cut with an ellipsis, and the row's full text stays available to a screen reader.
+
+### Planned: Epic 13 event detail in a group [PLANNED: Story 13.4; not yet built]
+
+*Added 2026-12-27: the owner asked to record the design shown in chat. Reference screenshots with fictional data:
+`prototypes/neobrutalism/event-detail-group-series-and-programme.png` and `event-detail-group-activity.png` (the real
+detail page with the group parts drawn on it; layout only, not a parity contract; the tokens and the rules above win).*
+
+The detail page (page and modal) of an event in a group, or of the main event of an activity group, gains a **group box**
+and a **member list**. Nothing else on the page changes.
+
+**Group box:** directly under the title. The whole box is one link: group icon, small label, name, one line, chevron.
+
+| Page | Label (ID / EN) | Name | Line | Opens |
+|---|---|---|---|---|
+| Series member | "Bagian dari seri" / "Part of the series" | Group name | "N lokasi" (or "N jadwal" at one place) and the month | Group page |
+| Programme member | "Bagian dari program" / "Part of the programme" | Group name | "N acara" and the dates | Group page |
+| Main event of an activity group | "Acara ini punya" / "This event has" | "N kegiatan pendukung" / "N side activities" | The next activity's name and date | `[ASSUMPTION]` Group page |
+| Activity of a main event (brand yellow box) | "Bagian dari acara" / "Part of the event" | Main event name | Its date and place | The main event's page |
+
+**Member list:** its own section after "Jadwal & tahapan" and before "Sumber", with the page's tag-and-title heading and
+one bordered list. Each row is one link: date, name, second line, chevron.
+
+| Group | Tag and title (ID; EN) | Rows | Row content |
+|---|---|---|---|
+| Series | "SERI", "Lokasi & jadwal"; "SERIES", "Places and dates" | Every active member by date, the open one marked "Halaman ini" / "This page" (not a link) | Date, place, day and time, distance |
+| Programme | "PROGRAM", "Acara dalam program"; "PROGRAMME", "In this programme" | As for a series | Date, event name, place and time |
+| Activity group, on the main event | "KEGIATAN", "Kegiatan pendukung"; "ACTIVITIES", "Side activities" | Every active activity by date | Date, name, place and time |
+| Activity group, on an activity | "KEGIATAN", "Kegiatan lain"; "ACTIVITIES", "Other activities" | The main event first, marked "Acara utama" / "Main event", then the other activities | As above |
+
+- **Distance (series only):** shown, with the nearest row on green, only when the user's location is known. Green is not
+  the only signal: the row's accessible name says it is the nearest.
+- **More than five members:** `[ASSUMPTION]` the next five by date, then "Lihat semua (N)" / "See all (N)" to the group
+  page. Not drawn.
+- **Names only:** neither the box nor a row shows or words an activity type (AD-60 Rule 5).
+- **Controls:** the box and the rows hold no other control (A-5); each target is at least 44 px high.
+- **Not designed yet:** the dark theme and the desktop width. The group page is the next section.
+
+### Planned: Epic 13 group page [PLANNED: Story 13.4; not yet built]
+
+*Added 2026-12-27: the owner asked to record the design shown in chat. Reference screenshot with fictional data:
+`prototypes/neobrutalism/group-page-series-programme-activity.png` (drawn on the app's own header and tab bar; layout
+only, not a parity contract; the tokens and the rules above win).*
+
+The page a group box of the detail page opens. It lists the group's **active** members; every member is reachable
+(PRD 3.20).
+
+- **Shell:** the app header and the bottom tab bar, as on an account page. No search button (owner, 2026-12-30; the filter
+  bar no longer exists after Epic 18), no view tabs, and no back or share button of its own.
+- **Title block:** a kind tag, the group name as the `h1`, and one line.
+
+| Group | Tag (ID / EN) | Line |
+|---|---|---|
+| Series | "SERI" / "SERIES" | "N lokasi" (or "N jadwal" at one place) and the date range |
+| Programme | "PROGRAM" / "PROGRAMME" | "N acara" and the date range |
+| Activity group | "ACARA & KEGIATAN" / "EVENT & ACTIVITIES" | "N kegiatan pendukung" and the date range |
+
+- **Series:** a two-option control "Tanggal | Terdekat" / "Date | Nearest" (date first; the look of the Card and Calendar
+  view tabs), then one list. A row: day and month, place, weekday and time, distance. The nearest row is green and also
+  says "terdekat" / "nearest". "Terdekat" orders by distance. When the user's location is unknown there is no control,
+  no distance and no green row. `[ASSUMPTION]` The same when every occurrence is at one place.
+- **Programme:** one list per day under a day heading, by start time. A row: time, event name, place.
+- **Activity group:** "Acara utama" / "Main event" with the main event's row on brand yellow, then "Kegiatan pendukung"
+  / "Side activities" by date. A row: day and month, name, place and time.
+- **Names only:** no activity type is shown or worded (AD-60 Rule 5).
+- **Controls:** each row is one link with no control inside (A-5), at least 44 px high. The series control carries one
+  state signal (project accessibility rules).
+- **Not designed yet:** the empty state (no active member), loading and error, the dark theme and the desktop width.
 
 ### Soft Delete with Undo (Notification Toast)
 

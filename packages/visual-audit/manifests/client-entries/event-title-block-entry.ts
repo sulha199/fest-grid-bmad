@@ -7,10 +7,13 @@
 
 import React from 'react';
 import { createRoot } from 'react-dom/client';
+import { ViewerCoordinateProvider } from '@festgrid/ui/viewer-coordinate';
 import { EventTitleBlock } from '@festgrid/ui/event-title-block';
 
 export interface EventTitleBlockHarnessInput {
   props: Record<string, unknown>;
+  /** The viewer's position (owner request 2026-12-24: the place pills show a distance when both it and the place coordinate are known). Omitted: unknown. */
+  viewer?: { latitude: number; longitude: number } | null;
 }
 
 declare global {
@@ -28,7 +31,9 @@ const props = {
   ...input.props,
 } as unknown as Parameters<typeof EventTitleBlock>[0];
 
-createRoot(document.getElementById('root') as HTMLElement).render(React.createElement(EventTitleBlock, props));
+createRoot(document.getElementById('root') as HTMLElement).render(
+  React.createElement(ViewerCoordinateProvider, { coordinate: input.viewer ?? null, children: React.createElement(EventTitleBlock, props) }),
+);
 
 const flagWhenMounted = (): void => {
   const root = document.getElementById('root');

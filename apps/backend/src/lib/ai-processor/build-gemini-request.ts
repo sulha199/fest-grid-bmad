@@ -11,10 +11,9 @@ import { type GeminiCallRequest } from '../ai-gateway/gemini-client.js';
 import { renderEventCategoryGlossary } from '../ai-gateway/render-event-category-glossary.js';
 import { loadBackendEnv } from '../../env.js';
 import { buildExtractionRequestParts, type ExtractionVariant } from './extraction-variant.js';
-import { PRODUCTION_EXTRACTION_VARIANT } from './production-extraction-variant.js';
 // Story 11.1 (AD-61): the production prompt and response schema live in production-extraction-variant.ts, and nowhere else.
-// The two schema names stay importable from here so every existing importer is unchanged.
-export { buildGeminiExtractionResponseSchema, geminiExtractionResponseSchema } from './production-extraction-variant.js';
+// The builder reaches them through the extraction port.
+import { extractionPort } from '../ports/extraction.js';
 // Story 3.20 (Task 3.6) -- detect-and-blur-faces.ts imports `@tensorflow/tfjs`/
 // `tfjs-backend-wasm`/`sharp`/`@vladmandic/face-api` at module top level. Fixed 2026-10-04
 // (prod incident): this is deliberately NOT a static import -- see `blurImageForRequest`
@@ -58,6 +57,9 @@ export interface BuildGeminiExtractionRequestResult {
   // Story 10.6a -- what became of each image, in order: the cover, the slides tried and the count of slides beyond the cap. No URL
   // leaves this function (the unread links are classified inside it). Existing callers ignore it.
   imageOutcomes: ReextractImageOutcomes;
+  // Story 12.2 -- present ONLY when the caller passed `qrDecode`: the raw strings the QR decoder read from the images this request fetched (cover
+  // and inlined slides), in image order. Never part of `request`, never logged; the domain rules decide what becomes a registration option.
+  decodedQrPayloads?: string[];
 }
 
 export interface BuildGeminiExtractionRequestOptions {
@@ -89,6 +91,12 @@ export interface BuildGeminiExtractionRequestOptions {
   // Story 11.1 (AD-61) -- the prompt and response schema this request carries. Absent: the production variant. Only the
   // system instruction, the response schema and the output cap come from it; contents (images, blur, caption wrapper) never do.
   variant?: ExtractionVariant;
+  // Story 12.2 (AD-57 Rule 4) -- opt-in: decode the QR codes of every image this request fetches (on the original bytes, before the blur, one image at
+  // a time) and return them as `decodedQrPayloads`. Absent: no decoder module is loaded and the function behaves exactly as before. A decode problem
+  // is skipped (fail open) and never reaches the cover's or a slide's catch. The request the model receives is never changed by it.
+  qrDecode?: {
+    getRemainingTimeInMillis?: () => number;
+  };
 }
 
 export async function buildGeminiExtractionRequest(
@@ -104,14 +112,14 @@ export async function buildGeminiExtractionRequest(
 
   const maxEvents = env.maxExtractedEventsPerPost;
 
-  const parts = buildExtractionRequestParts(options?.variant ?? PRODUCTION_EXTRACTION_VARIANT, { publishDate, maxEvents, categoryGlossary }, env);
+  // A candidate variant (replay gate, tests) builds its own parts; production asks the port.
+  const promptContext = { publishDate, maxEvents, categoryGlossary };
+  const parts = options?.variant
+    ? buildExtractionRequestParts(options.variant, promptContext, env)
+    : await extractionPort.mainRequestParts(promptContext, { geminiMaxOutputTokens: env.geminiMaxOutputTokens });
 
   const accountName = message.ownerDisplayName?.trim() || message.ownerUsername?.trim() || '';
-  // A post with no caption (the event is in its image) must not send an empty text part, which Gemini rejects.
-  const captionText = message.content.trim() === '' ? '(no caption)' : message.content;
-  const captionWithAccountContext = accountName
-    ? `Account Name Metadata: "${accountName}"\nPost Content:\n"${captionText}"`
-    : captionText;
+  const captionWithAccountContext = await extractionPort.mainUserText({ accountName, caption: message.content });
 
   // BUG-101 -- a stored post's slide list can repeat the cover (file name, not whole URL,
   // matches a different signed query) when it was ingested by the pre-fix Apify adapter.
@@ -175,6 +183,23 @@ export async function buildGeminiExtractionRequest(
 
   let slideFailedClosed = false;
 
+  // Story 12.2 -- one decode session per request, created on the first image (a dynamic import, like the blur module: the decoder and its
+  // WebAssembly module load only when a caller asked for them). Fail open: whatever goes wrong here is swallowed, so the image still goes on.
+  const qrDecodeGate = options?.qrDecode;
+  let qrSession: import('./decode-qr-codes.js').QrDecodeSession | undefined;
+  async function decodeQrOfFetchedImage(imageBuffer: Buffer): Promise<void> {
+    if (!qrDecodeGate) return;
+    try {
+      if (!qrSession) {
+        const { createQrDecodeSession } = await import('./decode-qr-codes.js');
+        qrSession = createQrDecodeSession({ postId: message.postId, getRemainingTimeInMillis: qrDecodeGate.getRemainingTimeInMillis });
+      }
+      await qrSession.decodeImage(imageBuffer);
+    } catch {
+      // Nothing is logged: an error text could carry image or payload detail. The image is read by the model as usual.
+    }
+  }
+
   // Story 10.6a -- one outcome per image. A slide that is never attempted (the cover failed and `slidesWhenCoverFails` is off, or the
   // cover's blur failed closed so the request went text-only) counts as unavailable; a failed fetch or blur is classified by the
   // image's own link expiry. The read outcomes are set only where an image is inlined, so their number equals `imagesSent`.
@@ -213,6 +238,7 @@ export async function buildGeminiExtractionRequest(
         }
         const slideArrayBuffer = await slideResponse.arrayBuffer();
         const slideBuffer = Buffer.from(slideArrayBuffer);
+        await decodeQrOfFetchedImage(slideBuffer);
 
         // Story 3.20 (Task 3.3/7.2) -- blurImageForRequest's own time-budget check (above)
         // throws BEFORE ever calling detectAndBlurFacesSeam when the floor isn't met, so the
@@ -281,6 +307,7 @@ export async function buildGeminiExtractionRequest(
       // set here, before any blur attempt, and never reassigned below.
       imageBytes = buffer;
       imageContentType = contentType;
+      await decodeQrOfFetchedImage(buffer);
 
       let coverDataForRequest = buffer.toString('base64');
       if (shouldBlur) {
@@ -363,6 +390,8 @@ export async function buildGeminiExtractionRequest(
     imagesSent: Array.isArray(contents) ? contents.length - 1 : 0,
     unreadImageUrls,
     firstWindowImageCount: dedupedImageUrls.length - unreadImageUrls.length,
-    imageOutcomes: { cover: coverOutcome, slides: slideOutcomes, overCapSlides: unreadImageUrls.length }
+    imageOutcomes: { cover: coverOutcome, slides: slideOutcomes, overCapSlides: unreadImageUrls.length },
+    // Absent-not-empty for a caller that did not ask: its result is byte for byte what it was.
+    ...(qrDecodeGate ? { decodedQrPayloads: qrSession ? qrSession.finish() : [] } : {})
   };
 }

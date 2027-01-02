@@ -53,6 +53,8 @@ export interface ExtractEventsResult {
   imageOutcomes: ReextractImageOutcomes;
   /** The keys the extraction call actually ran on: a following keywords call uses the same ones. */
   usedSubscriberUserIds: string[];
+  /** Story 12.2: the raw QR payloads of the images read, only for a preview with the switch on (`env.qrDecodeEnabled`); absent otherwise. Never logged. */
+  decodedQrPayloads?: string[];
 }
 
 export async function extractEventsWithGemini(input: ExtractEventsInput): Promise<ExtractEventsResult> {
@@ -66,8 +68,11 @@ export async function extractEventsWithGemini(input: ExtractEventsInput): Promis
       ? { blurFacesBeforeAi: { isOwnerOptedIn: false, getRemainingTimeInMillis: input.getRemainingTimeInMillis } }
       : {}),
     ...(input.isPreview ? { maxCarouselImages: env.maxReextractCarouselImages, slidesWhenCoverFails: true, coverExpiresAt: input.coverExpiresAt ?? null } : {}),
+    // Story 12.2 (AC 10): decoding is wired into the re-extract PREVIEW only (its drafts reach Apply as options); the non-preview manual
+    // extraction is a correction proposal that carries no registration options.
+    ...(input.isPreview && env.qrDecodeEnabled ? { qrDecode: { getRemainingTimeInMillis: input.getRemainingTimeInMillis } } : {}),
   };
-  const { request, imagesAvailable, imagesSent, imageOutcomes } = await buildGeminiExtractionRequest(
+  const { request, imagesAvailable, imagesSent, imageOutcomes, decodedQrPayloads } = await buildGeminiExtractionRequest(
     message,
     Object.keys(requestOptions).length > 0 ? requestOptions : undefined
   );
@@ -112,5 +117,5 @@ export async function extractEventsWithGemini(input: ExtractEventsInput): Promis
   if (!validateExtractedEvent(payload)) {
     throw new ExtractionFailure('EXTRACTION_FAILED', NOT_VALID_MESSAGE);
   }
-  return { payload, imagesAvailable, imagesSent, imageOutcomes, usedSubscriberUserIds };
+  return { payload, imagesAvailable, imagesSent, imageOutcomes, usedSubscriberUserIds, ...(decodedQrPayloads ? { decodedQrPayloads } : {}) };
 }

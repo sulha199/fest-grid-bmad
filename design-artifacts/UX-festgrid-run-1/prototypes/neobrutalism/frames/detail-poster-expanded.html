@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <!-- Source: user-supplied neobrutalism prototype (2026-12-20), neobrutalism / event-detail-timeline. Stored as documentation; see neobrutalism/README.md.
-     Names of real events, accounts and performers were replaced with fictional ones (repo is public); layout, classes, colours, hover/scroll/animation code are unchanged. -->
+     Names of real events, accounts and performers were replaced with fictional ones (repo is public); layout, classes, colours, hover/scroll/animation code are unchanged.
+     Owner revision 2026-12-24 (README "Detail page revision 2026-12-24"): (a) a distance ("1.2 km", fictional; the app shows one decimal under 2 km, whole km from 2 km) beside the name in the three kinds of place pill; (b) the hashtag chips moved from under the title to directly under the header of the Sources section. -->
 
 <!-- FRAME: detail-poster-expanded
      Viewport: 390 px wide (open in a window or device frame of this width; the file itself does not force it).
@@ -226,7 +227,7 @@
                     Kompetisi Budaya
                 </span>
                 <span class="px-2.5 py-1 rounded-md bg-white border-2 border-[#111111] text-xs font-bold text-[#111111]">
-                    <i class="fa-solid fa-location-dot mr-1 text-[#e04a3f]"></i> Yogyakarta
+                    <i class="fa-solid fa-location-dot mr-1 text-[#e04a3f]"></i> Yogyakarta <span class="flex-shrink-0 mx-0.5" aria-hidden="true">•</span> <span class="whitespace-nowrap" data-place-distance>1.2 km</span>
                 </span>
             </div>
             
@@ -234,12 +235,6 @@
                 Festival Komedi Nusantara 2026 - Kategori Anak
             </h1>
             
-            <div class="flex flex-wrap gap-1.5 mt-3.5">
-                <span class="px-2.5 py-0.5 rounded-md bg-white border-2 border-[#111111] text-[#111111] font-mono-brutal text-[11px] font-bold">#Seni&Budaya</span>
-                <span class="px-2.5 py-0.5 rounded-md bg-white border-2 border-[#111111] text-[#111111] font-mono-brutal text-[11px] font-bold">#Keluarga&Anak</span>
-                <span class="px-2.5 py-0.5 rounded-md bg-white border-2 border-[#111111] text-[#111111] font-mono-brutal text-[11px] font-bold">#Kompetisi</span>
-                <span class="px-2.5 py-0.5 rounded-md bg-white border-2 border-[#111111] text-[#111111] font-mono-brutal text-[11px] font-bold">#Festival</span>
-            </div>
         </div>
 
         <!-- Description Box -->
@@ -302,6 +297,7 @@
                     title="Buka di Google Maps">
                     <i class="fa-solid fa-location-dot text-[#e04a3f]"></i>
                     <span>Ramayana Ballet Purawisata</span>
+                    <span class="flex-shrink-0" aria-hidden="true">•</span> <span class="flex-shrink-0 whitespace-nowrap" data-place-distance>1.2 km</span>
                     <i class="fa-solid fa-arrow-up-right-from-square text-[10px] opacity-70"></i>
                 </a>
             </div>
@@ -356,6 +352,7 @@
                                     title="Buka di Google Maps">
                                     <i class="fa-solid fa-location-dot text-[#e04a3f] text-[10px]"></i>
                                     <span class="underline decoration-dotted underline-offset-2">Taman Budaya Yogyakarta</span>
+                                    <span class="flex-shrink-0" aria-hidden="true">•</span> <span class="flex-shrink-0 whitespace-nowrap" data-place-distance>1.2 km</span>
                                     <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-70"></i>
                                 </a>
                             </div>
@@ -430,6 +427,14 @@
                     Postingan Instagram Terkait
                 </h2>
                 <span class="font-mono-brutal text-[11px] font-bold bg-[#ff5a43] border-2 border-[#111111] brutal-shadow-sm -rotate-2 text-[#111111] px-2 py-0.5 rounded-md">2 POST</span>
+            </div>
+
+            <!-- Hashtags: moved here from under the title (owner revision 2026-12-24) -->
+            <div class="flex flex-wrap gap-1.5 mb-3.5">
+                <span class="px-2.5 py-0.5 rounded-md bg-white border-2 border-[#111111] text-[#111111] font-mono-brutal text-[11px] font-bold">#Seni&Budaya</span>
+                <span class="px-2.5 py-0.5 rounded-md bg-white border-2 border-[#111111] text-[#111111] font-mono-brutal text-[11px] font-bold">#Keluarga&Anak</span>
+                <span class="px-2.5 py-0.5 rounded-md bg-white border-2 border-[#111111] text-[#111111] font-mono-brutal text-[11px] font-bold">#Kompetisi</span>
+                <span class="px-2.5 py-0.5 rounded-md bg-white border-2 border-[#111111] text-[#111111] font-mono-brutal text-[11px] font-bold">#Festival</span>
             </div>
 
             <div class="space-y-3.5">

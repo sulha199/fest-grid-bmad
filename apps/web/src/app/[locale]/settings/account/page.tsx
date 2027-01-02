@@ -5,6 +5,7 @@ import { getTranslations } from 'next-intl/server';
 export const dynamic = 'force-dynamic';
 import { buildPageMetadata } from '@/lib/metadata';
 import { AccountSettingsContent } from './account-settings-content';
+import { ModeratorGate } from '@/features/auth/moderator-gate';
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
   const resolvedParams = await params;
@@ -19,7 +20,9 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 export default function AccountSettingsPage() {
   return (
     <Suspense fallback={<RouteLoader />}>
-      <AccountSettingsContent />
+      <ModeratorGate>
+        <AccountSettingsContent />
+      </ModeratorGate>
     </Suspense>
   );
 }

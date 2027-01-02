@@ -3,8 +3,9 @@ import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
+let mockPathname = '/';
 vi.mock('@/i18n/navigation', () => ({
-  usePathname: () => '/',
+  usePathname: () => mockPathname,
   useRouter: () => ({ prefetch: vi.fn(), push: vi.fn() }),
   Link: ({ href, children, ...rest }: any) => (
     <a href={href} {...rest}>
@@ -13,7 +14,13 @@ vi.mock('@/i18n/navigation', () => ({
   ),
 }));
 
+const mockSwitchLocale = vi.fn();
+vi.mock('@/lib/switch-locale', () => ({
+  switchLocale: (pathname: string, locale: string) => mockSwitchLocale(pathname, locale),
+}));
+
 vi.mock('next-intl', () => ({
+  useLocale: () => 'en',
   useTranslations: (namespace: string) => (key: string) => `${namespace}.${key}`,
 }));
 
@@ -41,7 +48,13 @@ vi.mock('@/features/onboarding/use-has-api-key', () => ({
 }));
 
 const mockPosthogCapture = vi.fn();
+// FIND-261227-9k2: the location and install asks wait for the analytics answer.
+let mockAnalyticsConfigured = false;
+let mockAnalyticsConsent: 'granted' | 'denied' | null = null;
 vi.mock('@festgrid/analytics', () => ({
+  isAnalyticsConfigured: () => mockAnalyticsConfigured,
+  requestAnalyticsChoice: vi.fn(),
+  useAnalyticsConsent: () => mockAnalyticsConsent,
   usePostHog: () => ({ capture: mockPosthogCapture }),
 }));
 
@@ -100,6 +113,7 @@ describe('AppShellWrapper (Story 0.42 AC14 + Story 0.39 Task 5.3 location partic
   beforeEach(() => {
     mockCanShowAmbientAsk = false;
     mockJobsFinishedCount = 0;
+    mockPathname = '/';
     useAmbientCapabilityAskSlotStore.setState({ dismissedThisSession: false });
   });
 
@@ -117,6 +131,20 @@ describe('AppShellWrapper (Story 0.42 AC14 + Story 0.39 Task 5.3 location partic
     expect(lastAppShellProps.ambientBanner).toBeUndefined();
   });
 
+  it('holds the location ask while the analytics question is unanswered, and shows it once answered (FIND-261227-9k2)', () => {
+    mockCanShowAmbientAsk = true;
+    mockAnalyticsConfigured = true;
+    renderWrapper();
+    expect(lastAppShellProps.ambientBanner).toBeUndefined();
+
+    cleanup();
+    mockAnalyticsConsent = 'denied';
+    renderWrapper();
+    expect(lastAppShellProps.ambientBanner).toBeDefined();
+    mockAnalyticsConfigured = false;
+    mockAnalyticsConsent = null;
+  });
+
   it('passes the finished-jobs count and its sentence to AppShell for the Jobs menu badge (Story 10.13)', () => {
     mockJobsFinishedCount = 3;
     renderWrapper();
@@ -125,6 +153,28 @@ describe('AppShellWrapper (Story 0.42 AC14 + Story 0.39 Task 5.3 location partic
     // The translator is a stub here: it proves the key is asked for, with the count.
     expect(lastAppShellProps.jobsBadgeLabel).toBe('UserMenu.jobsBadgeLabel');
     expect(lastAppShellProps.userMenuLabels.jobs).toBe('UserMenu.jobs');
+  });
+
+  it('offers both languages, each named in itself, and switches on the current page', () => {
+    mockPathname = '/favorites';
+    renderWrapper();
+
+    expect(lastAppShellProps.languageOptions).toEqual([
+      { code: 'en', label: 'English' },
+      { code: 'id', label: 'Bahasa Indonesia' },
+    ]);
+    expect(lastAppShellProps.currentLanguage).toBe('en');
+
+    lastAppShellProps.onSelectLanguage('id');
+
+    expect(mockSwitchLocale).toHaveBeenCalledWith('/favorites', 'id');
+  });
+
+  it('offers no language switch on an in-place /go/ page, which has no localized address', () => {
+    mockPathname = '/go/abc123';
+    renderWrapper();
+
+    expect(lastAppShellProps.languageOptions).toEqual([]);
   });
 
   it('renders the AmbientLocationBanner when the location participant is eligible', () => {

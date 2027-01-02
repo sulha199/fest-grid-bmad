@@ -61,6 +61,7 @@ async function listPairs(executor: DbExecutor, cap: number): Promise<Array<{ new
       WHERE n.deleted_at IS NULL AND n.merged_into_event_id IS NULL
         AND c.deleted_at IS NULL AND c.merged_into_event_id IS NULL
         AND ns.event_start_date BETWEEN (cs.event_start_date - INTERVAL '${sql.raw(String(DATE_WINDOW_DAYS))} days') AND (cs.event_start_date + INTERVAL '${sql.raw(String(DATE_WINDOW_DAYS))} days')
+        AND ns.date_precision = cs.date_precision
         AND (
           similarity(n.event_name, c.event_name) > ${NAME_SIMILARITY_FLOOR}
           OR similarity(${coreOf('n')}, ${coreOf('c')}) > ${NAME_SIMILARITY_FLOOR}

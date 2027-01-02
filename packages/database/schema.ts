@@ -1,13 +1,14 @@
-import { pgTable, uuid, text, timestamp, boolean, date, time, jsonb, doublePrecision, integer, smallint, pgEnum, index, unique, uniqueIndex, primaryKey, customType as drizzleCustomType, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, text, timestamp, boolean, date, time, jsonb, doublePrecision, integer, smallint, bigint, pgEnum, index, unique, uniqueIndex, primaryKey, customType as drizzleCustomType, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
 import { randomBytes } from 'crypto';
-import { LocationDetails, LocationResolution, EventLink, ScheduleStage, ScheduleStageSource, REGISTRATION_OPTION_TYPES, REGISTRATION_OPTION_SOURCES } from '@festgrid/shared-types';
+import { LocationDetails, LocationResolution, EventLink, ScheduleStage, ScheduleStageSource, DatePrecision, DiscoveryBucketBuiltBy, ScoutTimeWindow, ScoutLocationKind, EventType, EventCategory, REGISTRATION_OPTION_TYPES, REGISTRATION_OPTION_SOURCES } from '@festgrid/shared-types';
 import type { ProposedEventCorrection, PrizeFact, PromoFact, EventTier } from '@festgrid/domain/events';
 import type { ExtractionAuditEventCompleteness } from '@festgrid/domain/events';
 import { POST_ACCOUNT_ROLES } from '@festgrid/domain/posts';
 import { EVENT_DETAIL_LEVELS } from '@festgrid/domain/events';
 import { POST_GROUPING_REASONS, AI_IMAGE_INPUT_VALUES, MANUAL_EXTRACTION_JOB_STATUSES } from '@festgrid/domain/posts';
 import type { ManualExtractionRequestPayload } from '@festgrid/domain/posts';
+import type { ConsentKind } from '@festgrid/domain/consent';
 
 const generateSlug = () => randomBytes(6).toString('hex');
 
@@ -40,6 +41,9 @@ export const timestamps = {
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 };
 
+// UNUSED: no column is backed by this Postgres type (`events.types` is `text[]`) and it does not list ACTIVITY (Story 11.27).
+// It is NOT the source of truth: that is `EventType` in @festgrid/shared-types. Do not add values here (drizzle-kit would
+// emit an ALTER TYPE migration for nothing). Retirement: backlog IDEA-261221-4o1.
 export const eventTypeEnum = pgEnum('event_type', [
   'EXHIBITION', 'COMPETITION', 'FESTIVAL', 'PERFORMANCE', 'WORKSHOP', 
   'SEMINAR', 'MARKET', 'GATHERING', 'PROMOTION', 'FUNDRAISER', 'CIVIC', 'OTHER'
@@ -100,6 +104,10 @@ export const registrationOptionSourceEnum = pgEnum('registration_option_source',
 // enum `OutboundLinkBlockKind` has the same two values (an alignment test pins both).
 export const outboundLinkBlockKindEnum = pgEnum('outbound_link_block_kind', ['HOST', 'LINK']);
 
+// Story 13.1 / AD-63: event groups. `ACTIVITY` here is a group kind, not `EventType.ACTIVITY` and not `events.activity_type` (AD-63 Rule 14).
+export const eventGroupKindEnum = pgEnum('event_group_kind', ['SERIES', 'PROGRAMME', 'ACTIVITY']);
+export const eventGroupStatusEnum = pgEnum('event_group_status', ['ACTIVE', 'DISSOLVED']);
+
 export const brightdataPendingJobs = pgTable('brightdata_pending_jobs', {
   id: uuid('id').defaultRandom().primaryKey(),
   profileId: uuid('profile_id').references(() => socialMediaAccountProfiles.id, { onDelete: 'cascade' }).notNull(),
@@ -157,6 +165,12 @@ export const userSettings = pgTable('user_settings', {
   jobsLastOpenedAt: timestamp('jobs_last_opened_at', { withTimezone: true }).defaultNow().notNull(),
   // When this user was last sent a job notice group (a push or, for a moderator, the mail of the same group): the merge-window state.
   lastJobPushAt: timestamp('last_job_push_at', { withTimezone: true }),
+  // Story 15.2 (AD-68, PRD FR151/FR152): Personalized Discovery settings. `keep_view_history` defaults true; since Story 17.1 `personalization_enabled`
+  // defaults FALSE (AD-68: personalization is opt-in), also for a user with no row at all: the one reader is readDiscoverySettings
+  // (apps/backend/src/lib/user-settings), whose DISCOVERY_SETTINGS_DEFAULTS mirrors these two defaults. It becomes true only through the one
+  // transaction function of lib/discovery/personalization-controls.ts, which records the consent (user_consents).
+  personalizationEnabled: boolean('personalization_enabled').default(false).notNull(),
+  keepViewHistory: boolean('keep_view_history').default(true).notNull(),
   ...timestamps,
 });
 
@@ -500,7 +514,8 @@ export const events = pgTable('events', {
   // source post, and existing hex-slugged events are never backfilled (AC3).
   slug: text('slug').$defaultFn(generateSlug).unique().notNull(),
   eventName: text('event_name').notNull(),
-  // Drizzle doesn't perfectly support enum arrays, so we use text arrays but expect values from eventTypeEnum
+  // Drizzle doesn't perfectly support enum arrays, so this is a text array. The source of truth for the values is
+  // `EventType` in @festgrid/shared-types, NOT `eventTypeEnum` (unused, see its comment; Story 11.27).
   types: text('types').array(),
   // Expect values from EventCategory (@festgrid/shared-types) -- never backed by a pgEnum;
   // the event_category Postgres type was retired as unused (Story 0.53, AD-44 Rule 6/8).
@@ -536,6 +551,12 @@ export const events = pgTable('events', {
   // activityType is plain text, not a pgEnum: the closed list lives in the domain package (11.8/11.10).
   coreEventName: text('core_event_name'),
   activityType: text('activity_type'),
+  // Story 13.1 / AD-63 Rule 5: the group an event belongs to (at most one). Written ONLY by the group writer
+  // (`apps/backend/src/lib/event-groups/event-group-writer.ts`, pinned by a ratchet). `series_key` and `group_detection_state` are matching
+  // inputs: never displayed, never exposed through GraphQL (AD-63 Rule 8). `group_detection_state` is `EVALUATED | DETACHED`, plain text.
+  groupId: uuid('group_id').references((): AnyPgColumn => eventGroups.id, { onDelete: 'set null' }),
+  seriesKey: text('series_key'),
+  groupDetectionState: text('group_detection_state'),
   // Event tiers (AD-60 Rule 3, PRD 4.23): jsonb array of `EventTier`, written when an event has two or more (renamed from `price_tiers` by
   // migration 0110). TRAP: like `links`, a value written through Drizzle is stored as a jsonb STRING holding the array, so raw SQL must
   // unwrap with `#>> '{}'` first (`readStoredEventTiers` accepts both). `lowConfidence` is a key inside each tier object, not a column.
@@ -574,6 +595,29 @@ export const events = pgTable('events', {
   // `.where()`), unconditional on deletedAt (a soft-deleted event is not recreated by
   // re-extraction) -- backs ingestion idempotency on (postId, extractionOrdinal).
   postIdExtractionOrdinalUnq: unique().on(t.postId, t.extractionOrdinal),
+}));
+
+// Story 13.1 / AD-63 Rule 5 -- an event group: a link between different events, never a merge. Members are `events.group_id`; the ACTIVITY
+// anchor (`anchor_event_id`) is NOT a member. `anchor_event_id` is ON DELETE SET NULL, which closes a foreign-key cycle with
+// `events.group_id` that `getTablesInDeleteOrder` skips by name. `source` is plain text (closed list `EVENT_GROUP_SOURCES` in
+// `packages/domain`, so Story 13.3 can add `SPLIT` without a migration). Nothing is ever deleted by a moderator: a dissolve sets `status`.
+// Row level security is enabled by the migration (server-only table, no policy). The partial queue index is written by hand in the
+// migration (drizzle-kit drops the WHERE).
+export const eventGroups = pgTable('event_groups', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  name: text('name').notNull(),
+  kind: eventGroupKindEnum('kind').notNull(),
+  anchorEventId: uuid('anchor_event_id').references((): AnyPgColumn => events.id, { onDelete: 'set null' }),
+  windowStartDate: date('window_start_date'),
+  windowEndDate: date('window_end_date'),
+  confidence: doublePrecision('confidence').notNull(),
+  source: text('source').notNull(),
+  status: eventGroupStatusEnum('status').default('ACTIVE').notNull(),
+  reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+  reviewedByUserId: uuid('reviewed_by_user_id').references(() => users.id),
+  ...timestamps,
+}, (t) => ({
+  anchorEventIdIdx: index('idx_event_groups_anchor_event_id').on(t.anchorEventId),
 }));
 
 // Story 3.6r / AD-30 Rule 1 -- the many-to-many event<->post link table. events.postId stays
@@ -732,6 +776,11 @@ export const eventMerges = pgTable('event_merges', {
   repointedAliasIds: jsonb('repointed_alias_ids').$type<string[]>().default([]).notNull(),
   // Story 12.1 -- ids only, never a URL, label or number (a phone option is personal data). Undo moves them back and tolerates a row that no longer exists.
   repointedRegistrationOptionIds: jsonb('repointed_registration_option_ids').$type<string[]>().default([]).notNull(),
+  // Story 11.35 -- ids only: the schedule rows the merge copied onto the winner (step 3). Undo deletes the ones still `month` and referenced by nothing; a journal row from before this column has [] and leaves its copies, as before.
+  copiedScheduleIds: jsonb('copied_schedule_ids').$type<string[]>().default([]).notNull(),
+  // Story 13.1 / AD-63 Rule 9 -- the loser's group, ids only and NO foreign key (like the other journal columns): `mergeEvents` clears the loser's
+  // `group_id` and undo puts it back only while that group is still ACTIVE.
+  loserPriorGroupId: uuid('loser_prior_group_id'),
   ...timestamps,
   undoneAt: timestamp('undone_at', { withTimezone: true }),
 });
@@ -867,6 +916,10 @@ export const schedules = pgTable('schedules', {
   stage: text('stage').$type<ScheduleStage>().default('event').notNull(),
   stageSource: text('stage_source').$type<ScheduleStageSource>().default('default').notNull(),
   isDisplay: boolean('is_display').default(true).notNull(),
+  // Story 11.33 / AD-58 planned amendment 1. text + CHECK on the closed list (migration 0112), like `stage`. A `month` row runs from the
+  // first to the last day of one month, both times null; only the extraction of Story 11.34 writes it, every other writer leaves `day`.
+  // The three generated display columns and their indexes do not read this column.
+  datePrecision: text('date_precision').$type<DatePrecision>().default('day').notNull(),
   // The next three are GENERATED ALWAYS ... STORED by the hand-edited migration 0106 (AD-58 Rule 3); drizzle-orm 0.30.10 has no
   // generated-column builder, so they are declared here as plain columns (owner decision, Option A) so they can be read like any
   // other `schedules` column (the AD-17 field map takes PgColumn). They are NEVER written: Postgres refuses any value, even NULL
@@ -926,6 +979,178 @@ export const favorites = pgTable('favorites', {
   // and migration 0057), so the index as actually created in the DB is hand-edited in
   // migration 0060_*.sql to append `WHERE deleted_at IS NULL`.
   eventIdIdx: index('idx_favorites_event_id').on(t.eventId).where(sql`deleted_at IS NULL`),
+}));
+
+// Story 15.2 (AD-64, AD-66 rule 7, AD-67, AD-68): the Personalized Discovery tables. Server-only (RLS on, no policy, migration 0114) and
+// no `deleted_at` on any of them: derived or log-like data, deleted for real (AD-68 rule 6, outside AD-8). The CHECK constraints and the
+// one-anonymous-row partial unique index are hand-written in migration 0114 (drizzle-kit drops them); they are not repeated here.
+
+/** AD-64: the stored discovery lists of one user, or of everyone who is not signed in (the one row whose `user_id` is null). */
+export const discoveryBuckets = pgTable('discovery_buckets', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  // Null = the anonymous (shared) bucket. A unique constraint lets any number of null rows in, so migration 0119 adds the partial unique
+  // index `discovery_buckets_one_shared_per_area_idx` (one row per `area_key` where user_id IS NULL). The one-shared-row index of 0114
+  // stays until a later release drops it (the previous API's ON CONFLICT needs it), so today there is at most one shared row in all.
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }).unique(),
+  // CHECK on each of the three lists, in the migration: at most 2,000 ids in a shared row, 600 in a user's row.
+  anytimeIds: uuid('anytime_ids').array().notNull().default(sql`'{}'::uuid[]`),
+  todayIds: uuid('today_ids').array().notNull().default(sql`'{}'::uuid[]`),
+  next7Ids: uuid('next7_ids').array().notNull().default(sql`'{}'::uuid[]`),
+  // The day the lists were built for (Asia/Jakarta for the anonymous row, the viewer's day for a user).
+  forDay: date('for_day', { mode: 'string' }).notNull(),
+  generatedAt: timestamp('generated_at', { withTimezone: true }).notNull(),
+  // AD-67 rule 3: only the daily run writes it.
+  dailyRunAt: timestamp('daily_run_at', { withTimezone: true }),
+  // CHECK (built_by IN ('DAILY','ON_DEMAND','INLINE')): DISCOVERY_BUCKET_BUILT_BY in @festgrid/shared-types.
+  builtBy: text('built_by').$type<DiscoveryBucketBuiltBy>().notNull(),
+  algoVersion: integer('algo_version').notNull(),
+  // The area a shared row is for; only 'all' today (multi-city, IDEA-261230-ig4). Migration 0119 adds the one-shared-row-per-area index.
+  areaKey: text('area_key').notNull().default('all'),
+  // Shared row only: the ids of its lists' candidates that start within 3 days of `for_day`, worked out by the build.
+  soonIds: uuid('soon_ids').array().notNull().default(sql`'{}'::uuid[]`),
+  // New ids beyond free room each list (anytime, today, next 7 days) has taken on `for_day`, over all builds of that day.
+  dayAdded: integer('day_added').array().notNull().default(sql`'{0,0,0}'::integer[]`),
+  ...timestamps,
+});
+
+/** AD-66 rules 6 and 7, AD-67: one row per user: open days, reset marks, the discovered record and the rebuild counters. */
+export const userDiscoveryState = pgTable('user_discovery_state', {
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }).primaryKey(),
+  // The days (not the count) the user opened Discovery; CHECK (cardinality(open_days) <= 7).
+  openDays: date('open_days', { mode: 'string' }).array().notNull().default(sql`'{}'::date[]`),
+  lastOpenedAt: timestamp('last_opened_at', { withTimezone: true }),
+  resetAt: timestamp('reset_at', { withTimezone: true }),
+  inputsChangedAt: timestamp('inputs_changed_at', { withTimezone: true }),
+  // AD-66 rule 7: the newest 2,000 ids, one set for all three lists; CHECK (cardinality(discovered_ids) <= 2000).
+  discoveredIds: uuid('discovered_ids').array().notNull().default(sql`'{}'::uuid[]`),
+  // Rebuild counters (AD-67). The meaning of each day column is fixed by the story that writes it.
+  lastOnDemandBuildAt: timestamp('last_on_demand_build_at', { withTimezone: true }),
+  onDemandDay: date('on_demand_day', { mode: 'string' }),
+  onDemandCount: integer('on_demand_count').default(0).notNull(),
+  dailyRunFailureDay: date('daily_run_failure_day', { mode: 'string' }),
+  dailyRunFailureCount: integer('daily_run_failure_count').default(0).notNull(),
+  ...timestamps,
+});
+
+/** AD-68: the events a user viewed (owner-only, kept 90 days by the daily sweep, or not at all when `keep_view_history` is off). */
+export const eventViews = pgTable('event_views', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  eventId: uuid('event_id').references(() => events.id, { onDelete: 'cascade' }).notNull(),
+  lastViewedAt: timestamp('last_viewed_at', { withTimezone: true }).defaultNow().notNull(),
+  // CHECK (read_level BETWEEN 0 AND 2), in the migration.
+  readLevel: smallint('read_level').default(0).notNull(),
+  ...timestamps,
+}, (t) => ({
+  unq: unique('event_views_user_id_event_id_unique').on(t.userId, t.eventId),
+  // The History page order (Story 15.3). Builder-level approximation: the DESC ordering is hand-written in migration 0114.
+  historyIdx: index('idx_event_views_user_history').on(t.userId, t.lastViewedAt, t.eventId),
+  // The 90-day delete of the daily sweep never scans the table.
+  lastViewedIdx: index('idx_event_views_last_viewed_at').on(t.lastViewedAt),
+  // The cascade of a permanent event delete finds its rows without scanning the log (as idx_favorites_event_id, BUG-034).
+  eventIdIdx: index('idx_event_views_event_id').on(t.eventId),
+}));
+
+/** AD-68: the events a user marked "Not interested" (owner-only; inserted or deleted, never updated). */
+export const eventNotInterested = pgTable('event_not_interested', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  eventId: uuid('event_id').references(() => events.id, { onDelete: 'cascade' }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => ({
+  unq: unique('event_not_interested_user_id_event_id_unique').on(t.userId, t.eventId),
+  // The "3 marks in 7 days" rule of AD-64 rule 8 reads it at build time.
+  userCreatedIdx: index('idx_event_not_interested_user_created').on(t.userId, t.createdAt),
+  // The cascade of a permanent event delete finds its rows without a scan.
+  eventIdIdx: index('idx_event_not_interested_event_id').on(t.eventId),
+}));
+
+// Story 16.1 (Epic 16 Scout, AD-73 rule 6, AD-74 rule 4; scout-shared-contracts.md 3.1 and 3.2): the Scout filter table and the
+// "coming soon" interest table. Server-only (RLS on, no policy, migration 0115). The CHECK constraints, the two partial indexes of
+// `scout_filters` and row level security are hand-written in migration 0115; drizzle-kit 0.21 drops them. The CHECKs and row level
+// security are not repeated here; the two partial indexes are declared below as builder-level approximations (their `WHERE` is in 0115).
+
+/** AD-73 rule 6: one saved Scout filter (five parts, one column group each; no JSON). Soft delete (AD-8), hard delete 30 days later (Story 16.6). */
+export const scoutFilters = pgTable('scout_filters', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  // Never returned by an API.
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  // The user's highest position + 1, deleted rows counted, set under the user lock by Story 16.6. CHECK (position >= 1); no unique key.
+  position: integer('position').notNull(),
+  // [] = not filled. No CHECK: the GraphQL enums guard the values (as in `events`).
+  types: text('types').array().$type<EventType[]>().notNull().default(sql`'{}'::text[]`),
+  categories: text('categories').array().$type<EventCategory[]>().notNull().default(sql`'{}'::text[]`),
+  // CHECK (keyword is null or 1 to 100 characters).
+  keyword: text('keyword'),
+  // Null = Anytime. CHECK against SCOUT_TIME_WINDOWS.
+  timeWindow: text('time_window').$type<ScoutTimeWindow>(),
+  // Null = everywhere. `scout_filters_location_check` fixes which of the next columns each kind fills (SCOUT_LOCATION_KINDS);
+  // CURRENT_POSITION stores a radius and nothing else (a place picked by hand is stored, never the device position).
+  locationKind: text('location_kind').$type<ScoutLocationKind>(),
+  // The row of a deleted saved location is removed: the filter stays, with its kind and a null id.
+  savedLocationId: uuid('saved_location_id').references(() => userLocations.id, { onDelete: 'set null' }),
+  placeLabel: text('place_label'),
+  latitude: doublePrecision('latitude'),
+  longitude: doublePrecision('longitude'),
+  // Metres, 1,000 to 50,000 (CHECK).
+  radiusMeters: integer('radius_meters'),
+  // Keeps its value while the filter is deleted, so an undo restores the bell.
+  notificationRequested: boolean('notification_requested').default(false).notNull(),
+  // Soft delete. Partial indexes `idx_scout_filters_active` and `idx_scout_filters_deleted` are hand-written in migration 0115.
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  // The writer sets `updatedAt` itself (no `$onUpdate` anywhere in this schema).
+  ...timestamps,
+}, (t) => ({
+  // Builder-level approximations: the `WHERE` of each is hand-written in migration 0115.
+  activeIdx: index('idx_scout_filters_active').on(t.userId, t.position).where(sql`deleted_at IS NULL`),
+  deletedIdx: index('idx_scout_filters_deleted').on(t.deletedAt).where(sql`deleted_at IS NOT NULL`),
+}));
+
+/** AD-74 rule 4: a user's interest in a "coming soon" feature. Hard delete, no `updated_at`, no `deleted_at`. */
+export const featureInterests = pgTable('feature_interests', {
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  // CHECK (length 1 to 64) only: the closed list of ids is code (COMING_SOON_FEATURES), so a new feature needs no migration.
+  featureId: text('feature_id').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => ({
+  pk: primaryKey({ columns: [t.userId, t.featureId] }),
+}));
+
+// Story 16.3 (Epic 16 Scout, AD-71; scout-shared-contracts.md 3.3): the change counter of the event catalogue. One row per writing
+// transaction that changed what the event list shows, folded into the base row (xact_id 0) by the 5-minute sweep. The application only
+// runs `sum(n)` and the fold in SQL (lib/events/catalogue-version.ts); it never reads `xact_id` (a bigint would lose precision past 2^53).
+// Hand-written in migration 0116 (drizzle-kit 0.21 drops them): ENABLE ROW LEVEL SECURITY with no policy (server-only), the base row
+// (0, 0), the function public.record_event_catalogue_change() (SECURITY DEFINER, empty search_path) with its REVOKE, and the five
+// triggers on events, schedules and posts. The column lists of the three UPDATE triggers are CATALOGUE_CHANGE_COLUMNS in code.
+export const eventCatalogueChanges = pgTable('event_catalogue_changes', {
+  // 0 is the base row; every other row is a transaction id (pg_current_xact_id, 64 bits).
+  xactId: bigint('xact_id', { mode: 'number' }).primaryKey(),
+  n: bigint('n', { mode: 'number' }).notNull().default(1),
+});
+
+// Story 17.1 (AD-76, AD-68; Epic 17): the consent record. Server-only (RLS on, no policy). The CHECK constraints, the `WHERE` of the unique index
+// and row level security are hand-written in the Story 17.1 migration (drizzle-kit 0.21 drops them); the unique index is declared below as a
+// builder-level approximation, as `scoutFilters` does. Only `apps/backend/src/lib/consent/consent-store.ts` writes this table.
+
+/**
+ * AD-76 rule 3: one row per accepted kind (`TERMS`, `PERSONALIZATION`) and legal version. History is kept: a withdrawal sets `withdrawn_at`, a new
+ * acceptance adds a row. No `created_at`/`updated_at` and no soft delete: `accepted_at` and `withdrawn_at` are the record; the table lives as long
+ * as the account (both FKs cascade). Never returned by an API (the API answers two booleans).
+ */
+export const userConsents = pgTable('user_consents', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  // CHECK (kind IN ('TERMS','PERSONALIZATION')), mirrored by CONSENT_KINDS in packages/domain.
+  kind: text('kind').$type<ConsentKind>().notNull(),
+  // CHECK (legal_version >= 1). The version of the legal documents (CURRENT_LEGAL_VERSION) the user accepted.
+  legalVersion: integer('legal_version').notNull(),
+  // The writer passes the request time; the default is a safety net.
+  acceptedAt: timestamp('accepted_at', { withTimezone: true }).defaultNow().notNull(),
+  withdrawnAt: timestamp('withdrawn_at', { withTimezone: true }),
+}, (t) => ({
+  // Builder-level approximations: the `WHERE` of the unique index is hand-written in the migration.
+  activeUniqueIdx: uniqueIndex('user_consents_user_kind_version_active_idx').on(t.userId, t.kind, t.legalVersion).where(sql`withdrawn_at IS NULL`),
+  userIdx: index('idx_user_consents_user_id').on(t.userId),
 }));
 
 export const calendarAdditions = pgTable('calendar_additions', {

@@ -38,7 +38,10 @@ export function ResponsiveSheet({
   closeLabel,
   subtitle,
   headerTone = 'brand',
+  headerAction,
   onCloseAutoFocus,
+  onEscapeKeyDown,
+  footer,
   children,
   className,
 }: ResponsiveSheetProps) {
@@ -57,6 +60,7 @@ export function ResponsiveSheet({
         <Dialog.Content
           data-responsive-sheet=""
           onCloseAutoFocus={onCloseAutoFocus}
+          onEscapeKeyDown={onEscapeKeyDown}
           onPointerDown={stop}
           onPointerMove={stop}
           onPointerUp={stop}
@@ -81,8 +85,9 @@ export function ResponsiveSheet({
           >
             <div className="min-w-0">
               <Dialog.Title className="text-lg font-bold leading-tight">{title}</Dialog.Title>
-              {subtitle && <div className="mt-0.5 font-mono text-xs font-bold">{subtitle}</div>}
+              {subtitle && <div className="mt-0.5 font-mono text-xs font-bold leading-normal">{subtitle}</div>}
             </div>
+            {headerAction && <div className="ms-auto flex shrink-0 items-center pt-2">{headerAction}</div>}
             <Dialog.Close asChild>
               <IconButton
                 label={closeLabel}
@@ -98,10 +103,26 @@ export function ResponsiveSheet({
             role="presentation"
             onKeyDown={stopKey}
             onClick={stop}
-            className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+            // The bottom safe-area inset is paid once: by the body when there is no footer, by the footer when there is one.
+            className={cn(
+              'min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-4',
+              !footer && 'pb-[max(1rem,env(safe-area-inset-bottom))]',
+            )}
           >
             {children}
           </div>
+          {/* Story 16.8: an optional footer (a form's Delete and Save). A sibling after the scrolling body, so it stays visible while the body scrolls. */}
+          {footer && (
+            <div
+              data-sheet-footer=""
+              role="presentation"
+              onKeyDown={stopKey}
+              onClick={stop}
+              className="shrink-0 border-t-2 border-ink bg-card px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3"
+            >
+              {footer}
+            </div>
+          )}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

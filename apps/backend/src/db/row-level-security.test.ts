@@ -32,6 +32,10 @@ async function inRolledBackTransaction(work: (tx: Tx) => Promise<void>): Promise
   }
 }
 
+// Story 15.2 (the four discovery tables), Story 16.1 (`scout_filters`, `feature_interests`), Story 16.3 (`event_catalogue_changes`) and
+// Story 17.1 (`user_consents`): no policy, so no REST role sees a row.
+const SERVER_ONLY_TABLES = ['discovery_buckets', 'user_discovery_state', 'event_views', 'event_not_interested', 'scout_filters', 'feature_interests', 'event_catalogue_changes', 'user_consents'];
+
 async function seedTwoUsersWithFavorites(tx: Tx) {
   const userA = randomUUID();
   const userB = randomUUID();
@@ -43,6 +47,16 @@ async function seedTwoUsersWithFavorites(tx: Tx) {
 
   await tx.execute(sql`insert into favorites (user_id, event_id) values (${userA}, ${eventOne.id}), (${userB}, ${eventTwo.id})`);
   await tx.execute(sql`insert into api_keys (user_id, key_encrypted, key_last4, provider) values (${userA}, 'ciphertext', '1234', 'gemini')`);
+  // Story 15.2: the four Personalized Discovery tables hold a row of user A, so "sees no row" below is a real result.
+  await tx.execute(sql`insert into discovery_buckets (user_id, for_day, generated_at, built_by, algo_version) values (${userA}, '2026-12-24', now(), 'DAILY', 1)`);
+  await tx.execute(sql`insert into user_discovery_state (user_id) values (${userA})`);
+  await tx.execute(sql`insert into event_views (user_id, event_id) values (${userA}, ${eventOne.id})`);
+  await tx.execute(sql`insert into event_not_interested (user_id, event_id) values (${userA}, ${eventOne.id})`);
+  // Story 16.1: a Scout filter and a coming-soon interest of user A.
+  await tx.execute(sql`insert into scout_filters (user_id, position, keyword) values (${userA}, 1, 'run')`);
+  await tx.execute(sql`insert into feature_interests (user_id, feature_id) values (${userA}, 'scout_extra_filter')`);
+  // Story 17.1: a consent record of user A.
+  await tx.execute(sql`insert into user_consents (user_id, kind, legal_version) values (${userA}, 'TERMS', 1)`);
   await tx.execute(sql`grant select, insert, update, delete on all tables in schema public to anon, authenticated`);
   return { userA, userB, eventOne: eventOne.id, eventTwo: eventTwo.id };
 }
@@ -176,6 +190,18 @@ test('server-only tables stay closed to authenticated users, even for their own 
     await actAs(tx, 'authenticated', userA);
     assert.strictEqual(await count(tx, 'api_keys'), 0, 'api_keys has no policy, so even the owner of a key cannot read it through the API');
     assert.strictEqual(await count(tx, 'events'), 0, 'catalog tables have no client policy yet');
+    // Story 15.2 (AD-68, FR153): discovery data is owner-only on the server, so through the REST roles even its owner sees nothing.
+    for (const table of SERVER_ONLY_TABLES) {
+      assert.strictEqual(await count(tx, table), 0, `${table} has no policy, so even the owner of a row cannot read it through the API`);
+    }
+    await resetRole(tx);
+    for (const table of SERVER_ONLY_TABLES) {
+      assert.ok((await count(tx, table)) >= 1, `control: ${table} holds the seeded row for the owner connection`);
+    }
+    await actAs(tx, 'anon');
+    for (const table of SERVER_ONLY_TABLES) {
+      assert.strictEqual(await count(tx, table), 0, `anon sees no row in ${table}`);
+    }
     await resetRole(tx);
   });
 });

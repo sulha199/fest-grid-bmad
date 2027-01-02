@@ -43,6 +43,12 @@ export type AiEventFilter = {
   updatedAt: Scalars['String']['output'];
 };
 
+export type AcceptConsentInput = {
+  adultConfirmed?: InputMaybe<Scalars['Boolean']['input']>;
+  legalVersion: Scalars['Int']['input'];
+  personalization?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
 export enum AccountType {
   CuratorGuide = 'CURATOR_GUIDE',
   OrganizerVenueEvent = 'ORGANIZER_VENUE_EVENT',
@@ -176,6 +182,13 @@ export type CastVoteInput = {
   platform?: InputMaybe<Scalars['String']['input']>;
 };
 
+export type ConsentStatus = {
+  __typename?: 'ConsentStatus';
+  legalVersion: Scalars['Int']['output'];
+  personalizationConsented: Scalars['Boolean']['output'];
+  termsAccepted: Scalars['Boolean']['output'];
+};
+
 export type Coordinates = {
   __typename?: 'Coordinates';
   lat: Scalars['Float']['output'];
@@ -244,6 +257,11 @@ export enum DateOffsetUnit {
   Day = 'DAY',
   Month = 'MONTH',
   Week = 'WEEK'
+}
+
+export enum DatePrecision {
+  Day = 'day',
+  Month = 'month'
 }
 
 export type DateRangeFilter = {
@@ -317,6 +335,47 @@ export enum DestinationKind {
   Shortener = 'SHORTENER'
 }
 
+export type DiscoveryInfo = {
+  __typename?: 'DiscoveryInfo';
+  generatedAt?: Maybe<Scalars['String']['output']>;
+  ids: Array<Scalars['ID']['output']>;
+  source: DiscoverySource;
+  stale: Scalars['Boolean']['output'];
+};
+
+export type DiscoveryInput = {
+  excludeIds?: InputMaybe<Array<Scalars['ID']['input']>>;
+  ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  latitude?: InputMaybe<Scalars['Float']['input']>;
+  list: DiscoveryList;
+  longitude?: InputMaybe<Scalars['Float']['input']>;
+  personalized?: InputMaybe<Scalars['Boolean']['input']>;
+  seen?: InputMaybe<Array<Scalars['String']['input']>>;
+};
+
+export enum DiscoveryList {
+  Anytime = 'ANYTIME',
+  Next_7Days = 'NEXT_7_DAYS',
+  Today = 'TODAY'
+}
+
+export type DiscoveryRefresh = {
+  __typename?: 'DiscoveryRefresh';
+  bucket: DiscoveryInfo;
+};
+
+
+export type DiscoveryRefreshBucketArgs = {
+  list: DiscoveryList;
+};
+
+export enum DiscoverySource {
+  Anonymous = 'ANONYMOUS',
+  Date = 'DATE',
+  Merged = 'MERGED',
+  Own = 'OWN'
+}
+
 export type EmbedDomain = {
   __typename?: 'EmbedDomain';
   createdAt: Scalars['String']['output'];
@@ -337,7 +396,9 @@ export type Event = {
   durableImageUrl?: Maybe<Scalars['String']['output']>;
   durableThumbnailUrl?: Maybe<Scalars['String']['output']>;
   eventName: Scalars['String']['output'];
+  eventTiers: Array<EventTier>;
   favoriteCount: Scalars['Int']['output'];
+  fromPrice?: Maybe<Scalars['Int']['output']>;
   hasPrivateContact: Scalars['Boolean']['output'];
   hashtags?: Maybe<Array<Scalars['String']['output']>>;
   highlight?: Maybe<Scalars['String']['output']>;
@@ -350,6 +411,7 @@ export type Event = {
   isExpiredForCurrentUser: Scalars['Boolean']['output'];
   isFavorited: Scalars['Boolean']['output'];
   isHiddenForCurrentUser: Scalars['Boolean']['output'];
+  lastViewedAt?: Maybe<Scalars['String']['output']>;
   links?: Maybe<Array<EventLinkDescriptor>>;
   location?: Maybe<Scalars['String']['output']>;
   /** Place names for searching `location` on a map, most specific first. Null when none are known: older rows, or the location text was corrected. */
@@ -387,7 +449,9 @@ export enum EventCategory {
   Holiday = 'HOLIDAY',
   HomeAndLiving = 'HOME_AND_LIVING',
   Music = 'MUSIC',
+  NatureAndAdventure = 'NATURE_AND_ADVENTURE',
   Other = 'OTHER',
+  Parenting = 'PARENTING',
   ReligionAndSpirituality = 'RELIGION_AND_SPIRITUALITY',
   ScienceAndEngineering = 'SCIENCE_AND_ENGINEERING',
   SportsAndFitness = 'SPORTS_AND_FITNESS',
@@ -397,6 +461,8 @@ export enum EventCategory {
 
 export type EventConnection = {
   __typename?: 'EventConnection';
+  catalogueVersion?: Maybe<Scalars['String']['output']>;
+  discovery?: Maybe<DiscoveryInfo>;
   hasMore: Scalars['Boolean']['output'];
   items: Array<Event>;
   totalCount: Scalars['Int']['output'];
@@ -428,6 +494,57 @@ export type EventFilterInput = {
   types?: InputMaybe<Array<EventType>>;
   venueType?: InputMaybe<Scalars['String']['input']>;
 };
+
+export type EventGroup = {
+  __typename?: 'EventGroup';
+  /** The main event of an ACTIVITY group. It is not a member. */
+  anchorEvent?: Maybe<Event>;
+  confidence: Scalars['Float']['output'];
+  createdAt: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  kind: EventGroupKind;
+  memberCount: Scalars['Int']['output'];
+  members: Array<Event>;
+  name: Scalars['String']['output'];
+  /** ACTIVE, not yet reviewed, and from a less certain source (cross-account or containment): the group review queue. */
+  needsReview: Scalars['Boolean']['output'];
+  reviewedAt?: Maybe<Scalars['String']['output']>;
+  source: EventGroupSource;
+  status: EventGroupStatus;
+  windowEndDate?: Maybe<Scalars['String']['output']>;
+  windowStartDate?: Maybe<Scalars['String']['output']>;
+};
+
+export type EventGroupConnection = {
+  __typename?: 'EventGroupConnection';
+  edges: Array<EventGroupEdge>;
+  pageInfo: PageInfo;
+};
+
+export type EventGroupEdge = {
+  __typename?: 'EventGroupEdge';
+  cursor: Scalars['String']['output'];
+  node: EventGroup;
+};
+
+export enum EventGroupKind {
+  Activity = 'ACTIVITY',
+  Programme = 'PROGRAMME',
+  Series = 'SERIES'
+}
+
+export enum EventGroupSource {
+  ActivityType = 'ACTIVITY_TYPE',
+  ProgrammeTitle = 'PROGRAMME_TITLE',
+  SeriesContainment = 'SERIES_CONTAINMENT',
+  SeriesCrossAccount = 'SERIES_CROSS_ACCOUNT',
+  SeriesExact = 'SERIES_EXACT'
+}
+
+export enum EventGroupStatus {
+  Active = 'ACTIVE',
+  Dissolved = 'DISSOLVED'
+}
 
 export type EventLink = {
   __typename?: 'EventLink';
@@ -465,7 +582,39 @@ export type EventSourcePost = {
   title?: Maybe<Scalars['String']['output']>;
 };
 
+/** One ticket tier of an event. Price is whole rupiah. `lowConfidence` is true when the amount is not in the caption text (it came from the poster). */
+export type EventTier = {
+  __typename?: 'EventTier';
+  audience: EventTierAudience;
+  conditions?: Maybe<Scalars['String']['output']>;
+  endDate?: Maybe<Scalars['String']['output']>;
+  kind: EventTierKind;
+  label: Scalars['String']['output'];
+  lowConfidence: Scalars['Boolean']['output'];
+  price?: Maybe<Scalars['Int']['output']>;
+  startDate?: Maybe<Scalars['String']['output']>;
+};
+
+export enum EventTierAudience {
+  Child = 'CHILD',
+  Group = 'GROUP',
+  LocalResident = 'LOCAL_RESIDENT',
+  Member = 'MEMBER',
+  Other = 'OTHER',
+  Public = 'PUBLIC',
+  Sponsor = 'SPONSOR',
+  Student = 'STUDENT',
+  Vendor = 'VENDOR'
+}
+
+export enum EventTierKind {
+  Other = 'OTHER',
+  TimeWindow = 'TIME_WINDOW',
+  Variant = 'VARIANT'
+}
+
 export enum EventType {
+  Activity = 'ACTIVITY',
   Civic = 'CIVIC',
   Competition = 'COMPETITION',
   Exhibition = 'EXHIBITION',
@@ -476,6 +625,7 @@ export enum EventType {
   Other = 'OTHER',
   Performance = 'PERFORMANCE',
   Promotion = 'PROMOTION',
+  PublicService = 'PUBLIC_SERVICE',
   Seminar = 'SEMINAR',
   Workshop = 'WORKSHOP'
 }
@@ -525,6 +675,19 @@ export type ExtractionQuota = {
   limit: Scalars['Int']['output'];
   remaining: Scalars['Int']['output'];
   used: Scalars['Int']['output'];
+};
+
+export enum FeatureInterestChange {
+  Created = 'CREATED',
+  Removed = 'REMOVED',
+  Unchanged = 'UNCHANGED'
+}
+
+export type FeatureInterestResult = {
+  __typename?: 'FeatureInterestResult';
+  change: FeatureInterestChange;
+  featureId: Scalars['String']['output'];
+  interested: Scalars['Boolean']['output'];
 };
 
 export type FilterNode = {
@@ -897,34 +1060,52 @@ export type ModeratorAccountProfileFilters = {
 
 export type Mutation = {
   __typename?: 'Mutation';
+  acceptConsent: ConsentStatus;
   acknowledgeJobEnded: Scalars['Boolean']['output'];
   addOutboundLinkBlock: OutboundLinkBlock;
   applyPostReextraction: ApplyPostReextractionResult;
   castVote: AccountVote;
+  /** Changes an active group between SERIES and PROGRAMME. A change to or from ACTIVITY is BAD_USER_INPUT: dissolve instead. Moderators only. */
+  changeEventGroupKind: EventGroup;
   clearAccountDefaultLocation: SocialMediaAccountProfile;
+  clearViewHistory: Scalars['Boolean']['output'];
   createApiKey: ApiKey;
+  createScoutFilter: ScoutFilter;
   createUserLocation: UserLocation;
   createWidget: Widget;
   deleteAIEventFilter: AiEventFilter;
   deleteApiKey: ApiKey;
   deleteEventPermanently: Scalars['Boolean']['output'];
   deleteOutboundLinkBlock: OutboundLinkBlock;
+  deleteScoutFilter: ScoutFilterChange;
   deleteUnprocessedPayload: Scalars['Boolean']['output'];
   deleteUserLocation: UserLocation;
   deleteWidget: Widget;
   deregisterEmbedDomain: EmbedDomain;
+  /** Removes one event from its group; a SERIES or PROGRAMME left with fewer than two members, or an ACTIVITY group left with none, is dissolved in the same transaction. A detached event is never put back by a detector; when the group dissolves by itself because of the detach, the member left stays eligible for a later group (only the detached event is marked). Moderators only. NOT_FOUND when the event is in no group. */
+  detachEventFromGroup: EventGroup;
+  /** Dissolves an active group: every member is restored, the status becomes DISSOLVED, nothing is deleted. Moderators only. */
+  dissolveEventGroup: EventGroup;
   editAccountDefaultLocation: SocialMediaAccountProfile;
   extractEventDataFromUrl: ExtractEventDataFromUrlResult;
   ignoreSubsequentReports: Report;
+  /** Marks an active group as reviewed (it leaves the review queue). Moderators only. */
+  markEventGroupReviewed: EventGroup;
   markJobsOpened: Scalars['Boolean']['output'];
   markSubscriptionViewed: Subscription;
+  nextDiscoveryBatch: Array<Scalars['ID']['output']>;
   previewPostReextraction: StartPostReextractionPreviewResult;
+  recordEventView: Scalars['Boolean']['output'];
+  refreshDiscoveryBucket: DiscoveryRefresh;
   registerEmbedDomain: EmbedDomain;
   registerFcmToken: Scalars['Boolean']['output'];
   removeSubscription: Subscription;
+  /** Renames an active group (trimmed, 1 to 120 characters). Moderators only. */
+  renameEventGroup: EventGroup;
   replayActorRun: ReplayActorRunResult;
   reportSystemError: Scalars['Boolean']['output'];
   reprocessPayload: ReprocessResult;
+  resetPersonalization: Scalars['Boolean']['output'];
   resolveAccountTypeClassificationReview: AccountTypeClassificationReview;
   resolveDefaultLocationChange: DefaultLocationChangeRequest;
   resolvePromptToEventFilter: ResolvedAiEventFilterResult;
@@ -956,7 +1137,10 @@ export type Mutation = {
    * last entry. Returns one result per distinct scheduleId, in first-seen order.
    */
   setCalendarAdditions: Array<ToggleCalendarAdditionResult>;
+  setFeatureInterest: FeatureInterestResult;
   setImageStorageOptIn: SocialMediaAccountProfile;
+  setNotInterested: Scalars['Boolean']['output'];
+  setScoutFilterNotification: ScoutFilterChange;
   submitCorrection: Correction;
   submitReport: Report;
   subscribeToAccount: SubscribeToAccountResult;
@@ -970,11 +1154,17 @@ export type Mutation = {
    */
   undoEventMerge: Event;
   unregisterFcmToken: Scalars['Boolean']['output'];
+  updateScoutFilter: ScoutFilter;
   updateUserLocation: UserLocation;
   updateUserSettings: UserSettings;
   updateUserTimezone: Scalars['Boolean']['output'];
   updateWidget: Widget;
   withdrawVote: AccountVote;
+};
+
+
+export type MutationAcceptConsentArgs = {
+  input: AcceptConsentInput;
 };
 
 
@@ -998,6 +1188,12 @@ export type MutationCastVoteArgs = {
 };
 
 
+export type MutationChangeEventGroupKindArgs = {
+  id: Scalars['ID']['input'];
+  kind: EventGroupKind;
+};
+
+
 export type MutationClearAccountDefaultLocationArgs = {
   accountId: Scalars['ID']['input'];
 };
@@ -1005,6 +1201,11 @@ export type MutationClearAccountDefaultLocationArgs = {
 
 export type MutationCreateApiKeyArgs = {
   input: CreateApiKeyInput;
+};
+
+
+export type MutationCreateScoutFilterArgs = {
+  input: ScoutFilterInput;
 };
 
 
@@ -1041,6 +1242,12 @@ export type MutationDeleteOutboundLinkBlockArgs = {
 };
 
 
+export type MutationDeleteScoutFilterArgs = {
+  action: SoftDeleteAction;
+  id: Scalars['ID']['input'];
+};
+
+
 export type MutationDeleteUnprocessedPayloadArgs = {
   payloadId: Scalars['ID']['input'];
 };
@@ -1064,6 +1271,16 @@ export type MutationDeregisterEmbedDomainArgs = {
 };
 
 
+export type MutationDetachEventFromGroupArgs = {
+  eventId: Scalars['ID']['input'];
+};
+
+
+export type MutationDissolveEventGroupArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
 export type MutationEditAccountDefaultLocationArgs = {
   accountId: Scalars['ID']['input'];
   asModeratorCorrection?: InputMaybe<Scalars['Boolean']['input']>;
@@ -1081,14 +1298,41 @@ export type MutationIgnoreSubsequentReportsArgs = {
 };
 
 
+export type MutationMarkEventGroupReviewedArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
 export type MutationMarkSubscriptionViewedArgs = {
   subscriptionId: Scalars['ID']['input'];
+};
+
+
+export type MutationNextDiscoveryBatchArgs = {
+  excludeIds?: InputMaybe<Array<Scalars['ID']['input']>>;
+  latitude?: InputMaybe<Scalars['Float']['input']>;
+  list: DiscoveryList;
+  longitude?: InputMaybe<Scalars['Float']['input']>;
+  timezone?: InputMaybe<Scalars['String']['input']>;
 };
 
 
 export type MutationPreviewPostReextractionArgs = {
   postId?: InputMaybe<Scalars['ID']['input']>;
   url?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+export type MutationRecordEventViewArgs = {
+  eventId: Scalars['ID']['input'];
+  level: Scalars['Int']['input'];
+};
+
+
+export type MutationRefreshDiscoveryBucketArgs = {
+  latitude?: InputMaybe<Scalars['Float']['input']>;
+  longitude?: InputMaybe<Scalars['Float']['input']>;
+  timezone?: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -1106,6 +1350,12 @@ export type MutationRegisterFcmTokenArgs = {
 export type MutationRemoveSubscriptionArgs = {
   action: SoftDeleteAction;
   id: Scalars['ID']['input'];
+};
+
+
+export type MutationRenameEventGroupArgs = {
+  id: Scalars['ID']['input'];
+  name: Scalars['String']['input'];
 };
 
 
@@ -1208,9 +1458,27 @@ export type MutationSetCalendarAdditionsArgs = {
 };
 
 
+export type MutationSetFeatureInterestArgs = {
+  featureId: Scalars['String']['input'];
+  interested: Scalars['Boolean']['input'];
+};
+
+
 export type MutationSetImageStorageOptInArgs = {
   accountId: Scalars['ID']['input'];
   optedIn: Scalars['Boolean']['input'];
+};
+
+
+export type MutationSetNotInterestedArgs = {
+  eventId: Scalars['ID']['input'];
+  value: Scalars['Boolean']['input'];
+};
+
+
+export type MutationSetScoutFilterNotificationArgs = {
+  id: Scalars['ID']['input'];
+  requested: Scalars['Boolean']['input'];
 };
 
 
@@ -1257,6 +1525,12 @@ export type MutationUndoEventMergeArgs = {
 
 export type MutationUnregisterFcmTokenArgs = {
   token: Scalars['String']['input'];
+};
+
+
+export type MutationUpdateScoutFilterArgs = {
+  id: Scalars['ID']['input'];
+  input: ScoutFilterInput;
 };
 
 
@@ -1488,6 +1762,7 @@ export type Query = {
   __typename?: 'Query';
   activeJobs: Array<Job>;
   addressAutocomplete: Array<AddressSuggestion>;
+  discovery: EventConnection;
   embedDomainsForWidget: Array<EmbedDomain>;
   event?: Maybe<Event>;
   eventBySlug?: Maybe<Event>;
@@ -1500,6 +1775,10 @@ export type Query = {
   job?: Maybe<Job>;
   jobsFinishedSinceLastOpened: Scalars['Int']['output'];
   me: Me;
+  /** One group in any status, moderators only. Null when it does not exist. */
+  moderatorEventGroup?: Maybe<EventGroup>;
+  /** Active event groups, moderators only. `needsReview: true` is the review queue (oldest first). The members of the whole page are read in one query. */
+  moderatorEventGroups: EventGroupConnection;
   /**
    * Combined count of items awaiting moderator action across Moderator Items
    * (Section 3.9.3): pending Reports plus Default Location changes in
@@ -1516,10 +1795,13 @@ export type Query = {
   moderatorPendingItemCount: Scalars['Int']['output'];
   myAIEventFilters: Array<AiEventFilter>;
   myApiKeys: Array<ApiKey>;
+  myConsentStatus: ConsentStatus;
   myExtractionQuota: ExtractionQuota;
+  myFeatureInterests: Array<Scalars['String']['output']>;
   myJobs: JobConnection;
   myLocations: Array<UserLocation>;
   myReports: Array<Report>;
+  myScoutFilters: ScoutFilterList;
   mySettings: UserSettings;
   mySubscriptions: Array<Subscription>;
   myWidgets: Array<Widget>;
@@ -1568,6 +1850,14 @@ export type QueryAddressAutocompleteArgs = {
 };
 
 
+export type QueryDiscoveryArgs = {
+  input: DiscoveryInput;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  offset?: InputMaybe<Scalars['Int']['input']>;
+  timezone?: InputMaybe<Scalars['String']['input']>;
+};
+
+
 export type QueryEmbedDomainsForWidgetArgs = {
   widgetId: Scalars['ID']['input'];
 };
@@ -1593,6 +1883,8 @@ export type QueryEventLinksForCorrectionArgs = {
 export type QueryEventsArgs = {
   expression?: InputMaybe<FilterNodeInput>;
   filter?: InputMaybe<EventFilterInput>;
+  history?: InputMaybe<Scalars['Boolean']['input']>;
+  historyCursor?: InputMaybe<Scalars['String']['input']>;
   includeMyArchived?: InputMaybe<Scalars['Boolean']['input']>;
   includeSoftDeleted?: InputMaybe<Scalars['Boolean']['input']>;
   limit?: InputMaybe<Scalars['Int']['input']>;
@@ -1621,6 +1913,18 @@ export type QueryIsOriginAllowedForWidgetArgs = {
 
 export type QueryJobArgs = {
   id: Scalars['ID']['input'];
+};
+
+
+export type QueryModeratorEventGroupArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+export type QueryModeratorEventGroupsArgs = {
+  after?: InputMaybe<Scalars['String']['input']>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  needsReview?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
 
@@ -1958,6 +2262,7 @@ export type Schedule = {
   __typename?: 'Schedule';
   applicableDaysOfWeek?: Maybe<Array<DayOfWeek>>;
   createdAt: Scalars['String']['output'];
+  datePrecision: DatePrecision;
   displayEndDate?: Maybe<Scalars['String']['output']>;
   displayIsDummy: Scalars['Boolean']['output'];
   displayStartDate?: Maybe<Scalars['String']['output']>;
@@ -1997,6 +2302,71 @@ export enum ScheduleStage {
 export enum ScheduleTimezoneStatus {
   NeedsClarification = 'NEEDS_CLARIFICATION',
   Resolved = 'RESOLVED'
+}
+
+export type ScoutFilter = {
+  __typename?: 'ScoutFilter';
+  categories: Array<EventCategory>;
+  createdAt: Scalars['String']['output'];
+  deletedAt?: Maybe<Scalars['String']['output']>;
+  id: Scalars['ID']['output'];
+  keyword?: Maybe<Scalars['String']['output']>;
+  location?: Maybe<ScoutFilterLocation>;
+  notificationRequested: Scalars['Boolean']['output'];
+  position: Scalars['Int']['output'];
+  time?: Maybe<ScoutTimeWindow>;
+  types: Array<EventType>;
+  updatedAt: Scalars['String']['output'];
+};
+
+export type ScoutFilterChange = {
+  __typename?: 'ScoutFilterChange';
+  filter: ScoutFilter;
+  interestChange: FeatureInterestChange;
+};
+
+export type ScoutFilterInput = {
+  categories?: InputMaybe<Array<EventCategory>>;
+  keyword?: InputMaybe<Scalars['String']['input']>;
+  location?: InputMaybe<ScoutFilterLocationInput>;
+  time?: InputMaybe<ScoutTimeWindow>;
+  types?: InputMaybe<Array<EventType>>;
+};
+
+export type ScoutFilterList = {
+  __typename?: 'ScoutFilterList';
+  items: Array<ScoutFilter>;
+  limit?: Maybe<Scalars['Int']['output']>;
+};
+
+export type ScoutFilterLocation = {
+  __typename?: 'ScoutFilterLocation';
+  coordinates?: Maybe<Coordinates>;
+  kind: ScoutLocationKind;
+  label?: Maybe<Scalars['String']['output']>;
+  locationPreferenceId?: Maybe<Scalars['ID']['output']>;
+  radiusMeters: Scalars['Int']['output'];
+};
+
+export type ScoutFilterLocationInput = {
+  coordinates?: InputMaybe<CoordinatesInput>;
+  kind: ScoutLocationKind;
+  label?: InputMaybe<Scalars['String']['input']>;
+  locationPreferenceId?: InputMaybe<Scalars['ID']['input']>;
+  radiusMeters: Scalars['Int']['input'];
+};
+
+export enum ScoutLocationKind {
+  CurrentPosition = 'CURRENT_POSITION',
+  PickedPlace = 'PICKED_PLACE',
+  SavedLocation = 'SAVED_LOCATION'
+}
+
+export enum ScoutTimeWindow {
+  Next_7Days = 'NEXT_7_DAYS',
+  ThisMonth = 'THIS_MONTH',
+  ThisWeekend = 'THIS_WEEKEND',
+  Today = 'TODAY'
 }
 
 export type ScraperActorRun = {
@@ -2220,7 +2590,10 @@ export type UpdateUserLocationInput = {
 };
 
 export type UpdateUserSettingsInput = {
+  adultConfirmed?: InputMaybe<Scalars['Boolean']['input']>;
   hidePastEventsAfterDays?: InputMaybe<Scalars['Int']['input']>;
+  keepViewHistory?: InputMaybe<Scalars['Boolean']['input']>;
+  personalizationEnabled?: InputMaybe<Scalars['Boolean']['input']>;
   pushNotificationsEnabled?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
@@ -2246,6 +2619,9 @@ export type UserSettings = {
   createdAt: Scalars['String']['output'];
   hidePastEventsAfterDays: Scalars['Int']['output'];
   id: Scalars['ID']['output'];
+  keepViewHistory: Scalars['Boolean']['output'];
+  personalizationAvailable: Scalars['Boolean']['output'];
+  personalizationEnabled: Scalars['Boolean']['output'];
   pushNotificationsEnabled: Scalars['Boolean']['output'];
   updatedAt: Scalars['String']['output'];
 };
@@ -2338,6 +2714,17 @@ export enum WidgetTheme {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
 /**
  * Whether the events of a source post may be a partial list (AD-50): COMPLETE, IN_PROGRESS (a stepped extraction is still adding
  * events), or PARTIAL (it ended without reading every slide and will not be finished).
@@ -2349,6 +2736,10 @@ export enum WidgetTheme {
  * job is running; `extractionNextAttemptAt` says when the automatic retry is due, and is null once retries are spent
  * or cannot help.
  */
+
+
+
+
 
 
 
@@ -2416,6 +2807,58 @@ export type UndoEventMergeMutationVariables = Exact<{
 
 
 export type UndoEventMergeMutation = { undoEventMerge: { id: string } };
+
+export type ModeratorEventGroupsQueryVariables = Exact<{
+  first?: number | null | undefined;
+  after?: string | null | undefined;
+}>;
+
+
+export type ModeratorEventGroupsQuery = { moderatorEventGroups: { edges: Array<{ cursor: string, node: { id: string, name: string, kind: EventGroupKind, source: EventGroupSource, status: EventGroupStatus, needsReview: boolean, memberCount: number, windowStartDate: string | null, windowEndDate: string | null } }>, pageInfo: { hasNextPage: boolean, endCursor: string | null } } };
+
+export type ModeratorEventGroupQueryVariables = Exact<{
+  id: string | number;
+}>;
+
+
+export type ModeratorEventGroupQuery = { moderatorEventGroup: { id: string, name: string, kind: EventGroupKind, source: EventGroupSource, status: EventGroupStatus, needsReview: boolean, memberCount: number, windowStartDate: string | null, windowEndDate: string | null, anchorEvent: { id: string, slug: string, eventName: string } | null, members: Array<{ id: string, slug: string, eventName: string, location: string | null, schedules: Array<{ id: string, isMainSchedule: boolean, eventStartDate: string, eventEndDate: string | null }> }> } | null };
+
+export type DetachEventFromGroupMutationVariables = Exact<{
+  eventId: string | number;
+}>;
+
+
+export type DetachEventFromGroupMutation = { detachEventFromGroup: { id: string, status: EventGroupStatus, memberCount: number } };
+
+export type RenameEventGroupMutationVariables = Exact<{
+  id: string | number;
+  name: string;
+}>;
+
+
+export type RenameEventGroupMutation = { renameEventGroup: { id: string, name: string } };
+
+export type ChangeEventGroupKindMutationVariables = Exact<{
+  id: string | number;
+  kind: EventGroupKind;
+}>;
+
+
+export type ChangeEventGroupKindMutation = { changeEventGroupKind: { id: string, kind: EventGroupKind } };
+
+export type DissolveEventGroupMutationVariables = Exact<{
+  id: string | number;
+}>;
+
+
+export type DissolveEventGroupMutation = { dissolveEventGroup: { id: string, status: EventGroupStatus, memberCount: number } };
+
+export type MarkEventGroupReviewedMutationVariables = Exact<{
+  id: string | number;
+}>;
+
+
+export type MarkEventGroupReviewedMutation = { markEventGroupReviewed: { id: string, needsReview: boolean } };
 
 export type OutboundLinkBlocksQueryVariables = Exact<{
   includeDeleted?: boolean | null | undefined;
@@ -2487,6 +2930,71 @@ export type MeQueryVariables = Exact<{ [key: string]: never; }>;
 
 
 export type MeQuery = { me: { id: string, email: string, role: string, timezone: string | null } };
+
+export type GetMyFeatureInterestsQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type GetMyFeatureInterestsQuery = { myFeatureInterests: Array<string> };
+
+export type SetFeatureInterestMutationVariables = Exact<{
+  featureId: string;
+  interested: boolean;
+}>;
+
+
+export type SetFeatureInterestMutation = { setFeatureInterest: { featureId: string, interested: boolean, change: FeatureInterestChange } };
+
+export type AcceptConsentMutationVariables = Exact<{
+  input: AcceptConsentInput;
+}>;
+
+
+export type AcceptConsentMutation = { acceptConsent: { legalVersion: number, termsAccepted: boolean, personalizationConsented: boolean } };
+
+export type GetMyConsentStatusQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type GetMyConsentStatusQuery = { myConsentStatus: { legalVersion: number, termsAccepted: boolean, personalizationConsented: boolean } };
+
+export type GetDiscoveryQueryVariables = Exact<{
+  input: DiscoveryInput;
+  limit?: number | null | undefined;
+  offset?: number | null | undefined;
+  timezone?: string | null | undefined;
+}>;
+
+
+export type GetDiscoveryQuery = { events: { hasMore: boolean, totalCount: number, items: Array<{ id: string, eventName: string, slug: string, isFavorited: boolean, favoriteCount: number, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, location: string | null, locationKeywords: Array<string> | null, types: Array<EventType> | null, categories: Array<EventCategory> | null, highlight: string | null, schedules: Array<{ stage: ScheduleStage, isDisplay: boolean, displayStartDate: string | null, displayEndDate: string | null, displayIsDummy: boolean, datePrecision: DatePrecision, id: string, isMainSchedule: boolean, eventStartDate: string, eventStartTime: string | null, eventEndDate: string | null, eventEndTime: string | null, ticketPrice: string | null, timezone: string | null, timezoneStatus: ScheduleTimezoneStatus | null, applicableDaysOfWeek: Array<DayOfWeek> | null, locationDetails: { coordinates: { lat: number, lng: number } } | null }> }>, discovery: { ids: Array<string>, generatedAt: string | null, stale: boolean, source: DiscoverySource } | null } };
+
+export type NextDiscoveryBatchMutationVariables = Exact<{
+  list: DiscoveryList;
+  timezone?: string | null | undefined;
+  excludeIds?: Array<string | number> | string | number | null | undefined;
+  latitude?: number | null | undefined;
+  longitude?: number | null | undefined;
+}>;
+
+
+export type NextDiscoveryBatchMutation = { nextDiscoveryBatch: Array<string> };
+
+export type DiscoveryInfoFieldsFragment = { ids: Array<string>, generatedAt: string | null, stale: boolean, source: DiscoverySource };
+
+export type RefreshDiscoveryBucketMutationVariables = Exact<{
+  timezone?: string | null | undefined;
+  latitude?: number | null | undefined;
+  longitude?: number | null | undefined;
+}>;
+
+
+export type RefreshDiscoveryBucketMutation = { refreshDiscoveryBucket: { anytime: { ids: Array<string>, generatedAt: string | null, stale: boolean, source: DiscoverySource }, today: { ids: Array<string>, generatedAt: string | null, stale: boolean, source: DiscoverySource }, next7: { ids: Array<string>, generatedAt: string | null, stale: boolean, source: DiscoverySource } } };
+
+export type SetNotInterestedMutationVariables = Exact<{
+  eventId: string | number;
+  value: boolean;
+}>;
+
+
+export type SetNotInterestedMutation = { setNotInterested: boolean };
 
 export type SubmitCorrectionMutationVariables = Exact<{
   eventId: string | number;
@@ -2582,7 +3090,7 @@ export type GetEventsQueryVariables = Exact<{
 }>;
 
 
-export type GetEventsQuery = { events: { hasMore: boolean, totalCount: number, items: Array<{ id: string, eventName: string, slug: string, isFavorited: boolean, favoriteCount: number, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, location: string | null, locationKeywords: Array<string> | null, types: Array<EventType> | null, categories: Array<EventCategory> | null, highlight: string | null, schedules: Array<{ stage: ScheduleStage, isDisplay: boolean, displayStartDate: string | null, displayEndDate: string | null, displayIsDummy: boolean, id: string, isMainSchedule: boolean, eventStartDate: string, eventStartTime: string | null, eventEndDate: string | null, eventEndTime: string | null, ticketPrice: string | null, timezone: string | null, timezoneStatus: ScheduleTimezoneStatus | null, applicableDaysOfWeek: Array<DayOfWeek> | null, locationDetails: { coordinates: { lat: number, lng: number } } | null }> }> } };
+export type GetEventsQuery = { events: { hasMore: boolean, totalCount: number, items: Array<{ id: string, eventName: string, slug: string, isFavorited: boolean, favoriteCount: number, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, location: string | null, locationKeywords: Array<string> | null, types: Array<EventType> | null, categories: Array<EventCategory> | null, highlight: string | null, schedules: Array<{ stage: ScheduleStage, isDisplay: boolean, displayStartDate: string | null, displayEndDate: string | null, displayIsDummy: boolean, datePrecision: DatePrecision, id: string, isMainSchedule: boolean, eventStartDate: string, eventStartTime: string | null, eventEndDate: string | null, eventEndTime: string | null, ticketPrice: string | null, timezone: string | null, timezoneStatus: ScheduleTimezoneStatus | null, applicableDaysOfWeek: Array<DayOfWeek> | null, locationDetails: { coordinates: { lat: number, lng: number } } | null }> }> } };
 
 export type GetFavoritedEventIdsQueryVariables = Exact<{
   query?: EventQueryConditionInput | null | undefined;
@@ -2597,7 +3105,7 @@ export type GetEventBySlugQueryVariables = Exact<{
 }>;
 
 
-export type GetEventBySlugQuery = { eventBySlug: { id: string, eventName: string, slug: string, description: string | null, highlight: string | null, highlightItems: Array<string>, location: string | null, locationKeywords: Array<string> | null, types: Array<EventType> | null, categories: Array<EventCategory> | null, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, videoUrl: string | null, sourcePostUrl: string | null, originalPostUrl: string | null, publishedAt: string | null, hashtags: Array<string> | null, organizerName: string | null, contactInfo: string | null, hasPrivateContact: boolean, isFavorited: boolean, favoriteCount: number, isHiddenForCurrentUser: boolean, highlightEntries: Array<{ kind: HighlightKind, text: string }>, links: Array<{ id: string, label: string | null, host: string | null }> | null, sourceSocialMediaAccountProfile: { accountId: string, platform: string, username: string, displayName: string, profileImageUrl: string | null, accountType: string | null, defaultLocation: { placeName: string | null, formattedAddress: string | null, city: string | null, confidence: number | null, matchType: string | null, coordinates: { lat: number, lng: number } } | null } | null, coauthors: Array<{ accountId: string, platform: string, username: string, displayName: string, profileImageUrl: string | null }>, sourcePosts: Array<{ postId: string, isPrimary: boolean, groupingReason: PostGroupingReason | null, extractedEventCount: number | null, title: string | null, postedAt: string | null, sourcePostUrl: string | null, originalPostUrl: string | null, platformPostId: string | null, postType: string | null, account: { accountId: string, platform: string, username: string, displayName: string, profileImageUrl: string | null } | null, coauthors: Array<{ accountId: string, platform: string, username: string, displayName: string, profileImageUrl: string | null }> }>, schedules: Array<{ stage: ScheduleStage, isDisplay: boolean, displayStartDate: string | null, displayEndDate: string | null, displayIsDummy: boolean, id: string, isMainSchedule: boolean, title: string | null, eventStartDate: string, isAddedToCalendar: boolean, eventEndDate: string | null, eventStartTime: string | null, eventEndTime: string | null, timezone: string | null, timezoneStatus: ScheduleTimezoneStatus | null, performers: Array<string> | null, location: string | null, locationKeywords: Array<string> | null, ticketPrice: string | null, applicableDaysOfWeek: Array<DayOfWeek> | null, locationDetails: { placeName: string | null, placeId: string | null, formattedAddress: string | null, timezone: string | null, confidence: number | null, matchType: string | null, coordinates: { lat: number, lng: number } } | null }> } | null };
+export type GetEventBySlugQuery = { eventBySlug: { id: string, eventName: string, slug: string, description: string | null, highlight: string | null, highlightItems: Array<string>, location: string | null, locationKeywords: Array<string> | null, types: Array<EventType> | null, categories: Array<EventCategory> | null, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, videoUrl: string | null, sourcePostUrl: string | null, originalPostUrl: string | null, publishedAt: string | null, hashtags: Array<string> | null, organizerName: string | null, contactInfo: string | null, fromPrice: number | null, hasPrivateContact: boolean, isFavorited: boolean, favoriteCount: number, isHiddenForCurrentUser: boolean, highlightEntries: Array<{ kind: HighlightKind, text: string }>, eventTiers: Array<{ label: string, kind: EventTierKind, audience: EventTierAudience, conditions: string | null, price: number | null, startDate: string | null, endDate: string | null, lowConfidence: boolean }>, links: Array<{ id: string, label: string | null, host: string | null }> | null, sourceSocialMediaAccountProfile: { accountId: string, platform: string, username: string, displayName: string, profileImageUrl: string | null, accountType: string | null, defaultLocation: { placeName: string | null, formattedAddress: string | null, city: string | null, confidence: number | null, matchType: string | null, coordinates: { lat: number, lng: number } } | null } | null, coauthors: Array<{ accountId: string, platform: string, username: string, displayName: string, profileImageUrl: string | null }>, sourcePosts: Array<{ postId: string, isPrimary: boolean, groupingReason: PostGroupingReason | null, extractedEventCount: number | null, title: string | null, postedAt: string | null, sourcePostUrl: string | null, originalPostUrl: string | null, platformPostId: string | null, postType: string | null, account: { accountId: string, platform: string, username: string, displayName: string, profileImageUrl: string | null } | null, coauthors: Array<{ accountId: string, platform: string, username: string, displayName: string, profileImageUrl: string | null }> }>, schedules: Array<{ stage: ScheduleStage, isDisplay: boolean, displayStartDate: string | null, displayEndDate: string | null, displayIsDummy: boolean, datePrecision: DatePrecision, id: string, isMainSchedule: boolean, title: string | null, eventStartDate: string, isAddedToCalendar: boolean, eventEndDate: string | null, eventStartTime: string | null, eventEndTime: string | null, timezone: string | null, timezoneStatus: ScheduleTimezoneStatus | null, performers: Array<string> | null, location: string | null, locationKeywords: Array<string> | null, ticketPrice: string | null, applicableDaysOfWeek: Array<DayOfWeek> | null, locationDetails: { placeName: string | null, placeId: string | null, formattedAddress: string | null, timezone: string | null, confidence: number | null, matchType: string | null, coordinates: { lat: number, lng: number } } | null }> } | null };
 
 export type GetRelatedEventIdsQueryVariables = Exact<{
   eventId: string | number;
@@ -2641,7 +3149,7 @@ export type GetEventForIcsExportQueryVariables = Exact<{
 }>;
 
 
-export type GetEventForIcsExportQuery = { event: { id: string, eventName: string, slug: string, description: string | null, location: string | null, locationKeywords: Array<string> | null, schedules: Array<{ id: string, eventStartDate: string, eventEndDate: string | null, eventStartTime: string | null, eventEndTime: string | null, timezone: string | null, location: string | null, locationKeywords: Array<string> | null, locationDetails: { formattedAddress: string | null } | null }> } | null };
+export type GetEventForIcsExportQuery = { event: { id: string, eventName: string, slug: string, description: string | null, highlight: string | null, organizerName: string | null, location: string | null, schedules: Array<{ id: string, title: string | null, stage: ScheduleStage, eventStartDate: string, eventEndDate: string | null, eventStartTime: string | null, eventEndTime: string | null, timezone: string | null, timezoneStatus: ScheduleTimezoneStatus | null, datePrecision: DatePrecision, displayIsDummy: boolean, performers: Array<string> | null, ticketPrice: string | null, applicableDaysOfWeek: Array<DayOfWeek> | null, location: string | null, locationDetails: { formattedAddress: string | null } | null }> } | null };
 
 export type GetEventsForCalendarQueryVariables = Exact<{
   limit?: number | null | undefined;
@@ -2652,7 +3160,7 @@ export type GetEventsForCalendarQueryVariables = Exact<{
 }>;
 
 
-export type GetEventsForCalendarQuery = { events: { hasMore: boolean, totalCount: number, items: Array<{ id: string, eventName: string, slug: string, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, location: string | null, locationKeywords: Array<string> | null, types: Array<EventType> | null, categories: Array<EventCategory> | null, isFavorited: boolean, favoriteCount: number, schedules: Array<{ stage: ScheduleStage, isDisplay: boolean, displayStartDate: string | null, displayEndDate: string | null, displayIsDummy: boolean, id: string, isMainSchedule: boolean, eventStartDate: string, eventEndDate: string | null, eventStartTime: string | null, eventEndTime: string | null, ticketPrice: string | null, timezone: string | null, timezoneStatus: ScheduleTimezoneStatus | null, applicableDaysOfWeek: Array<DayOfWeek> | null, locationDetails: { coordinates: { lat: number, lng: number } } | null }> }> } };
+export type GetEventsForCalendarQuery = { events: { hasMore: boolean, totalCount: number, items: Array<{ id: string, eventName: string, slug: string, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, location: string | null, locationKeywords: Array<string> | null, types: Array<EventType> | null, categories: Array<EventCategory> | null, isFavorited: boolean, favoriteCount: number, schedules: Array<{ stage: ScheduleStage, isDisplay: boolean, displayStartDate: string | null, displayEndDate: string | null, displayIsDummy: boolean, datePrecision: DatePrecision, id: string, isMainSchedule: boolean, eventStartDate: string, eventEndDate: string | null, eventStartTime: string | null, eventEndTime: string | null, ticketPrice: string | null, timezone: string | null, timezoneStatus: ScheduleTimezoneStatus | null, applicableDaysOfWeek: Array<DayOfWeek> | null, locationDetails: { coordinates: { lat: number, lng: number } } | null }> }> } };
 
 export type GetEventsForMyCalendarQueryVariables = Exact<{
   limit?: number | null | undefined;
@@ -2662,7 +3170,7 @@ export type GetEventsForMyCalendarQueryVariables = Exact<{
 }>;
 
 
-export type GetEventsForMyCalendarQuery = { events: { hasMore: boolean, totalCount: number, items: Array<{ id: string, eventName: string, slug: string, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, location: string | null, locationKeywords: Array<string> | null, types: Array<EventType> | null, categories: Array<EventCategory> | null, isFavorited: boolean, favoriteCount: number, schedules: Array<{ stage: ScheduleStage, isDisplay: boolean, displayStartDate: string | null, displayEndDate: string | null, displayIsDummy: boolean, id: string, isMainSchedule: boolean, eventStartDate: string, eventEndDate: string | null, eventStartTime: string | null, eventEndTime: string | null, ticketPrice: string | null, isAddedToCalendar: boolean, timezone: string | null, timezoneStatus: ScheduleTimezoneStatus | null, applicableDaysOfWeek: Array<DayOfWeek> | null, locationDetails: { coordinates: { lat: number, lng: number } } | null }> }> } };
+export type GetEventsForMyCalendarQuery = { events: { hasMore: boolean, totalCount: number, items: Array<{ id: string, eventName: string, slug: string, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, location: string | null, locationKeywords: Array<string> | null, types: Array<EventType> | null, categories: Array<EventCategory> | null, isFavorited: boolean, favoriteCount: number, schedules: Array<{ stage: ScheduleStage, isDisplay: boolean, displayStartDate: string | null, displayEndDate: string | null, displayIsDummy: boolean, datePrecision: DatePrecision, id: string, isMainSchedule: boolean, eventStartDate: string, eventEndDate: string | null, eventStartTime: string | null, eventEndTime: string | null, ticketPrice: string | null, isAddedToCalendar: boolean, timezone: string | null, timezoneStatus: ScheduleTimezoneStatus | null, applicableDaysOfWeek: Array<DayOfWeek> | null, locationDetails: { coordinates: { lat: number, lng: number } } | null }> }> } };
 
 export type GetArchivedEventsQueryVariables = Exact<{
   limit?: number | null | undefined;
@@ -2671,7 +3179,7 @@ export type GetArchivedEventsQueryVariables = Exact<{
 }>;
 
 
-export type GetArchivedEventsQuery = { events: { hasMore: boolean, totalCount: number, items: Array<{ id: string, slug: string, eventName: string, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, location: string | null, locationKeywords: Array<string> | null, categories: Array<EventCategory> | null, highlight: string | null, types: Array<EventType> | null, deletedAt: string | null, isHiddenForCurrentUser: boolean, isExpiredForCurrentUser: boolean, schedules: Array<{ stage: ScheduleStage, isDisplay: boolean, displayStartDate: string | null, displayEndDate: string | null, displayIsDummy: boolean, isMainSchedule: boolean, eventStartDate: string, ticketPrice: string | null, applicableDaysOfWeek: Array<DayOfWeek> | null }> }> } };
+export type GetArchivedEventsQuery = { events: { hasMore: boolean, totalCount: number, items: Array<{ id: string, slug: string, eventName: string, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, location: string | null, locationKeywords: Array<string> | null, categories: Array<EventCategory> | null, highlight: string | null, types: Array<EventType> | null, deletedAt: string | null, isHiddenForCurrentUser: boolean, isExpiredForCurrentUser: boolean, schedules: Array<{ stage: ScheduleStage, isDisplay: boolean, displayStartDate: string | null, displayEndDate: string | null, displayIsDummy: boolean, datePrecision: DatePrecision, isMainSchedule: boolean, eventStartDate: string, ticketPrice: string | null, applicableDaysOfWeek: Array<DayOfWeek> | null }> }> } };
 
 export type GetMyAiEventFiltersQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -2709,6 +3217,28 @@ export type ResolveOutboundLinkQueryVariables = Exact<{
 
 
 export type ResolveOutboundLinkQuery = { resolveOutboundLink: { outcome: OutboundLinkOutcome, url: string | null, retryAfterSeconds: number | null } };
+
+export type GetViewHistoryQueryVariables = Exact<{
+  historyCursor?: string | null | undefined;
+  limit?: number | null | undefined;
+  timezone?: string | null | undefined;
+}>;
+
+
+export type GetViewHistoryQuery = { events: { hasMore: boolean, items: Array<{ id: string, eventName: string, slug: string, isFavorited: boolean, favoriteCount: number, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, location: string | null, locationKeywords: Array<string> | null, types: Array<EventType> | null, categories: Array<EventCategory> | null, highlight: string | null, lastViewedAt: string | null, schedules: Array<{ stage: ScheduleStage, isDisplay: boolean, displayStartDate: string | null, displayEndDate: string | null, displayIsDummy: boolean, datePrecision: DatePrecision, id: string, isMainSchedule: boolean, eventStartDate: string, eventStartTime: string | null, eventEndDate: string | null, eventEndTime: string | null, ticketPrice: string | null, timezone: string | null, timezoneStatus: ScheduleTimezoneStatus | null, applicableDaysOfWeek: Array<DayOfWeek> | null, locationDetails: { coordinates: { lat: number, lng: number } } | null }> }> } };
+
+export type RecordEventViewMutationVariables = Exact<{
+  eventId: string | number;
+  level: number;
+}>;
+
+
+export type RecordEventViewMutation = { recordEventView: boolean };
+
+export type ClearViewHistoryMutationVariables = Exact<{ [key: string]: never; }>;
+
+
+export type ClearViewHistoryMutation = { clearViewHistory: boolean };
 
 export type JobsFinishedSinceLastOpenedQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -2979,6 +3509,62 @@ export type MyReportsQueryVariables = Exact<{ [key: string]: never; }>;
 
 export type MyReportsQuery = { myReports: Array<{ id: string, reason: ReportReason, status: ReportStatus, createdAt: string, event: { id: string, slug: string, eventName: string, imageUrl: string | null } }> };
 
+export type GetScoutEventIdsQueryVariables = Exact<{
+  limit?: number | null | undefined;
+  query?: EventQueryConditionInput | null | undefined;
+  timezone?: string | null | undefined;
+}>;
+
+
+export type GetScoutEventIdsQuery = { events: { hasMore: boolean, catalogueVersion: string | null, items: Array<{ id: string }> } };
+
+export type GetScoutEventsQueryVariables = Exact<{
+  limit?: number | null | undefined;
+  query?: EventQueryConditionInput | null | undefined;
+  timezone?: string | null | undefined;
+}>;
+
+
+export type GetScoutEventsQuery = { events: { hasMore: boolean, catalogueVersion: string | null, items: Array<{ id: string, eventName: string, slug: string, isFavorited: boolean, favoriteCount: number, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, location: string | null, locationKeywords: Array<string> | null, types: Array<EventType> | null, categories: Array<EventCategory> | null, highlight: string | null, schedules: Array<{ stage: ScheduleStage, isDisplay: boolean, displayStartDate: string | null, displayEndDate: string | null, displayIsDummy: boolean, datePrecision: DatePrecision, id: string, isMainSchedule: boolean, eventStartDate: string, eventStartTime: string | null, eventEndDate: string | null, eventEndTime: string | null, ticketPrice: string | null, timezone: string | null, timezoneStatus: ScheduleTimezoneStatus | null, applicableDaysOfWeek: Array<DayOfWeek> | null, locationDetails: { coordinates: { lat: number, lng: number } } | null }> }> } };
+
+export type ScoutFilterFieldsFragment = { id: string, position: number, types: Array<EventType>, categories: Array<EventCategory>, keyword: string | null, time: ScoutTimeWindow | null, notificationRequested: boolean, createdAt: string, updatedAt: string, location: { kind: ScoutLocationKind, radiusMeters: number, locationPreferenceId: string | null, label: string | null, coordinates: { lat: number, lng: number } | null } | null };
+
+export type GetMyScoutFiltersQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type GetMyScoutFiltersQuery = { myScoutFilters: { limit: number | null, items: Array<{ id: string, position: number, types: Array<EventType>, categories: Array<EventCategory>, keyword: string | null, time: ScoutTimeWindow | null, notificationRequested: boolean, createdAt: string, updatedAt: string, location: { kind: ScoutLocationKind, radiusMeters: number, locationPreferenceId: string | null, label: string | null, coordinates: { lat: number, lng: number } | null } | null }> } };
+
+export type CreateScoutFilterMutationVariables = Exact<{
+  input: ScoutFilterInput;
+}>;
+
+
+export type CreateScoutFilterMutation = { createScoutFilter: { id: string, position: number, types: Array<EventType>, categories: Array<EventCategory>, keyword: string | null, time: ScoutTimeWindow | null, notificationRequested: boolean, createdAt: string, updatedAt: string, location: { kind: ScoutLocationKind, radiusMeters: number, locationPreferenceId: string | null, label: string | null, coordinates: { lat: number, lng: number } | null } | null } };
+
+export type UpdateScoutFilterMutationVariables = Exact<{
+  id: string | number;
+  input: ScoutFilterInput;
+}>;
+
+
+export type UpdateScoutFilterMutation = { updateScoutFilter: { id: string, position: number, types: Array<EventType>, categories: Array<EventCategory>, keyword: string | null, time: ScoutTimeWindow | null, notificationRequested: boolean, createdAt: string, updatedAt: string, location: { kind: ScoutLocationKind, radiusMeters: number, locationPreferenceId: string | null, label: string | null, coordinates: { lat: number, lng: number } | null } | null } };
+
+export type DeleteScoutFilterMutationVariables = Exact<{
+  id: string | number;
+  action: SoftDeleteAction;
+}>;
+
+
+export type DeleteScoutFilterMutation = { deleteScoutFilter: { interestChange: FeatureInterestChange, filter: { id: string, position: number, types: Array<EventType>, categories: Array<EventCategory>, keyword: string | null, time: ScoutTimeWindow | null, notificationRequested: boolean, createdAt: string, updatedAt: string, location: { kind: ScoutLocationKind, radiusMeters: number, locationPreferenceId: string | null, label: string | null, coordinates: { lat: number, lng: number } | null } | null } } };
+
+export type SetScoutFilterNotificationMutationVariables = Exact<{
+  id: string | number;
+  requested: boolean;
+}>;
+
+
+export type SetScoutFilterNotificationMutation = { setScoutFilterNotification: { interestChange: FeatureInterestChange, filter: { id: string, position: number, types: Array<EventType>, categories: Array<EventCategory>, keyword: string | null, time: ScoutTimeWindow | null, notificationRequested: boolean, createdAt: string, updatedAt: string, location: { kind: ScoutLocationKind, radiusMeters: number, locationPreferenceId: string | null, label: string | null, coordinates: { lat: number, lng: number } | null } | null } } };
+
 export type DeleteApiKeyMutationVariables = Exact<{
   id: string | number;
   action: SoftDeleteAction;
@@ -2992,7 +3578,7 @@ export type UpdateUserSettingsMutationVariables = Exact<{
 }>;
 
 
-export type UpdateUserSettingsMutation = { updateUserSettings: { id: string, hidePastEventsAfterDays: number, pushNotificationsEnabled: boolean, updatedAt: string } };
+export type UpdateUserSettingsMutation = { updateUserSettings: { id: string, hidePastEventsAfterDays: number, pushNotificationsEnabled: boolean, keepViewHistory: boolean, personalizationEnabled: boolean, updatedAt: string } };
 
 export type RegisterFcmTokenMutationVariables = Exact<{
   token: string;
@@ -3004,7 +3590,12 @@ export type RegisterFcmTokenMutation = { registerFcmToken: boolean };
 export type GetMySettingsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type GetMySettingsQuery = { mySettings: { id: string, hidePastEventsAfterDays: number, pushNotificationsEnabled: boolean, createdAt: string, updatedAt: string } };
+export type GetMySettingsQuery = { mySettings: { id: string, hidePastEventsAfterDays: number, pushNotificationsEnabled: boolean, keepViewHistory: boolean, personalizationEnabled: boolean, personalizationAvailable: boolean, createdAt: string, updatedAt: string } };
+
+export type ResetPersonalizationMutationVariables = Exact<{ [key: string]: never; }>;
+
+
+export type ResetPersonalizationMutation = { resetPersonalization: boolean };
 
 export type RemoveSubscriptionMutationVariables = Exact<{
   id: string | number;
@@ -3165,6 +3756,14 @@ export class TypedDocumentString<TResult, TVariables>
     return this.value;
   }
 }
+export const DiscoveryInfoFieldsFragmentDoc = new TypedDocumentString(`
+    fragment DiscoveryInfoFields on DiscoveryInfo {
+  ids
+  generatedAt
+  stale
+  source
+}
+    `, {"fragmentName":"DiscoveryInfoFields"});
 export const JobProgressFieldsFragmentDoc = new TypedDocumentString(`
     fragment JobProgressFields on Job {
   id
@@ -3303,6 +3902,29 @@ export const ApplyReextractionSummaryFieldsFragmentDoc = new TypedDocumentString
   }
 }
     `, {"fragmentName":"ApplyReextractionSummaryFields"});
+export const ScoutFilterFieldsFragmentDoc = new TypedDocumentString(`
+    fragment ScoutFilterFields on ScoutFilter {
+  id
+  position
+  types
+  categories
+  keyword
+  time
+  location {
+    kind
+    radiusMeters
+    locationPreferenceId
+    label
+    coordinates {
+      lat
+      lng
+    }
+  }
+  notificationRequested
+  createdAt
+  updatedAt
+}
+    `, {"fragmentName":"ScoutFilterFields"});
 export const QueryActorRunsDocument = new TypedDocumentString(`
     query queryActorRuns($filters: ActorRunFilters, $first: Int, $after: String) {
   queryActorRuns(filters: $filters, first: $first, after: $after) {
@@ -3500,6 +4122,232 @@ export const useUndoEventMergeMutation = <
       {
     mutationKey: ['UndoEventMerge'],
     mutationFn: (variables?: UndoEventMergeMutationVariables) => fetcher<UndoEventMergeMutation, UndoEventMergeMutationVariables>(client, UndoEventMergeDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+export const ModeratorEventGroupsDocument = new TypedDocumentString(`
+    query ModeratorEventGroups($first: Int, $after: String) {
+  moderatorEventGroups(first: $first, after: $after) {
+    edges {
+      node {
+        id
+        name
+        kind
+        source
+        status
+        needsReview
+        memberCount
+        windowStartDate
+        windowEndDate
+      }
+      cursor
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}
+    `);
+
+export const useModeratorEventGroupsQuery = <
+      TData = ModeratorEventGroupsQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables?: ModeratorEventGroupsQueryVariables,
+      options?: Omit<UseQueryOptions<ModeratorEventGroupsQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<ModeratorEventGroupsQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<ModeratorEventGroupsQuery, TError, TData>(
+      {
+    queryKey: variables === undefined ? ['ModeratorEventGroups'] : ['ModeratorEventGroups', variables],
+    queryFn: fetcher<ModeratorEventGroupsQuery, ModeratorEventGroupsQueryVariables>(client, ModeratorEventGroupsDocument, variables, headers),
+    ...options
+  }
+    )};
+
+export const ModeratorEventGroupDocument = new TypedDocumentString(`
+    query ModeratorEventGroup($id: ID!) {
+  moderatorEventGroup(id: $id) {
+    id
+    name
+    kind
+    source
+    status
+    needsReview
+    memberCount
+    windowStartDate
+    windowEndDate
+    anchorEvent {
+      id
+      slug
+      eventName
+    }
+    members {
+      id
+      slug
+      eventName
+      location
+      schedules {
+        id
+        isMainSchedule
+        eventStartDate
+        eventEndDate
+      }
+    }
+  }
+}
+    `);
+
+export const useModeratorEventGroupQuery = <
+      TData = ModeratorEventGroupQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: ModeratorEventGroupQueryVariables,
+      options?: Omit<UseQueryOptions<ModeratorEventGroupQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<ModeratorEventGroupQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<ModeratorEventGroupQuery, TError, TData>(
+      {
+    queryKey: ['ModeratorEventGroup', variables],
+    queryFn: fetcher<ModeratorEventGroupQuery, ModeratorEventGroupQueryVariables>(client, ModeratorEventGroupDocument, variables, headers),
+    ...options
+  }
+    )};
+
+export const DetachEventFromGroupDocument = new TypedDocumentString(`
+    mutation DetachEventFromGroup($eventId: ID!) {
+  detachEventFromGroup(eventId: $eventId) {
+    id
+    status
+    memberCount
+  }
+}
+    `);
+
+export const useDetachEventFromGroupMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<DetachEventFromGroupMutation, TError, DetachEventFromGroupMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<DetachEventFromGroupMutation, TError, DetachEventFromGroupMutationVariables, TContext>(
+      {
+    mutationKey: ['DetachEventFromGroup'],
+    mutationFn: (variables?: DetachEventFromGroupMutationVariables) => fetcher<DetachEventFromGroupMutation, DetachEventFromGroupMutationVariables>(client, DetachEventFromGroupDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+export const RenameEventGroupDocument = new TypedDocumentString(`
+    mutation RenameEventGroup($id: ID!, $name: String!) {
+  renameEventGroup(id: $id, name: $name) {
+    id
+    name
+  }
+}
+    `);
+
+export const useRenameEventGroupMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<RenameEventGroupMutation, TError, RenameEventGroupMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<RenameEventGroupMutation, TError, RenameEventGroupMutationVariables, TContext>(
+      {
+    mutationKey: ['RenameEventGroup'],
+    mutationFn: (variables?: RenameEventGroupMutationVariables) => fetcher<RenameEventGroupMutation, RenameEventGroupMutationVariables>(client, RenameEventGroupDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+export const ChangeEventGroupKindDocument = new TypedDocumentString(`
+    mutation ChangeEventGroupKind($id: ID!, $kind: EventGroupKind!) {
+  changeEventGroupKind(id: $id, kind: $kind) {
+    id
+    kind
+  }
+}
+    `);
+
+export const useChangeEventGroupKindMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<ChangeEventGroupKindMutation, TError, ChangeEventGroupKindMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<ChangeEventGroupKindMutation, TError, ChangeEventGroupKindMutationVariables, TContext>(
+      {
+    mutationKey: ['ChangeEventGroupKind'],
+    mutationFn: (variables?: ChangeEventGroupKindMutationVariables) => fetcher<ChangeEventGroupKindMutation, ChangeEventGroupKindMutationVariables>(client, ChangeEventGroupKindDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+export const DissolveEventGroupDocument = new TypedDocumentString(`
+    mutation DissolveEventGroup($id: ID!) {
+  dissolveEventGroup(id: $id) {
+    id
+    status
+    memberCount
+  }
+}
+    `);
+
+export const useDissolveEventGroupMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<DissolveEventGroupMutation, TError, DissolveEventGroupMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<DissolveEventGroupMutation, TError, DissolveEventGroupMutationVariables, TContext>(
+      {
+    mutationKey: ['DissolveEventGroup'],
+    mutationFn: (variables?: DissolveEventGroupMutationVariables) => fetcher<DissolveEventGroupMutation, DissolveEventGroupMutationVariables>(client, DissolveEventGroupDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+export const MarkEventGroupReviewedDocument = new TypedDocumentString(`
+    mutation MarkEventGroupReviewed($id: ID!) {
+  markEventGroupReviewed(id: $id) {
+    id
+    needsReview
+  }
+}
+    `);
+
+export const useMarkEventGroupReviewedMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<MarkEventGroupReviewedMutation, TError, MarkEventGroupReviewedMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<MarkEventGroupReviewedMutation, TError, MarkEventGroupReviewedMutationVariables, TContext>(
+      {
+    mutationKey: ['MarkEventGroupReviewed'],
+    mutationFn: (variables?: MarkEventGroupReviewedMutationVariables) => fetcher<MarkEventGroupReviewedMutation, MarkEventGroupReviewedMutationVariables>(client, MarkEventGroupReviewedDocument, variables, headers)(),
     ...options
   }
     )};
@@ -3809,6 +4657,283 @@ export const useMeQuery = <
       {
     queryKey: variables === undefined ? ['me'] : ['me', variables],
     queryFn: fetcher<MeQuery, MeQueryVariables>(client, MeDocument, variables, headers),
+    ...options
+  }
+    )};
+
+export const GetMyFeatureInterestsDocument = new TypedDocumentString(`
+    query getMyFeatureInterests {
+  myFeatureInterests
+}
+    `);
+
+export const useGetMyFeatureInterestsQuery = <
+      TData = GetMyFeatureInterestsQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables?: GetMyFeatureInterestsQueryVariables,
+      options?: Omit<UseQueryOptions<GetMyFeatureInterestsQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<GetMyFeatureInterestsQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<GetMyFeatureInterestsQuery, TError, TData>(
+      {
+    queryKey: variables === undefined ? ['getMyFeatureInterests'] : ['getMyFeatureInterests', variables],
+    queryFn: fetcher<GetMyFeatureInterestsQuery, GetMyFeatureInterestsQueryVariables>(client, GetMyFeatureInterestsDocument, variables, headers),
+    ...options
+  }
+    )};
+
+export const SetFeatureInterestDocument = new TypedDocumentString(`
+    mutation setFeatureInterest($featureId: String!, $interested: Boolean!) {
+  setFeatureInterest(featureId: $featureId, interested: $interested) {
+    featureId
+    interested
+    change
+  }
+}
+    `);
+
+export const useSetFeatureInterestMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<SetFeatureInterestMutation, TError, SetFeatureInterestMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<SetFeatureInterestMutation, TError, SetFeatureInterestMutationVariables, TContext>(
+      {
+    mutationKey: ['setFeatureInterest'],
+    mutationFn: (variables?: SetFeatureInterestMutationVariables) => fetcher<SetFeatureInterestMutation, SetFeatureInterestMutationVariables>(client, SetFeatureInterestDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+export const AcceptConsentDocument = new TypedDocumentString(`
+    mutation acceptConsent($input: AcceptConsentInput!) {
+  acceptConsent(input: $input) {
+    legalVersion
+    termsAccepted
+    personalizationConsented
+  }
+}
+    `);
+
+export const useAcceptConsentMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<AcceptConsentMutation, TError, AcceptConsentMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<AcceptConsentMutation, TError, AcceptConsentMutationVariables, TContext>(
+      {
+    mutationKey: ['acceptConsent'],
+    mutationFn: (variables?: AcceptConsentMutationVariables) => fetcher<AcceptConsentMutation, AcceptConsentMutationVariables>(client, AcceptConsentDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+export const GetMyConsentStatusDocument = new TypedDocumentString(`
+    query getMyConsentStatus {
+  myConsentStatus {
+    legalVersion
+    termsAccepted
+    personalizationConsented
+  }
+}
+    `);
+
+export const useGetMyConsentStatusQuery = <
+      TData = GetMyConsentStatusQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables?: GetMyConsentStatusQueryVariables,
+      options?: Omit<UseQueryOptions<GetMyConsentStatusQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<GetMyConsentStatusQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<GetMyConsentStatusQuery, TError, TData>(
+      {
+    queryKey: variables === undefined ? ['getMyConsentStatus'] : ['getMyConsentStatus', variables],
+    queryFn: fetcher<GetMyConsentStatusQuery, GetMyConsentStatusQueryVariables>(client, GetMyConsentStatusDocument, variables, headers),
+    ...options
+  }
+    )};
+
+export const GetDiscoveryDocument = new TypedDocumentString(`
+    query getDiscovery($input: DiscoveryInput!, $limit: Int, $offset: Int, $timezone: String) {
+  events: discovery(
+    input: $input
+    limit: $limit
+    offset: $offset
+    timezone: $timezone
+  ) {
+    items {
+      id
+      eventName
+      slug
+      isFavorited
+      favoriteCount
+      imageUrl
+      durableImageUrl
+      durableThumbnailUrl
+      location
+      locationKeywords
+      types
+      categories
+      highlight
+      schedules {
+        stage
+        isDisplay
+        displayStartDate
+        displayEndDate
+        displayIsDummy
+        datePrecision
+        id
+        isMainSchedule
+        eventStartDate
+        eventStartTime
+        eventEndDate
+        eventEndTime
+        ticketPrice
+        timezone
+        timezoneStatus
+        applicableDaysOfWeek
+        locationDetails {
+          coordinates {
+            lat
+            lng
+          }
+        }
+      }
+    }
+    hasMore
+    totalCount
+    discovery {
+      ids
+      generatedAt
+      stale
+      source
+    }
+  }
+}
+    `);
+
+export const useGetDiscoveryQuery = <
+      TData = GetDiscoveryQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: GetDiscoveryQueryVariables,
+      options?: Omit<UseQueryOptions<GetDiscoveryQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<GetDiscoveryQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<GetDiscoveryQuery, TError, TData>(
+      {
+    queryKey: ['getDiscovery', variables],
+    queryFn: fetcher<GetDiscoveryQuery, GetDiscoveryQueryVariables>(client, GetDiscoveryDocument, variables, headers),
+    ...options
+  }
+    )};
+
+export const NextDiscoveryBatchDocument = new TypedDocumentString(`
+    mutation nextDiscoveryBatch($list: DiscoveryList!, $timezone: String, $excludeIds: [ID!], $latitude: Float, $longitude: Float) {
+  nextDiscoveryBatch(
+    list: $list
+    timezone: $timezone
+    excludeIds: $excludeIds
+    latitude: $latitude
+    longitude: $longitude
+  )
+}
+    `);
+
+export const useNextDiscoveryBatchMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<NextDiscoveryBatchMutation, TError, NextDiscoveryBatchMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<NextDiscoveryBatchMutation, TError, NextDiscoveryBatchMutationVariables, TContext>(
+      {
+    mutationKey: ['nextDiscoveryBatch'],
+    mutationFn: (variables?: NextDiscoveryBatchMutationVariables) => fetcher<NextDiscoveryBatchMutation, NextDiscoveryBatchMutationVariables>(client, NextDiscoveryBatchDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+export const RefreshDiscoveryBucketDocument = new TypedDocumentString(`
+    mutation refreshDiscoveryBucket($timezone: String, $latitude: Float, $longitude: Float) {
+  refreshDiscoveryBucket(
+    timezone: $timezone
+    latitude: $latitude
+    longitude: $longitude
+  ) {
+    anytime: bucket(list: ANYTIME) {
+      ...DiscoveryInfoFields
+    }
+    today: bucket(list: TODAY) {
+      ...DiscoveryInfoFields
+    }
+    next7: bucket(list: NEXT_7_DAYS) {
+      ...DiscoveryInfoFields
+    }
+  }
+}
+    fragment DiscoveryInfoFields on DiscoveryInfo {
+  ids
+  generatedAt
+  stale
+  source
+}`);
+
+export const useRefreshDiscoveryBucketMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<RefreshDiscoveryBucketMutation, TError, RefreshDiscoveryBucketMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<RefreshDiscoveryBucketMutation, TError, RefreshDiscoveryBucketMutationVariables, TContext>(
+      {
+    mutationKey: ['refreshDiscoveryBucket'],
+    mutationFn: (variables?: RefreshDiscoveryBucketMutationVariables) => fetcher<RefreshDiscoveryBucketMutation, RefreshDiscoveryBucketMutationVariables>(client, RefreshDiscoveryBucketDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+export const SetNotInterestedDocument = new TypedDocumentString(`
+    mutation setNotInterested($eventId: ID!, $value: Boolean!) {
+  setNotInterested(eventId: $eventId, value: $value)
+}
+    `);
+
+export const useSetNotInterestedMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<SetNotInterestedMutation, TError, SetNotInterestedMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<SetNotInterestedMutation, TError, SetNotInterestedMutationVariables, TContext>(
+      {
+    mutationKey: ['setNotInterested'],
+    mutationFn: (variables?: SetNotInterestedMutationVariables) => fetcher<SetNotInterestedMutation, SetNotInterestedMutationVariables>(client, SetNotInterestedDocument, variables, headers)(),
     ...options
   }
     )};
@@ -4280,6 +5405,7 @@ export const GetEventsDocument = new TypedDocumentString(`
         displayStartDate
         displayEndDate
         displayIsDummy
+        datePrecision
         id
         isMainSchedule
         eventStartDate
@@ -4378,6 +5504,17 @@ export const GetEventBySlugDocument = new TypedDocumentString(`
     hashtags
     organizerName
     contactInfo
+    fromPrice
+    eventTiers {
+      label
+      kind
+      audience
+      conditions
+      price
+      startDate
+      endDate
+      lowConfidence
+    }
     hasPrivateContact
     links {
       id
@@ -4445,6 +5582,7 @@ export const GetEventBySlugDocument = new TypedDocumentString(`
       displayStartDate
       displayEndDate
       displayIsDummy
+      datePrecision
       id
       isMainSchedule
       title
@@ -4655,17 +5793,25 @@ export const GetEventForIcsExportDocument = new TypedDocumentString(`
     eventName
     slug
     description
+    highlight
+    organizerName
     location
-    locationKeywords
     schedules {
       id
+      title
+      stage
       eventStartDate
       eventEndDate
       eventStartTime
       eventEndTime
       timezone
+      timezoneStatus
+      datePrecision
+      displayIsDummy
+      performers
+      ticketPrice
+      applicableDaysOfWeek
       location
-      locationKeywords
       locationDetails {
         formattedAddress
       }
@@ -4720,6 +5866,7 @@ export const GetEventsForCalendarDocument = new TypedDocumentString(`
         displayStartDate
         displayEndDate
         displayIsDummy
+        datePrecision
         id
         isMainSchedule
         eventStartDate
@@ -4784,6 +5931,7 @@ export const GetEventsForMyCalendarDocument = new TypedDocumentString(`
         displayStartDate
         displayEndDate
         displayIsDummy
+        datePrecision
         id
         isMainSchedule
         eventStartDate
@@ -4853,6 +6001,7 @@ export const GetArchivedEventsDocument = new TypedDocumentString(`
         displayStartDate
         displayEndDate
         displayIsDummy
+        datePrecision
         isMainSchedule
         eventStartDate
         ticketPrice
@@ -5088,6 +6237,123 @@ export const useResolveOutboundLinkQuery = <
       {
     queryKey: ['ResolveOutboundLink', variables],
     queryFn: fetcher<ResolveOutboundLinkQuery, ResolveOutboundLinkQueryVariables>(client, ResolveOutboundLinkDocument, variables, headers),
+    ...options
+  }
+    )};
+
+export const GetViewHistoryDocument = new TypedDocumentString(`
+    query getViewHistory($historyCursor: String, $limit: Int, $timezone: String) {
+  events(
+    history: true
+    historyCursor: $historyCursor
+    limit: $limit
+    timezone: $timezone
+  ) {
+    items {
+      id
+      eventName
+      slug
+      isFavorited
+      favoriteCount
+      imageUrl
+      durableImageUrl
+      durableThumbnailUrl
+      location
+      locationKeywords
+      types
+      categories
+      highlight
+      lastViewedAt
+      schedules {
+        stage
+        isDisplay
+        displayStartDate
+        displayEndDate
+        displayIsDummy
+        datePrecision
+        id
+        isMainSchedule
+        eventStartDate
+        eventStartTime
+        eventEndDate
+        eventEndTime
+        ticketPrice
+        timezone
+        timezoneStatus
+        applicableDaysOfWeek
+        locationDetails {
+          coordinates {
+            lat
+            lng
+          }
+        }
+      }
+    }
+    hasMore
+  }
+}
+    `);
+
+export const useGetViewHistoryQuery = <
+      TData = GetViewHistoryQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables?: GetViewHistoryQueryVariables,
+      options?: Omit<UseQueryOptions<GetViewHistoryQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<GetViewHistoryQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<GetViewHistoryQuery, TError, TData>(
+      {
+    queryKey: variables === undefined ? ['getViewHistory'] : ['getViewHistory', variables],
+    queryFn: fetcher<GetViewHistoryQuery, GetViewHistoryQueryVariables>(client, GetViewHistoryDocument, variables, headers),
+    ...options
+  }
+    )};
+
+export const RecordEventViewDocument = new TypedDocumentString(`
+    mutation recordEventView($eventId: ID!, $level: Int!) {
+  recordEventView(eventId: $eventId, level: $level)
+}
+    `);
+
+export const useRecordEventViewMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<RecordEventViewMutation, TError, RecordEventViewMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<RecordEventViewMutation, TError, RecordEventViewMutationVariables, TContext>(
+      {
+    mutationKey: ['recordEventView'],
+    mutationFn: (variables?: RecordEventViewMutationVariables) => fetcher<RecordEventViewMutation, RecordEventViewMutationVariables>(client, RecordEventViewDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+export const ClearViewHistoryDocument = new TypedDocumentString(`
+    mutation clearViewHistory {
+  clearViewHistory
+}
+    `);
+
+export const useClearViewHistoryMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<ClearViewHistoryMutation, TError, ClearViewHistoryMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<ClearViewHistoryMutation, TError, ClearViewHistoryMutationVariables, TContext>(
+      {
+    mutationKey: ['clearViewHistory'],
+    mutationFn: (variables?: ClearViewHistoryMutationVariables) => fetcher<ClearViewHistoryMutation, ClearViewHistoryMutationVariables>(client, ClearViewHistoryDocument, variables, headers)(),
     ...options
   }
     )};
@@ -6625,6 +7891,337 @@ export const useMyReportsQuery = <
   }
     )};
 
+export const GetScoutEventIdsDocument = new TypedDocumentString(`
+    query getScoutEventIds($limit: Int, $query: EventQueryConditionInput, $timezone: String) {
+  events(limit: $limit, query: $query, timezone: $timezone) {
+    items {
+      id
+    }
+    hasMore
+    catalogueVersion
+  }
+}
+    `);
+
+export const useGetScoutEventIdsQuery = <
+      TData = GetScoutEventIdsQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables?: GetScoutEventIdsQueryVariables,
+      options?: Omit<UseQueryOptions<GetScoutEventIdsQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<GetScoutEventIdsQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<GetScoutEventIdsQuery, TError, TData>(
+      {
+    queryKey: variables === undefined ? ['getScoutEventIds'] : ['getScoutEventIds', variables],
+    queryFn: fetcher<GetScoutEventIdsQuery, GetScoutEventIdsQueryVariables>(client, GetScoutEventIdsDocument, variables, headers),
+    ...options
+  }
+    )};
+
+export const GetScoutEventsDocument = new TypedDocumentString(`
+    query getScoutEvents($limit: Int, $query: EventQueryConditionInput, $timezone: String) {
+  events(limit: $limit, query: $query, timezone: $timezone) {
+    items {
+      id
+      eventName
+      slug
+      isFavorited
+      favoriteCount
+      imageUrl
+      durableImageUrl
+      durableThumbnailUrl
+      location
+      locationKeywords
+      types
+      categories
+      highlight
+      schedules {
+        stage
+        isDisplay
+        displayStartDate
+        displayEndDate
+        displayIsDummy
+        datePrecision
+        id
+        isMainSchedule
+        eventStartDate
+        eventStartTime
+        eventEndDate
+        eventEndTime
+        ticketPrice
+        timezone
+        timezoneStatus
+        applicableDaysOfWeek
+        locationDetails {
+          coordinates {
+            lat
+            lng
+          }
+        }
+      }
+    }
+    hasMore
+    catalogueVersion
+  }
+}
+    `);
+
+export const useGetScoutEventsQuery = <
+      TData = GetScoutEventsQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables?: GetScoutEventsQueryVariables,
+      options?: Omit<UseQueryOptions<GetScoutEventsQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<GetScoutEventsQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<GetScoutEventsQuery, TError, TData>(
+      {
+    queryKey: variables === undefined ? ['getScoutEvents'] : ['getScoutEvents', variables],
+    queryFn: fetcher<GetScoutEventsQuery, GetScoutEventsQueryVariables>(client, GetScoutEventsDocument, variables, headers),
+    ...options
+  }
+    )};
+
+export const GetMyScoutFiltersDocument = new TypedDocumentString(`
+    query getMyScoutFilters {
+  myScoutFilters {
+    items {
+      ...ScoutFilterFields
+    }
+    limit
+  }
+}
+    fragment ScoutFilterFields on ScoutFilter {
+  id
+  position
+  types
+  categories
+  keyword
+  time
+  location {
+    kind
+    radiusMeters
+    locationPreferenceId
+    label
+    coordinates {
+      lat
+      lng
+    }
+  }
+  notificationRequested
+  createdAt
+  updatedAt
+}`);
+
+export const useGetMyScoutFiltersQuery = <
+      TData = GetMyScoutFiltersQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables?: GetMyScoutFiltersQueryVariables,
+      options?: Omit<UseQueryOptions<GetMyScoutFiltersQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<GetMyScoutFiltersQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<GetMyScoutFiltersQuery, TError, TData>(
+      {
+    queryKey: variables === undefined ? ['getMyScoutFilters'] : ['getMyScoutFilters', variables],
+    queryFn: fetcher<GetMyScoutFiltersQuery, GetMyScoutFiltersQueryVariables>(client, GetMyScoutFiltersDocument, variables, headers),
+    ...options
+  }
+    )};
+
+export const CreateScoutFilterDocument = new TypedDocumentString(`
+    mutation createScoutFilter($input: ScoutFilterInput!) {
+  createScoutFilter(input: $input) {
+    ...ScoutFilterFields
+  }
+}
+    fragment ScoutFilterFields on ScoutFilter {
+  id
+  position
+  types
+  categories
+  keyword
+  time
+  location {
+    kind
+    radiusMeters
+    locationPreferenceId
+    label
+    coordinates {
+      lat
+      lng
+    }
+  }
+  notificationRequested
+  createdAt
+  updatedAt
+}`);
+
+export const useCreateScoutFilterMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<CreateScoutFilterMutation, TError, CreateScoutFilterMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<CreateScoutFilterMutation, TError, CreateScoutFilterMutationVariables, TContext>(
+      {
+    mutationKey: ['createScoutFilter'],
+    mutationFn: (variables?: CreateScoutFilterMutationVariables) => fetcher<CreateScoutFilterMutation, CreateScoutFilterMutationVariables>(client, CreateScoutFilterDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+export const UpdateScoutFilterDocument = new TypedDocumentString(`
+    mutation updateScoutFilter($id: ID!, $input: ScoutFilterInput!) {
+  updateScoutFilter(id: $id, input: $input) {
+    ...ScoutFilterFields
+  }
+}
+    fragment ScoutFilterFields on ScoutFilter {
+  id
+  position
+  types
+  categories
+  keyword
+  time
+  location {
+    kind
+    radiusMeters
+    locationPreferenceId
+    label
+    coordinates {
+      lat
+      lng
+    }
+  }
+  notificationRequested
+  createdAt
+  updatedAt
+}`);
+
+export const useUpdateScoutFilterMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<UpdateScoutFilterMutation, TError, UpdateScoutFilterMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<UpdateScoutFilterMutation, TError, UpdateScoutFilterMutationVariables, TContext>(
+      {
+    mutationKey: ['updateScoutFilter'],
+    mutationFn: (variables?: UpdateScoutFilterMutationVariables) => fetcher<UpdateScoutFilterMutation, UpdateScoutFilterMutationVariables>(client, UpdateScoutFilterDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+export const DeleteScoutFilterDocument = new TypedDocumentString(`
+    mutation deleteScoutFilter($id: ID!, $action: SoftDeleteAction!) {
+  deleteScoutFilter(id: $id, action: $action) {
+    filter {
+      ...ScoutFilterFields
+    }
+    interestChange
+  }
+}
+    fragment ScoutFilterFields on ScoutFilter {
+  id
+  position
+  types
+  categories
+  keyword
+  time
+  location {
+    kind
+    radiusMeters
+    locationPreferenceId
+    label
+    coordinates {
+      lat
+      lng
+    }
+  }
+  notificationRequested
+  createdAt
+  updatedAt
+}`);
+
+export const useDeleteScoutFilterMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<DeleteScoutFilterMutation, TError, DeleteScoutFilterMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<DeleteScoutFilterMutation, TError, DeleteScoutFilterMutationVariables, TContext>(
+      {
+    mutationKey: ['deleteScoutFilter'],
+    mutationFn: (variables?: DeleteScoutFilterMutationVariables) => fetcher<DeleteScoutFilterMutation, DeleteScoutFilterMutationVariables>(client, DeleteScoutFilterDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+export const SetScoutFilterNotificationDocument = new TypedDocumentString(`
+    mutation setScoutFilterNotification($id: ID!, $requested: Boolean!) {
+  setScoutFilterNotification(id: $id, requested: $requested) {
+    filter {
+      ...ScoutFilterFields
+    }
+    interestChange
+  }
+}
+    fragment ScoutFilterFields on ScoutFilter {
+  id
+  position
+  types
+  categories
+  keyword
+  time
+  location {
+    kind
+    radiusMeters
+    locationPreferenceId
+    label
+    coordinates {
+      lat
+      lng
+    }
+  }
+  notificationRequested
+  createdAt
+  updatedAt
+}`);
+
+export const useSetScoutFilterNotificationMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<SetScoutFilterNotificationMutation, TError, SetScoutFilterNotificationMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<SetScoutFilterNotificationMutation, TError, SetScoutFilterNotificationMutationVariables, TContext>(
+      {
+    mutationKey: ['setScoutFilterNotification'],
+    mutationFn: (variables?: SetScoutFilterNotificationMutationVariables) => fetcher<SetScoutFilterNotificationMutation, SetScoutFilterNotificationMutationVariables>(client, SetScoutFilterNotificationDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
 export const DeleteApiKeyDocument = new TypedDocumentString(`
     mutation deleteApiKey($id: ID!, $action: SoftDeleteAction!) {
   deleteApiKey(id: $id, action: $action) {
@@ -6661,6 +8258,8 @@ export const UpdateUserSettingsDocument = new TypedDocumentString(`
     id
     hidePastEventsAfterDays
     pushNotificationsEnabled
+    keepViewHistory
+    personalizationEnabled
     updatedAt
   }
 }
@@ -6712,6 +8311,9 @@ export const GetMySettingsDocument = new TypedDocumentString(`
     id
     hidePastEventsAfterDays
     pushNotificationsEnabled
+    keepViewHistory
+    personalizationEnabled
+    personalizationAvailable
     createdAt
     updatedAt
   }
@@ -6732,6 +8334,29 @@ export const useGetMySettingsQuery = <
       {
     queryKey: variables === undefined ? ['getMySettings'] : ['getMySettings', variables],
     queryFn: fetcher<GetMySettingsQuery, GetMySettingsQueryVariables>(client, GetMySettingsDocument, variables, headers),
+    ...options
+  }
+    )};
+
+export const ResetPersonalizationDocument = new TypedDocumentString(`
+    mutation resetPersonalization {
+  resetPersonalization
+}
+    `);
+
+export const useResetPersonalizationMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<ResetPersonalizationMutation, TError, ResetPersonalizationMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<ResetPersonalizationMutation, TError, ResetPersonalizationMutationVariables, TContext>(
+      {
+    mutationKey: ['resetPersonalization'],
+    mutationFn: (variables?: ResetPersonalizationMutationVariables) => fetcher<ResetPersonalizationMutation, ResetPersonalizationMutationVariables>(client, ResetPersonalizationDocument, variables, headers)(),
     ...options
   }
     )};

@@ -8,6 +8,7 @@ import {
 } from './types.js';
 import { getPlatformSlug } from '../scraper/platform-registry.js';
 import { normalizeOvernightEndDate } from './normalize-overnight-end-date.js';
+import { repairScheduleEndDate } from './repair-schedule-end-date.js';
 import { normalizeExtractedTime } from './normalize-extracted-time.js';
 import { LOCATION_NOT_SPECIFIED } from './unfilled.js';
 import { normalizeLocationKeywords } from './normalize-location-keywords.js';
@@ -76,11 +77,14 @@ export function buildEventInsertValues(
       // Story 11.13 (AD-58 Rule 2): the model's `isMainSchedule` is ignored. `refreshEventDerivedFields` (backend) sets the one main row
       // and `is_display` after the insert, when the schedule ids exist.
       isMainSchedule: false,
+      // Story 11.34: a copy of the message's value, only when present, so the key stays physically absent for a day row and the column default (`day`) fires.
+      ...(s.datePrecision !== undefined ? { datePrecision: s.datePrecision } : {}),
       eventStartDate: s.eventStartDate,
       // An overnight event ("21:00 - 02:00", no end date) is stored with the next day as its end
       // date, the shape the correction validator already requires -- see normalizeOvernightEndDate.
+      // An end date before the start is repaired first (also for a message already queued): see repairScheduleEndDate.
       eventEndDate:
-        normalizeOvernightEndDate(s.eventStartDate, eventStartTime, s.eventEndDate, eventEndTime) || null,
+        normalizeOvernightEndDate(s.eventStartDate, eventStartTime, repairScheduleEndDate(s.eventStartDate, s.eventEndDate), eventEndTime) || null,
       eventStartTime,
       eventEndTime,
       title: s.title || null,

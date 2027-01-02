@@ -13,6 +13,8 @@
 // (`--foreground`, `--accent`, `--background`), the same values LogoMark
 // itself resolves to via Tailwind's `bg-foreground`/`bg-accent` classes.
 //
+// It also writes the browser favicons (`src/app/favicon.ico` and `src/app/icon.svg`).
+//
 // Run manually: `node apps/web/scripts/generate-pwa-icons.mjs`
 
 import { deflateSync } from 'node:zlib';
@@ -22,6 +24,8 @@ import path from 'node:path';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const OUT_DIR = path.join(__dirname, '..', 'public', 'icons');
+// Next.js file convention: `favicon.ico` and `icon.svg` here are linked into every page's `<head>`.
+const APP_DIR = path.join(__dirname, '..', 'src', 'app');
 
 // apps/web/src/app/globals.css light-theme tokens.
 const FOREGROUND = [0x11, 0x18, 0x27]; // #111827
@@ -136,7 +140,7 @@ function fillDiamond(rgba, width, x0, y0, size, color) {
   }
 }
 
-function generateIcon(size) {
+function drawIcon(size, marginRatio = 0.18) {
   const rgba = Buffer.alloc(size * size * 4);
   // Opaque background (Chrome installability prefers a solid, non-transparent
   // icon over a transparent one for the "any" purpose).
@@ -148,7 +152,7 @@ function generateIcon(size) {
   }
 
   // LogoMark's `grid-cols-2 grid-rows-2 gap-[2px]` mark, centered with margin.
-  const margin = Math.round(size * 0.18);
+  const margin = Math.round(size * marginRatio);
   const content = size - margin * 2;
   const gap = Math.max(2, Math.round(size * (2 / 24)));
   const cell = Math.floor((content - gap) / 2);
@@ -165,12 +169,86 @@ function generateIcon(size) {
   fillRoundedSquare(rgba, size, positions[2][0], positions[2][1], cell, FOREGROUND);
   fillRoundedSquare(rgba, size, positions[3][0], positions[3][1], cell, FOREGROUND);
 
-  return encodePng(size, size, rgba);
+  return rgba;
+}
+
+// Browser tabs show the mark at 16-32px, so the favicons use a thinner margin than the PWA icons.
+const FAVICON_MARGIN = 0.08;
+const SUPERSAMPLE = 8;
+
+/** Draws at 8x and box-averages down, so the small favicon sizes are anti-aliased. */
+function drawSmooth(size, marginRatio) {
+  const big = drawIcon(size * SUPERSAMPLE, marginRatio);
+  const out = Buffer.alloc(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      for (let c = 0; c < 4; c++) {
+        let sum = 0;
+        for (let dy = 0; dy < SUPERSAMPLE; dy++) {
+          for (let dx = 0; dx < SUPERSAMPLE; dx++) {
+            sum += big[((y * SUPERSAMPLE + dy) * size * SUPERSAMPLE + x * SUPERSAMPLE + dx) * 4 + c];
+          }
+        }
+        out[(y * size + x) * 4 + c] = Math.round(sum / SUPERSAMPLE ** 2);
+      }
+    }
+  }
+  return out;
+}
+
+/** An ICO container holding one PNG per size. */
+function encodeIco(sizes) {
+  const pngs = sizes.map((size) => encodePng(size, size, drawSmooth(size, FAVICON_MARGIN)));
+  const header = Buffer.alloc(6 + 16 * sizes.length);
+  header.writeUInt16LE(1, 2); // type: icon
+  header.writeUInt16LE(sizes.length, 4);
+  let offset = header.length;
+  sizes.forEach((size, i) => {
+    const entry = 6 + 16 * i;
+    header[entry] = size;
+    header[entry + 1] = size;
+    header.writeUInt16LE(1, entry + 4); // colour planes
+    header.writeUInt16LE(32, entry + 6); // bits per pixel
+    header.writeUInt32LE(pngs[i].length, entry + 8);
+    header.writeUInt32LE(offset, entry + 12);
+    offset += pngs[i].length;
+  });
+  return Buffer.concat([header, ...pngs]);
+}
+
+/** The same mark as a vector, for browsers that prefer an SVG favicon. */
+function faviconSvg() {
+  const size = 100;
+  const margin = size * FAVICON_MARGIN;
+  const gap = size * (2 / 24);
+  const cell = (size - margin * 2 - gap) / 2;
+  const far = margin + cell + gap;
+  const hex = (rgb) => `#${rgb.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+  const n = (v) => Number(v.toFixed(2));
+  const square = (x, y) =>
+    `<rect x="${n(x)}" y="${n(y)}" width="${n(cell)}" height="${n(cell)}" rx="${n(cell * 0.12)}" fill="${hex(FOREGROUND)}"/>`;
+  const cx = far + cell / 2;
+  const cy = margin + cell / 2;
+  const half = (cell * 0.75) / 2;
+  return [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}">`,
+    `  <rect width="${size}" height="${size}" rx="16" fill="${hex(BACKGROUND)}"/>`,
+    `  ${square(margin, margin)}`,
+    `  <path d="M${n(cx)} ${n(cy - half)}L${n(cx + half)} ${n(cy)}L${n(cx)} ${n(cy + half)}L${n(cx - half)} ${n(cy)}Z" fill="${hex(ACCENT)}"/>`,
+    `  ${square(margin, far)}`,
+    `  ${square(far, far)}`,
+    '</svg>',
+    '',
+  ].join('\n');
 }
 
 for (const size of [192, 512]) {
-  const png = generateIcon(size);
+  const png = encodePng(size, size, drawIcon(size));
   const outPath = path.join(OUT_DIR, `icon-${size}.png`);
   writeFileSync(outPath, png);
   console.log(`Wrote ${outPath} (${png.length} bytes)`);
 }
+
+writeFileSync(path.join(APP_DIR, 'favicon.ico'), encodeIco([16, 32, 48]));
+writeFileSync(path.join(APP_DIR, 'icon.svg'), faviconSvg());
+console.log(`Wrote favicon.ico and icon.svg to ${APP_DIR}`);

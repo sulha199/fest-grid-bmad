@@ -18,6 +18,10 @@
       "types": "./dist/events/index.d.ts",
       "default": "./dist/events/index.js"
     },
+    "./port-contract": {
+      "types": "./dist/port-contract/index.d.ts",
+      "default": "./dist/port-contract/index.js"
+    },
     "./contact": {
       "types": "./dist/contact/index.d.ts",
       "default": "./dist/contact/index.js"
@@ -29,6 +33,10 @@
     "./user-locations": {
       "types": "./dist/user-locations/index.d.ts",
       "default": "./dist/user-locations/index.js"
+    },
+    "./consent": {
+      "types": "./dist/consent/index.d.ts",
+      "default": "./dist/consent/index.js"
     },
     "./user-settings": {
       "types": "./dist/user-settings/index.d.ts",
@@ -77,6 +85,14 @@
     "./jobs": {
       "types": "./dist/jobs/index.d.ts",
       "default": "./dist/jobs/index.js"
+    },
+    "./discovery": {
+      "types": "./dist/discovery/index.d.ts",
+      "default": "./dist/discovery/index.js"
+    },
+    "./scout": {
+      "types": "./dist/scout/index.d.ts",
+      "default": "./dist/scout/index.js"
     }
   },
   "scripts": {

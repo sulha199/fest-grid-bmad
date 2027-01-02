@@ -43,6 +43,8 @@ test('scanStubRepeats integration tests', async (t) => {
     longitude?: number;
     time?: string;
     detailLevel?: 'stub' | 'full';
+    precision?: 'day' | 'month';
+    endDate?: string;
   }) {
     const n = ++counter;
     const [post] = await db
@@ -64,6 +66,7 @@ test('scanStubRepeats integration tests', async (t) => {
       latitude: opts.latitude ?? null,
       longitude: opts.longitude ?? null,
       eventStartTime: opts.time ?? null,
+      ...(opts.precision ? { datePrecision: opts.precision, eventEndDate: opts.endDate ?? null } : {}),
     });
     return event;
   }
@@ -164,6 +167,20 @@ test('scanStubRepeats integration tests', async (t) => {
     assert.strictEqual(report.clusters.length, 0);
     assert.strictEqual(report.merged, 0);
     assert.strictEqual(report.nearMisses.length, 3);
+  });
+
+  await t.test('Story 11.33: the pair query joins on precision, so a month row and a day row on one start date are never a candidate pair', async () => {
+    const name = 'Precision Fair ' + suffix;
+    const monthStub = await makeStub({ name, date: '2093-05-01', endDate: '2093-05-31', precision: 'month', ...ARENA });
+    const dayStub = await makeStub({ name, date: '2093-05-01', precision: 'day', ...ARENA });
+    const mixed = await scanStubRepeats(db, { moderatorId: moderator.id, merge: false, onlyEventIds: [monthStub.id, dayStub.id] });
+    assert.strictEqual(mixed.candidatePairs, 0, 'month against day: not paired');
+    assert.deepStrictEqual(mixed.clusters, []);
+    // Positive control: two month stubs of that month ARE a pair (the join is not simply empty for month rows).
+    const monthTwin = await makeStub({ name, date: '2093-05-01', endDate: '2093-05-31', precision: 'month', ...ARENA });
+    const same = await scanStubRepeats(db, { moderatorId: moderator.id, merge: false, onlyEventIds: [monthStub.id, monthTwin.id] });
+    assert.strictEqual(same.candidatePairs, 1);
+    assert.deepStrictEqual(ids(same.clusters[0].losers), [monthTwin.id]);
   });
 
   await t.test('an empty restriction scans nothing', async () => {

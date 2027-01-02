@@ -45,6 +45,11 @@ vi.mock('@/components/providers/auth-session-provider', () => ({
   }),
 }));
 
+const mockRequestLogin = vi.fn((): Promise<boolean> => new Promise<boolean>(() => undefined));
+vi.mock('@/components/providers/login-prompt-provider', () => ({
+  useLoginPrompt: () => ({ requestLogin: mockRequestLogin }),
+}));
+
 vi.mock('@/lib/graphql-client', () => {
   return {
     graphqlClient: {
@@ -256,7 +261,7 @@ afterEach(() => {
   mockAuthLoading = false;
 });
 
-function renderComponent() {
+function renderComponent(props: { withAppHeader?: boolean } = {}) {
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: {
@@ -268,18 +273,29 @@ function renderComponent() {
   return render(
     <QueryClientProvider client={queryClient}>
       <NextIntlClientProvider locale="en" messages={enMessages}>
-        <PostsSelectContent />
+        <PostsSelectContent {...props} />
       </NextIntlClientProvider>
     </QueryClientProvider>
   );
 }
 
 describe('PostsSelectContent integration', () => {
-  it('redirects to login if unauthenticated', async () => {
+  it('draws the app header only as its own page, not as a tab of Account Settings', async () => {
+    renderComponent();
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByTestId('app-header')).not.toBeInTheDocument();
+    cleanup();
+
+    renderComponent({ withAppHeader: true });
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.getByTestId('app-header')).toBeInTheDocument();
+  });
+
+  it('asks signed-out visitors to sign in, without leaving the page', async () => {
     mockSession = null;
     renderComponent();
     await waitFor(() => {
-      expect(mockRouterPush).toHaveBeenCalledWith('/login');
+      expect(mockRequestLogin).toHaveBeenCalled();
     });
   });
 

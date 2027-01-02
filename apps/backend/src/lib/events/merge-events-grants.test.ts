@@ -53,7 +53,8 @@ test('every table mergeEvents writes is named in the documented dedup_review_app
   assert.ok(written.update.has('registrationOptions'), 'the Story 12.1 step is seen by this scan');
 
   // The one undo-only exception: the role never undoes a merge (a moderator does, as the owner role).
-  assert.deepStrictEqual([...tablesWritten(undoBody).delete], ['eventSlugAliases']);
+  // Story 11.35: it also deletes the copied month rows of the journal (`schedules`, owner role, no new grant for `dedup_review_apply`).
+  assert.deepStrictEqual([...tablesWritten(undoBody).delete].sort(), ['eventSlugAliases', 'schedules']);
 });
 
 test('every table refreshEventDerivedFields writes (it runs at the end of mergeEvents) is granted, or named in the owner-run grant paragraph (Story 11.13)', () => {
