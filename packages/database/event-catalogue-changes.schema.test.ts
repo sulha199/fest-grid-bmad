@@ -197,6 +197,8 @@ test('a role with no right on the table can write events, schedules and posts an
     await tx.execute(sql`insert into events (slug, event_name, location) values (${randomUUID()}, ${`${TAG} by role`}, 'Fictional Hall')`);
     await tx.execute(sql`update events set event_name = ${`${TAG} by role 2`} where id = ${eventId}`);
     await tx.execute(sql`update posts set hashtags = array['by-role'] where id = ${postId}`);
+    // Story 18.1: the new trigram index on the performers runs the IMMUTABLE function, which the role holds only through PUBLIC execute
+    await tx.execute(sql`update schedules set title = ${`${TAG} by role title`}, performers = array['By Role Performer'] where id = ${scheduleId}`);
     await expect(tx.transaction(async (inner) => { await inner.execute(sql`insert into event_catalogue_changes (xact_id, n) values (1, 1)`); })).rejects.toSatisfy(
       (error: unknown) => String((error as { cause?: { message?: string } }).cause?.message ?? error).includes('permission denied')
     );

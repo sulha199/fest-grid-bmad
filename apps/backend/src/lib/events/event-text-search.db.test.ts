@@ -31,6 +31,8 @@ const FIXTURES: Record<string, Fixture> = {
 async function withFixtures(t: test.TestContext): Promise<Map<string, string>> {
   await db.delete(events).where(like(events.eventName, `${P}%`));
   const ids = new Map<string, string>();
+  // Registered before the inserts: a failing insert must not leave rows behind (row-count ratchet). Schedules go with their events.
+  t.after(async () => { await db.delete(events).where(like(events.eventName, `${P}%`)); });
   for (const [key, f] of Object.entries(FIXTURES)) {
     const [event] = await db.insert(events).values({ eventName: f.name, location: f.location ?? '', deletedAt: f.deleted ? new Date() : null }).returning();
     ids.set(key, event.id);
@@ -41,7 +43,6 @@ async function withFixtures(t: test.TestContext): Promise<Map<string, string>> {
       });
     }
   }
-  t.after(async () => { await db.delete(events).where(inArray(events.id, [...ids.values()])); });
   return ids;
 }
 
@@ -106,8 +107,9 @@ test('AC 5, 7: parity with the old name, performers and location condition; nega
     const after = await run(ids, leaf(word));
     for (const key of before) assert.ok(after.includes(key), `"${word}": the new leaf lost ${key}`);
   }
-  // The old negated form: with a NULL location the old OR is NULL for that row unless another part is true, and NOT COALESCE(NULL, false) is
-  // TRUE, so the group keeps the row; a row whose OTHER parts match is dropped in both forms. Recorded by running it:
+  // The old negated form: `events.location` is NOT NULL, so "no location" is '' and the old OR is plainly false for that row (its
+  // performers are NULL, `ILIKE` on NULL is NULL, COALESCE turns the group's NULL into false), NOT of it is TRUE and the group keeps the row;
+  // a row whose OTHER parts match is dropped in both forms. Recorded by running it:
   const negOld = await run(ids, { operator: 'not', conditions: [old('Nowhere')] });
   const negNew = await run(ids, { operator: 'not', conditions: [leaf('Nowhere')] });
   assert.ok(negNew.includes('noLocation'), 'the negated new leaf keeps the event with no location');
@@ -126,5 +128,7 @@ test('migration 0121: function is IMMUTABLE, indexes exist with the partial pred
   assert.match(def.idx_schedules_performers_trgm, /schedule_performers_search_text\(performers\)/);
   const trg = (await db.execute(sql`select pg_get_triggerdef(oid) as d from pg_trigger where tgname = 'trg_schedules_catalogue_update'`)) as unknown as Array<{ d: string }>;
   assert.match(trg[0].d, /UPDATE OF [^]*\btitle\b[^]* ON /);
-  assert.match(trg[0].d, /old\.title IS DISTINCT FROM new\.title|OLD\.title|old\.title/i);
+  // `title` is the last member of both tuples of the WHEN clause (OLD side and NEW side)
+  const when = trg[0].d.slice(trg[0].d.search(/\bWHEN\b/i));
+  assert.match(when, /\(old\.[^]*\bold\.title\) IS DISTINCT FROM \(new\.[^]*\bnew\.title\)/i);
 });
