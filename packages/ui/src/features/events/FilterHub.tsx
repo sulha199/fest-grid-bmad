@@ -43,7 +43,7 @@ export interface FilterHubProps extends Omit<LocationRadiusFilterProps, 'labels'
   /** The "clear all" text link after the controls. The discovery panel has its own Reset button next to the search box and turns this off. Default true. */
   showClear?: boolean;
   /**
-   * Optional leading control (the Today / Next 7 days / Anytime temporal toggle) rendered in the first row, beside the location
+   * Optional leading control (the Any / Today / Tomorrow / Weekend / Date temporal toggle) rendered in the first row, beside the location
    * button from `sm` up and above it on a phone.
    */
   leadingControl?: React.ReactNode;

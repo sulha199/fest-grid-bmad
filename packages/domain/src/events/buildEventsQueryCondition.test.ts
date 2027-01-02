@@ -85,11 +85,7 @@ describe('buildEventsQueryCondition', () => {
           { field: 'socialMediaAccountProfileId', operator: 'eq', value: 'acc-123' },
           { field: 'types', operator: 'in', value: ['FESTIVAL'] },
           { field: 'categories', operator: 'in', value: ['MUSIC'] },
-          { operator: 'or', conditions: [
-            { field: 'eventName', operator: 'contains', value: 'jazz' },
-            { field: 'performers', operator: 'contains', value: 'jazz' },
-            { field: 'location', operator: 'contains', value: 'jazz' }
-          ] }
+          { field: 'textSearch', operator: 'contains', value: 'jazz' }
         ]
       });
     });

@@ -2,14 +2,21 @@ import { DiscoveryList } from '@/generated/graphql'
 import { describe, expect, it } from 'vitest'
 import { discoveryListForTemporalFilter, resolveDiscoveryListMode, type DiscoveryModeInputs } from './use-discovery-list-mode'
 
-const none: DiscoveryModeInputs = { q: '', types: [], categories: [], locationFilterActive: false, aiFilter: null, aiExpression: null, temporal: null }
+const none: DiscoveryModeInputs = { q: '', types: [], categories: [], locationFilterActive: false, aiFilter: null, aiExpression: null, temporal: null, todayISO: '2027-01-02', settled: true }
 
 describe('resolveDiscoveryListMode (Story 15.7 AC 4)', () => {
   it.each([
     ['no filter', {}, true, DiscoveryList.Anytime],
     ['whitespace-only search', { q: '   ' }, true, DiscoveryList.Anytime],
     ['time filter TODAY', { temporal: DiscoveryList.Today }, true, DiscoveryList.Today],
-    ['time filter NEXT_7_DAYS', { temporal: DiscoveryList.Next_7Days }, true, DiscoveryList.Next_7Days],
+    // Story 18.2 (AC 10): only Any and Today read a bucket; Tomorrow, Weekend and a date show the date-ordered (filtered) list.
+    ['time filter NEXT_7_DAYS opens as Any (no bucket of its own)', { temporal: 'NEXT_7_DAYS' }, true, DiscoveryList.Anytime],
+    ['time filter TOMORROW', { temporal: 'TOMORROW' }, false, DiscoveryList.Anytime],
+    ['time filter WEEKEND', { temporal: 'WEEKEND' }, false, DiscoveryList.Anytime],
+    ['a date today or later', { temporal: '2027-03-05' }, false, DiscoveryList.Anytime],
+    ['a past date opens as Any', { temporal: '2026-12-31' }, true, DiscoveryList.Anytime],
+    ['an impossible date opens as Any', { temporal: '2027-02-30' }, true, DiscoveryList.Anytime],
+    ['a past-looking date while the zone is unsettled is kept as a date', { temporal: '2026-12-31', settled: false }, false, DiscoveryList.Anytime],
     ['legacy or unknown time value', { temporal: 'UPCOMING' }, true, DiscoveryList.Anytime],
     ['search text', { q: 'jazz' }, false, DiscoveryList.Anytime],
     ['a type', { types: ['FESTIVAL'] }, false, DiscoveryList.Anytime],
@@ -24,10 +31,12 @@ describe('resolveDiscoveryListMode (Story 15.7 AC 4)', () => {
 })
 
 describe('discoveryListForTemporalFilter', () => {
-  it('maps null, TODAY and NEXT_7_DAYS', () => {
+  it('maps null and TODAY to their buckets; no other choice reads a bucket', () => {
     expect(discoveryListForTemporalFilter(null)).toBe(DiscoveryList.Anytime)
-    expect(discoveryListForTemporalFilter(DiscoveryList.Today)).toBe(DiscoveryList.Today)
-    expect(discoveryListForTemporalFilter(DiscoveryList.Next_7Days)).toBe(DiscoveryList.Next_7Days)
+    expect(discoveryListForTemporalFilter('TODAY')).toBe(DiscoveryList.Today)
+    for (const value of ['TOMORROW', 'WEEKEND', '2027-03-05'] as const) {
+      expect(discoveryListForTemporalFilter(value)).toBe(DiscoveryList.Anytime)
+    }
   })
 })
 

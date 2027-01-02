@@ -355,7 +355,7 @@ test('search integration: submits DSL payload and renders search empty state', a
   });
 
   // Type in search bar and press Enter
-  const searchInput = screen.getByPlaceholderText('Search by name, performer, or location...');
+  const searchInput = screen.getByPlaceholderText('Search events, schedules, places…');
   fireEvent.change(searchInput, { target: { value: 'Rock' } });
   fireEvent.keyDown(searchInput, { key: 'Enter', code: 'Enter' });
 
@@ -364,14 +364,7 @@ test('search integration: submits DSL payload and renders search empty state', a
     expect(lastQueryVariables.query).toEqual({
       operator: 'and',
       conditions: [
-        {
-          operator: 'or',
-          conditions: [
-            { field: 'eventName', operator: 'contains', value: 'Rock' },
-            { field: 'performers', operator: 'contains', value: 'Rock' },
-            { field: 'location', operator: 'contains', value: 'Rock' },
-          ]
-        }
+        { field: 'textSearch', operator: 'contains', value: 'Rock' }
       ]
     });
   });
@@ -467,7 +460,7 @@ test('filter integration: selections across both facets plus active search combi
     expect(screen.getByText('Test Event 1')).toBeInTheDocument();
   });
 
-  const searchInput = screen.getByPlaceholderText('Search by name, performer, or location...');
+  const searchInput = screen.getByPlaceholderText('Search events, schedules, places…');
   fireEvent.change(searchInput, { target: { value: 'Rock' } });
   fireEvent.keyDown(searchInput, { key: 'Enter', code: 'Enter' });
 
@@ -485,14 +478,7 @@ test('filter integration: selections across both facets plus active search combi
     expect(lastQueryVariables.query).toEqual({
       operator: 'and',
       conditions: [
-        {
-          operator: 'or',
-          conditions: [
-            { field: 'eventName', operator: 'contains', value: 'Rock' },
-            { field: 'performers', operator: 'contains', value: 'Rock' },
-            { field: 'location', operator: 'contains', value: 'Rock' },
-          ]
-        },
+        { field: 'textSearch', operator: 'contains', value: 'Rock' },
         { field: 'types', operator: 'in', value: ['FESTIVAL'] },
         { field: 'categories', operator: 'in', value: ['MUSIC'] }
       ]

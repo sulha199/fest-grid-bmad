@@ -297,15 +297,24 @@ describe('screen reader: event list', () => {
     expect(log.some((p) => p.includes('Month plan') && p.includes('May 1'))).toBe(false);
   });
 
-  it('filters: the time toggle is a named radio group with the chosen segment checked and the others not', async () => {
-    const { container } = render(<TemporalFilterToggle value="TODAY" onChange={vi.fn()} labels={{ anytime: 'Anytime', next7Days: 'Next 7 days', today: 'Today', groupLabel: 'Filter events by time', caption: 'Time' }} />);
+  it('filters: the time toggle is a named radio group with the chosen chip checked and the others not', async () => {
+    const { container } = render(<TemporalFilterToggle value="TODAY" onChange={vi.fn()} todayISO="2027-01-02" labels={{ anytime: 'Any', today: 'Today', tomorrow: 'Tomorrow', weekend: 'Weekend', date: 'Date', dateInputLabel: 'Pick a date', pastDateNotice: 'That date has passed, so all dates are shown.', groupLabel: 'Filter events by time', caption: 'Time' }} />);
     const log = await spoken(container);
     expect(log.some((p) => p.includes('radiogroup') && p.includes('Filter events by time'))).toBe(true);
     expect(log.some((p) => p.includes('radio, Today') && p.includes('checked') && !p.includes('not checked'))).toBe(true);
-    expect(log.some((p) => p.includes('radio, Next 7 days') && p.includes('not checked'))).toBe(true);
-    expect(log.some((p) => p.includes('radio, Anytime') && p.includes('not checked'))).toBe(true);
+    for (const name of ['Any', 'Tomorrow', 'Weekend', 'Date']) {
+      expect(log.some((p) => p.includes(`radio, ${name}`) && p.includes('not checked')), name).toBe(true);
+    }
+    expect(log.some((p) => p.includes('Next 7 days'))).toBe(false);
     // the visible caption is decoration: the group already has its name
     expect(log.some((p) => p === 'Time')).toBe(false);
+  });
+
+  it('filters: a chosen day is spoken in the Date chip name and the date input has its label', async () => {
+    const { container } = render(<TemporalFilterToggle value="2027-03-05" onChange={vi.fn()} todayISO="2027-01-02" labels={{ anytime: 'Any', today: 'Today', tomorrow: 'Tomorrow', weekend: 'Weekend', date: 'Date', dateInputLabel: 'Pick a date', pastDateNotice: 'That date has passed, so all dates are shown.', groupLabel: 'Filter events by time' }} />);
+    const log = await spoken(container);
+    expect(log.some((p) => p.includes('radio, Date: ') && p.includes('checked') && !p.includes('not checked'))).toBe(true);
+    expect(log.some((p) => p.includes('Pick a date'))).toBe(true);
   });
 
   it('filters: the date-range toggles are a named group of pressed or unpressed buttons', async () => {

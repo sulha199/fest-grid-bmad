@@ -20,7 +20,7 @@ test.describe('Search functionality', () => {
 
     // 2. Open the filter drawer (the search box sits in it), type a query and press Enter
     await openFilterDrawer(page);
-    const searchInput = page.getByPlaceholder('Search by name, performer, or location...');
+    const searchInput = page.getByPlaceholder('Search events, schedules, places…');
     await searchInput.fill('Mock Event');
     await searchInput.press('Enter');
 
@@ -40,5 +40,28 @@ test.describe('Search functionality', () => {
     // 6. Verify URL is cleared
     await expect.poll(() => new URL(page.url()).searchParams.has('q')).toBe(false);
     await expect(searchInput).toHaveValue('');
+  });
+
+  // Story 18.2 (AC 3, 4): the seeded "Upcoming Family Workshop 2027" has a second, non-main schedule titled "Parents Networking Session"
+  // with the performer "Community Facilitator Team"; neither text is in the event's own name, location or main schedule.
+  for (const [what, keyword] of [
+    ['a schedule name that is not the main schedule', 'Parents Networking Session'],
+    ['a performer of a schedule that is not the main one', 'Community Facilitator Team'],
+  ] as const) {
+    test(`finds an event by ${what}`, async ({ page }) => {
+      await page.goto(`/en?q=${encodeURIComponent(keyword)}`);
+      await expect(page.locator('article').filter({ hasText: 'Upcoming Family Workshop 2027' }).first()).toBeVisible({ timeout: 15000 });
+      // A card does not say what matched.
+      await expect(page.locator('article').first()).not.toContainText(keyword);
+    });
+  }
+
+  test('the search box reads "Search events, schedules, places…" in English and "Cari acara, jadwal, tempat…" in Indonesian', async ({ page }) => {
+    for (const [locale, placeholder] of [['en', 'Search events, schedules, places…'], ['id', 'Cari acara, jadwal, tempat…']] as const) {
+      await page.goto(`/${locale}`);
+      await page.waitForLoadState('networkidle');
+      await openFilterDrawer(page);
+      await expect(page.getByPlaceholder(placeholder)).toBeVisible();
+    }
   });
 });

@@ -52,6 +52,7 @@ export function EventDiscoveryPanel({
   temporalFilter,
   onTemporalFilterChange,
   temporalFilterLabels,
+  temporalTodayISO,
 }: EventDiscoveryPanelProps) {
   const [activeView, setActiveView] = useQueryState(
     'view',
@@ -214,6 +215,7 @@ export function EventDiscoveryPanel({
                     value={temporalFilter ?? null}
                     onChange={onTemporalFilterChange!}
                     labels={temporalFilterLabels!}
+                    todayISO={temporalTodayISO}
                   />
                 ) : undefined
               }

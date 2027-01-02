@@ -337,13 +337,15 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
     test.describe(`filter drawer (${vpName}, ${theme})`, () => {
       test.use({ viewport });
 
-      test('time toggle: has no axe violations with the three segments visible', async ({ page }) => {
+      test('time toggle: has no axe violations with the five choices visible', async ({ page }) => {
         await useTheme(page, theme);
         await page.goto('/en');
         await expect(page.locator('article').first()).toBeVisible({ timeout: 15000 });
         await openFilterDrawer(page);
         await expect(page.getByRole('radiogroup', { name: 'Filter events by time' })).toBeVisible();
-        await expect(page.getByRole('radio', { name: 'Next 7 days' })).toBeVisible();
+        for (const name of ['Any', 'Today', 'Tomorrow', 'Weekend', 'Date']) await expect(page.getByRole('radio', { name, exact: true })).toBeVisible();
+        await page.getByRole('radio', { name: 'Date', exact: true }).click();
+        await expect(page.getByLabel('Pick a date')).toBeVisible();
         await audit(page, `time toggle ${vpName} ${theme}`);
       });
 

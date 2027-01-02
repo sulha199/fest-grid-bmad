@@ -186,7 +186,7 @@ export function FeedContent() {
           nearby: resolvedNearby,
           filter: aiFilter.activeExpression ? undefined : aiFilter.activeFilter ?? undefined,
           expression: aiFilter.activeExpression ?? undefined,
-          temporalFilter,
+          headerTime: temporalFilter,
           timezone,
         }),
         timezone,

@@ -1,11 +1,13 @@
 import { QueryCondition } from '../query/queryDsl.js';
-import { isValidIanaTimezone } from '../users/validateTimezone.js';
+import { buildNotEndedCondition, formatUtcDate, resolveTodayISO, resolveZonedNowISO } from './zoned-date.js';
 import { compileFilterNodeToQueryCondition } from '../ai-event-filters/compile-filter-node.js';
 import { scopeFilterCondition } from './scope-filter-condition.js';
 import type { FilterNode } from '../ai-event-filters/filter-node.js';
+import { buildHeaderTimeCondition, type HeaderTimeValue } from './header-time.js';
 export type NearbyFilterInput =
   | { locationPreferenceId: string; radiusKm: number }
   | { latitude: number; longitude: number; radiusKm: number };
+export { buildNotEndedCondition, resolveTodayISO, resolveZonedNowISO };
 export enum DateAnchor { TODAY = 'TODAY', THIS_WEEK = 'THIS_WEEK', THIS_MONTH = 'THIS_MONTH' }
 export enum DateOffsetUnit { DAY = 'DAY', WEEK = 'WEEK', MONTH = 'MONTH' }
 export enum DayOfWeek { MON = 'MON', TUE = 'TUE', WED = 'WED', THU = 'THU', FRI = 'FRI', SAT = 'SAT', SUN = 'SUN' }
@@ -110,6 +112,12 @@ export interface BuildEventsQueryConditionInput {
   filter?: EventFilterInput; currentDate?: Date;
   temporalFilter?: TemporalFilter | 'TODAY' | 'UPCOMING' | 'NEXT_7_DAYS' | null;
   /**
+   * Story 18.2 (AD-78): the list header's time choice (Today, Tomorrow, Weekend or one date), separate from
+   * `temporalFilter` so the AI vocabulary and `NEXT_7_DAYS` of older clients keep their meaning. It is ANDed
+   * on like a manual `temporalFilter`; in the flat `filter` branch it replaces `filter.temporalFilter`.
+   */
+  headerTime?: HeaderTimeValue | null;
+  /**
    * DW-074 / Story 11.22: optional IANA timezone of the viewer. It resolves "today" (date
    * boundaries) and the `notEnded` wall-clock `now` (`resolveZonedNowISO`), so both come from the
    * same zone and cannot disagree.
@@ -123,47 +131,7 @@ export interface BuildEventsQueryConditionInput {
    */
   expression?: FilterNode;
 }
-const fmt = (d: Date) => d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
-/**
- * DW-074: computes the zoned Y-M-D "today" as seen in `timezone`, degrading gracefully to the
- * instant's own UTC calendar date (via `fmt`) when `timezone` is absent, invalid, or `Intl` throws
- * -- matching `project-context.md`'s established Intl-degradation convention. Used for
- * date-boundary computation (the resolved `dateRange`/`dayOfWeek` window, and `buildTemporalCondition`'s
- * `today`/`tomorrow`); the `notEnded` clock comes from `resolveZonedNowISO` in the same zone.
- */
-export function resolveTodayISO(instant: Date, timezone?: string | null): string {
-  if (timezone && isValidIanaTimezone(timezone)) {
-    try {
-      // en-CA formats as YYYY-MM-DD, matching `fmt`'s own output shape.
-      return new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(instant);
-    } catch {
-      return fmt(instant);
-    }
-  }
-  return fmt(instant);
-}
-/**
- * Story 11.22 (AC 16, Q2 option A): the viewer's wall-clock instant in `timezone`, as
- * `YYYY-MM-DDTHH:mm:ss` with no offset -- the shape the `notEnded` condition compares against a
- * schedule's local end date + end time. `hourCycle: 'h23'` makes midnight `00`, never `24`.
- * Degrades to the instant's UTC ISO string when the zone is absent, invalid or `Intl` throws, as
- * `resolveTodayISO` does (`notEnded` strips the trailing `Z`).
- */
-export function resolveZonedNowISO(instant: Date, timezone?: string | null): string {
-  if (timezone && isValidIanaTimezone(timezone)) {
-    try {
-      const parts = new Intl.DateTimeFormat('en-CA', {
-        timeZone: timezone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
-        hour: '2-digit', minute: '2-digit', second: '2-digit',
-      }).formatToParts(instant);
-      const v = Object.fromEntries(parts.map((p) => [p.type, p.value]));
-      return `${v.year}-${v.month}-${v.day}T${v.hour}:${v.minute}:${v.second}`;
-    } catch {
-      return instant.toISOString();
-    }
-  }
-  return instant.toISOString();
-}
+const fmt = formatUtcDate;
 function checkOffsetAmountBound(amount: number, unit: 'DAY' | 'WEEK' | 'MONTH', label: string): void {
   const bound = DATE_OFFSET_AMOUNT_BOUNDS[unit];
   if (Math.abs(amount) > bound) {
@@ -261,17 +229,6 @@ export function getDays(fromStr: string, toStr: string, dow: DayOfWeek[]): strin
   return res;
 }
 /**
- * Story 16.4 (G3-5): the one `notEnded` leaf (the viewer's wall clock and day in `timezone`),
- * shared by `buildTemporalCondition` (`TODAY`, `NEXT_7_DAYS`) and the Scout builder.
- */
-export function buildNotEndedCondition(now: Date, timezone?: string | null): QueryCondition {
-  return {
-    field: 'scheduleEndedBoundary',
-    operator: 'notEnded',
-    value: { now: resolveZonedNowISO(now, timezone), today: resolveTodayISO(now, timezone) },
-  };
-}
-/**
  * AD-20 Rules 2-3: translates the temporal filter's committed value into a `QueryCondition`.
  * `UPCOMING` reuses the existing, unmodified `scheduleDateRange`/`overlaps` mechanism (zero new
  * SQL). `TODAY` ANDs that same `overlaps` condition with exactly one new `scheduleEndedBoundary`/
@@ -351,25 +308,17 @@ export function buildCategoriesCondition(categories: string[] | null | undefined
   return undefined;
 }
 
-/** Task 1 leaf builder -- the `filter.keyword` block (hashtag `#`-prefix branch + the 3-way
- * `eventName`/`performers`/`location` OR-contains branch), verbatim. */
+/** Task 1 leaf builder -- the `filter.keyword` block. A `#tag` is a hashtag match; any other keyword is the
+ * one `textSearch` leaf (Story 18.2, FR172): the server matches the event name, performers, location and every
+ * schedule's title and performers (Story 18.1). Shared with `buildSearchCondition`: one copy. */
 export function buildKeywordCondition(keyword: string | null | undefined): QueryCondition | undefined {
-  if (!keyword) return undefined;
-  const trimmed = keyword.trim();
+  const trimmed = (keyword ?? '').trim();
   if (trimmed.startsWith('#')) {
     const tag = trimmed.slice(1).trim().toLowerCase();
     if (tag) return { field: 'hashtags', operator: 'in', value: [tag] };
     return undefined;
-  } else if (trimmed) {
-    return {
-      operator: 'or',
-      conditions: [
-        { field: 'eventName', operator: 'contains', value: trimmed },
-        { field: 'performers', operator: 'contains', value: trimmed },
-        { field: 'location', operator: 'contains', value: trimmed }
-      ]
-    };
   }
+  if (trimmed) return { field: 'textSearch', operator: 'contains', value: trimmed };
   return undefined;
 }
 
@@ -453,30 +402,14 @@ export function buildIsFreeCondition(isFree: boolean | null | undefined): QueryC
   return undefined;
 }
 
-/** The free-text search box: `#tag` is a hashtag match, anything else matches the event name,
- * performers or location. Shared by the plain-search path and the expression path. */
+/** The free-text search box: `#tag` is a hashtag match, anything else is the `textSearch` leaf. Shared by the
+ * plain-search path and the expression path; it is `buildKeywordCondition` (no second copy). */
 export function buildSearchCondition(search: string | null | undefined): QueryCondition | undefined {
-  const trimmed = (search ?? '').trim();
-  if (trimmed.startsWith('#')) {
-    const tag = trimmed.slice(1).trim().toLowerCase();
-    if (tag) return { field: 'hashtags', operator: 'in', value: [tag] };
-    return undefined;
-  }
-  if (trimmed) {
-    return {
-      operator: 'or',
-      conditions: [
-        { field: 'eventName', operator: 'contains', value: trimmed },
-        { field: 'performers', operator: 'contains', value: trimmed },
-        { field: 'location', operator: 'contains', value: trimmed }
-      ]
-    };
-  }
-  return undefined;
+  return buildKeywordCondition(search);
 }
 
 export function buildEventsQueryCondition({
-  search, types, categories, nearby, filter, currentDate, temporalFilter, timezone, expression
+  search, types, categories, nearby, filter, currentDate, temporalFilter, headerTime, timezone, expression
 }: BuildEventsQueryConditionInput): QueryCondition | undefined {
   // Story 9.4a (AC2, Dev Notes decision 2): `expression` replaces `filter`/`types`/`categories`/
   // `nearby` -- while an AI filter is shown, FilterHub hides those controls. Epic 9 review (P13,
@@ -489,6 +422,7 @@ export function buildEventsQueryCondition({
     if (searchCondition) manualConditions.push(searchCondition);
     const manualTemporalCondition = buildTemporalCondition(temporalFilter, currentDate ?? new Date(), timezone);
     if (manualTemporalCondition) manualConditions.push(manualTemporalCondition);
+    if (headerTime) manualConditions.push(buildHeaderTimeCondition(headerTime, currentDate ?? new Date(), timezone));
     if (manualConditions.length === 0) return compiled;
     return scopeFilterCondition(manualConditions, compiled);
   }
@@ -519,7 +453,10 @@ export function buildEventsQueryCondition({
     if (venueTypeCondition) conditions.push(venueTypeCondition);
     const isFreeCondition = buildIsFreeCondition(filter.isFree);
     if (isFreeCondition) conditions.push(isFreeCondition);
-    const filterTemporalCondition = buildTemporalCondition(filter.temporalFilter, now, timezone);
+    // Story 18.2: a set header choice replaces the filter's own temporal value (today's override).
+    const filterTemporalCondition = headerTime
+      ? buildHeaderTimeCondition(headerTime, now, timezone)
+      : buildTemporalCondition(filter.temporalFilter, now, timezone);
     if (filterTemporalCondition) conditions.push(filterTemporalCondition);
   } else {
     const searchCondition = buildSearchCondition(search);
@@ -529,6 +466,7 @@ export function buildEventsQueryCondition({
     if (nearby) conditions.push({ field: 'scheduleCoordinates', operator: 'withinRadius', value: nearby });
     const topLevelTemporalCondition = buildTemporalCondition(temporalFilter, now, timezone);
     if (topLevelTemporalCondition) conditions.push(topLevelTemporalCondition);
+    if (headerTime) conditions.push(buildHeaderTimeCondition(headerTime, now, timezone));
   }
   if (conditions.length === 0) return undefined;
   return { operator: 'and', conditions };

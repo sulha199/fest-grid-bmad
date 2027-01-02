@@ -253,15 +253,24 @@ describe('WCAG automated ratchet', () => {
         unmount();
       }
     });
-    it('time toggle (three radios) and calendar range filter (pressed buttons)', async () => {
-      const toggleLabels = { anytime: 'Anytime', next7Days: 'Next 7 days', today: 'Today', groupLabel: 'Filter events by time', caption: 'Time' };
+    it('time toggle (five radios) and calendar range filter (pressed buttons)', async () => {
+      const toggleLabels = { anytime: 'Any', today: 'Today', tomorrow: 'Tomorrow', weekend: 'Weekend', date: 'Date', dateInputLabel: 'Pick a date', pastDateNotice: 'That date has passed, so all dates are shown.', groupLabel: 'Filter events by time', caption: 'Time' };
       const { container } = render(
         <div>
-          <TemporalFilterToggle value="TODAY" onChange={vi.fn()} labels={toggleLabels} />
+          <TemporalFilterToggle value="TODAY" onChange={vi.fn()} labels={toggleLabels} todayISO="2027-01-02" />
           <CalendarRangeFilterToggle value={{ start: true, end: false }} onChange={vi.fn()} labels={{ groupLabel: 'Filter by date range', startsWeek: 'Starts this week', endsWeek: 'Ends this week', startsDay: 'Starts today', endsDay: 'Ends today' }} />
         </div>,
       );
       await expectNoViolations(container);
+    });
+    it('time toggle with the date input open: a chosen day, and the empty Date choice (light theme)', async () => {
+      const toggleLabels = { anytime: 'Any', today: 'Today', tomorrow: 'Tomorrow', weekend: 'Weekend', date: 'Date', dateInputLabel: 'Pick a date', pastDateNotice: 'That date has passed, so all dates are shown.', groupLabel: 'Filter events by time', caption: 'Time' };
+      for (const value of ['2027-03-05', null] as const) {
+        const { container, unmount } = render(<TemporalFilterToggle value={value} onChange={vi.fn()} labels={toggleLabels} todayISO="2027-01-02" />);
+        if (value === null) fireEvent.click(screen.getByRole('radio', { name: 'Date' }));
+        await expectNoViolations(container);
+        unmount();
+      }
     });
     const dialogLabels = { ...locationProps.labels, caption: 'Location', title: 'Choose event location', allHint: 'Everywhere', currentHint: 'Uses your device position', reset: 'Reset location', close: 'Close' };
     const locationDialogProps = { ...locationProps, isAuthenticated: undefined, labels: undefined };

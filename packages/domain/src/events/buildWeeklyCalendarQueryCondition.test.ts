@@ -36,14 +36,7 @@ describe('buildWeeklyCalendarQueryCondition', () => {
     assert.deepEqual(result, {
       operator: 'and',
       conditions: [
-        {
-          operator: 'or',
-          conditions: [
-            { field: 'eventName', operator: 'contains', value: 'concert' },
-            { field: 'performers', operator: 'contains', value: 'concert' },
-            { field: 'location', operator: 'contains', value: 'concert' },
-          ],
-        },
+        { field: 'textSearch', operator: 'contains', value: 'concert' },
         { field: 'types', operator: 'in', value: ['MUSIC'] },
         {
           field: 'scheduleDateRange',
@@ -66,14 +59,7 @@ describe('buildWeeklyCalendarQueryCondition', () => {
     assert.deepEqual(result, {
       operator: 'and',
       conditions: [
-        {
-          operator: 'or',
-          conditions: [
-            { field: 'eventName', operator: 'contains', value: 'concert' },
-            { field: 'performers', operator: 'contains', value: 'concert' },
-            { field: 'location', operator: 'contains', value: 'concert' },
-          ],
-        },
+        { field: 'textSearch', operator: 'contains', value: 'concert' },
       ],
     });
   });

@@ -5,7 +5,7 @@
 - Epic: 18 (Search and Filter Redesign)
 - Story ID: 18.2 (carries the former Story 18.3)
 - Story key: `18-2-find-an-event-by-a-schedule-name-and-choose-a-day`
-- Status: ready-for-dev
+- Status: review
 - Process tier: Full
 - Slice: C28 (batch `s-C28`). UI story: working branch `claude/s-C28-preview` (`CLAUDE.md` section 7). A pipeline child does not open or merge the code pull request.
 - Depends on: 18.1 **deployed** (AD-77 rule 5). 18.1 is merged (PR 624); the owner or the slice root confirms the API deploy of master with migration 0121 is green **before this story's pull request is merged**.
@@ -53,24 +53,24 @@ From `epics.md` "Story 18.2" (PRD FR171, FR172; AD-77, AD-78, AD-58, AD-71; read
 
 Order matters: Task 1 is done and its tests run **before** Task 3 changes the Scout keyword (AC 12).
 
-- [ ] Task 1: Domain, header time and the moved weekend rule (AC 6 to 9, 12)
-  - [ ] 1.1 New `packages/domain/src/events/header-time.ts`: `HeaderTimeValue`, `parseHeaderTime(raw, todayISO)`, `buildHeaderTimeCondition(value, now, timezone)`; move Scout's weekend builder there (exported), `scout-time-window.ts` imports it. Avoid an import cycle with `buildEventsQueryCondition.ts` (see Dev Notes).
-  - [ ] 1.2 Run the existing Scout tests unedited (`scout-time-window.test.ts`, `build-scout-condition.test.ts` time cases).
-  - [ ] 1.3 `headerTime` input on `buildEventsQueryCondition`, `buildFeedQueryCondition`, `buildAccountEventsQueryCondition` (all three branches); `temporalFilter` keeps the AI vocabulary.
-  - [ ] 1.4 Domain tests, 100% coverage; the no-exact-date test; export through `public-api.test.ts`.
-- [ ] Task 2: Web wiring (AC 6, 7, 10, 14)
-  - [ ] 2.1 `use-temporal-filter.ts`: new values, viewer zone, drop rule, analytics values.
-  - [ ] 2.2 `use-discovery-list-mode.ts`: bucket only for Any and Today.
-  - [ ] 2.3 `home-content.tsx`, `feed-content.tsx`, `favorites-content.tsx`, `account-content.tsx`: pass `headerTime` (keys, `filterKey`, counts).
-- [ ] Task 3: Keyword leaf and Scout (AC 1, 2, 5)
-  - [ ] 3.1 Both keyword builders; update their tests and the AI-filter compile tests.
-  - [ ] 3.2 `SCOUT_CONDITION_FIELDS`, its tests, `public-api.test.ts` count; `EVENT_SEARCH_RULES_VERSION` +1; `catalogue-version.columns.test.ts` (drop `EXTRA_READ_FIELDS`, `textSearch` now comes from the Scout list).
-  - [ ] 3.3 DB-backed test for AC 2.
-- [ ] Task 4: Control and copy (AC 3, 6, 13)
-  - [ ] 4.1 `TemporalFilterToggle` (+ types, `EventDiscoveryPanel.types.ts`, `FilterHub.tsx` comment): five choices, date input, live region.
-  - [ ] 4.2 Locale keys in `en.json` and `id.json`; placeholder in four namespaces.
-  - [ ] 4.3 A11y cases (`packages/ui/src/a11y/`) and e2e (`a11y.spec.ts`, `search.spec.ts`, new time-choice cases); parity manifest update.
-- [ ] Task 5: Docs and closing (AC 5, 15): spine AD-71, AD-77, AD-78 status lines; `CLAUDE.md` section 8 result in Completion Notes; `python3 scripts/story-size-check.py` on this file is already green.
+- [x] Task 1: Domain, header time and the moved weekend rule (AC 6 to 9, 12)
+  - [x] 1.1 New `packages/domain/src/events/header-time.ts`: `HeaderTimeValue`, `parseHeaderTime(raw, todayISO)`, `buildHeaderTimeCondition(value, now, timezone)`; move Scout's weekend builder there (exported), `scout-time-window.ts` imports it. Avoid an import cycle with `buildEventsQueryCondition.ts` (see Dev Notes).
+  - [x] 1.2 Run the existing Scout tests unedited (`scout-time-window.test.ts`, `build-scout-condition.test.ts` time cases).
+  - [x] 1.3 `headerTime` input on `buildEventsQueryCondition`, `buildFeedQueryCondition`, `buildAccountEventsQueryCondition` (all three branches); `temporalFilter` keeps the AI vocabulary.
+  - [x] 1.4 Domain tests, 100% coverage; the no-exact-date test; export through `public-api.test.ts`.
+- [x] Task 2: Web wiring (AC 6, 7, 10, 14)
+  - [x] 2.1 `use-temporal-filter.ts`: new values, viewer zone, drop rule, analytics values.
+  - [x] 2.2 `use-discovery-list-mode.ts`: bucket only for Any and Today.
+  - [x] 2.3 `home-content.tsx`, `feed-content.tsx`, `favorites-content.tsx`, `account-content.tsx`: pass `headerTime` (keys, `filterKey`, counts).
+- [x] Task 3: Keyword leaf and Scout (AC 1, 2, 5)
+  - [x] 3.1 Both keyword builders; update their tests and the AI-filter compile tests.
+  - [x] 3.2 `SCOUT_CONDITION_FIELDS`, its tests, `public-api.test.ts` count; `EVENT_SEARCH_RULES_VERSION` +1; `catalogue-version.columns.test.ts` (drop `EXTRA_READ_FIELDS`, `textSearch` now comes from the Scout list).
+  - [x] 3.3 DB-backed test for AC 2.
+- [x] Task 4: Control and copy (AC 3, 6, 13)
+  - [x] 4.1 `TemporalFilterToggle` (+ types, `EventDiscoveryPanel.types.ts`, `FilterHub.tsx` comment): five choices, date input, live region.
+  - [x] 4.2 Locale keys in `en.json` and `id.json`; placeholder in four namespaces.
+  - [x] 4.3 A11y cases (`packages/ui/src/a11y/`) and e2e (`a11y.spec.ts`, `search.spec.ts`, new `time-choices.spec.ts`) written; parity manifest props updated. **Open, needs a browser (none here):** the e2e runs and the measured `acceptedDeviations` pins; see the record file.
+- [x] Task 5: Docs and closing (AC 5, 15): spine AD-71, AD-77, AD-78 status lines; `CLAUDE.md` section 8 result in Completion Notes; `python3 scripts/story-size-check.py` on this file is already green.
 
 ## Dev Notes
 
@@ -187,11 +187,11 @@ FE-33 (filters apply on change) and FE-36 (URL state) map to the hook; FE-42.3 t
 
 ## Pre-Coding Approval Gate
 
-- [ ] Scope confirmation: keyword leaf, Scout fields and rules version, header time choices (former 18.3); no panel, no chips restyle (18.4)
-- [ ] Architecture and boundary confirmation: pure logic in `packages/domain`, control in `packages/ui`, no backend code, no new dependency
-- [ ] Testing plan confirmation: section below
-- [ ] API deploy of Story 18.1 (migration 0121) confirmed green on production, or the owner accepts merging without it
-- [ ] Human approval state: pending (the decisions file gives no approval of this gate for Story 18.2)
+- [x] Scope confirmation: keyword leaf, Scout fields and rules version, header time choices (former 18.3); no panel, no chips restyle (18.4)
+- [x] Architecture and boundary confirmation: pure logic in `packages/domain`, control in `packages/ui`, no backend code, no new dependency
+- [x] Testing plan confirmation: section below
+- [ ] API deploy of Story 18.1 (migration 0121) confirmed green on production, or the owner accepts merging without it (a condition of the code pull request's merge, checked by the slice root, not of coding)
+- [x] Human approval state: approved by delegate: decider, 2027-01-02 (decisions file, slice C28)
 
 ## Testing Requirements
 
@@ -205,14 +205,14 @@ FE-33 (filters apply on change) and FE-36 (URL state) map to the hook; FE-42.3 t
 
 ## Deliverables Checklist
 
-- [ ] Domain builder, parser, moved weekend rule, tests at 100%
-- [ ] Keyword leaf in both builders; Scout fields; rules version +1
-- [ ] Five-choice control with date input; locale keys; placeholder on four lists
-- [ ] Hook, mode resolver and four pages wired; analytics values
-- [ ] Parity manifest and a11y cases updated; e2e added
-- [ ] Spine AD-71, AD-77, AD-78 status lines updated
-- [ ] `Legal docs: no change` (or the documents updated) recorded
-- [ ] Preview URL from the Vercel status of the pushed `-preview` commit in the pull request notes
+- [x] Domain builder, parser, moved weekend rule, tests at 100%
+- [x] Keyword leaf in both builders; Scout fields; rules version +1
+- [x] Five-choice control with date input; locale keys; placeholder on four lists
+- [x] Hook, mode resolver and four pages wired; analytics values
+- [x] Parity manifest props and a11y cases updated; e2e written (parity pins and e2e runs open: no browser here)
+- [x] Spine AD-71, AD-77, AD-78 status lines updated
+- [x] `Legal docs: no change` (or the documents updated) recorded
+- [ ] Preview URL from the Vercel status of the pushed `-preview` commit in the pull request notes (the slice root opens the pull request)
 
 ## Out of Scope
 
@@ -228,18 +228,42 @@ FE-33 (filters apply on change) and FE-36 (URL state) map to the hook; FE-42.3 t
 
 ## Completion Status
 
-Ready for development. Context analysis completed: Gate 2 run (no split), Gate 1 and 3 from the swept epic readiness report.
+Implemented and in review. All tasks done; open for the reviewer and the owner: the e2e runs, the parity ledger pins, the 320 px and 200% zoom check and the preview URL, none of which can run without a browser (record file).
 
 ## Dev Agent Record
 
 ### Agent Model Used
 
+Claude Sonnet 5.5 (`bmad-dev-story`, pipeline run, slice C28).
+
 ### Debug Log References
+
+`_bmad-output/implementation-artifacts/story-records/18-2-find-an-event-by-a-schedule-name-and-choose-a-day.md`
 
 ### Completion Notes List
 
+- AC 1 to 3, 5 to 12, 14: done and tested. Domain `header-time.ts` (parser, builder, moved weekend rule), `zoned-date.ts` (shared date helpers), one-leaf keyword in both keyword builders, `headerTime` on the three list builders, `SCOUT_CONDITION_FIELDS` 7 names, `EVENT_SEARCH_RULES_VERSION` 1 to 2 (no rules token in `buildScoutListKey`).
+- AC 2 shown by `event-text-search-display-dates.db.test.ts` (keyword finds an event by a registration schedule; Today does not; Tomorrow does). AC 9 walk test in `header-time.test.ts`.
+- AC 13 control: five `RadioGroup` chips in a scrolling box, native date input after the group (not focused), live region, chosen-day text and name. a11y cases added (axe, keyboard, screen reader).
+- Placeholder on all four lists (owner, 2027-01-02). Scout time-window tests passed unedited after Task 1.
+- AC 4 and the `time-choices.spec.ts` e2e are WRITTEN but NOT RUN (no browser in this environment); the 320 px / 200% zoom check and the preview URL are also open. The parity `acceptedDeviations` for the five-chip layout are NOT re-pinned (needs a browser run of `parity:report`); props were updated. The reviewer or the owner must close these before merge.
+- Verification: lint and build exit 0 (`run-check.ts`, unfiltered). Tests: domain (c8 100%, badge current), ui, web, visual-audit and the other packages green under turbo. Backend green with `GEOAPIFY_API_KEY=test-geoapify-key` (as CI sets) except scraper tests that only fail when run by bare `pnpm test` (they passed under turbo). `apps/infrastructure` tests FAIL here (52, CDK Lambda bundling needs `pnpm install` network access; not touched by this story) and must be confirmed in CI.
+- Legal docs: no change (no new data, vendor, cookie, storage key or AI use; the analytics event keeps its name and shape and never carries the date).
+
 ### File List
+
+- `packages/domain/src/events/zoned-date.ts` (new), `header-time.ts` (new), `header-time.test.ts` (new), `header-time-builders.test.ts` (new), `index.ts`, `buildEventsQueryCondition.ts`, `buildFeedQueryCondition.ts`, `buildAccountEventsQueryCondition.ts` and their tests (`buildEventsQueryCondition.test.ts`, `.edge-cases.test.ts`, `buildFeedQueryCondition.test.ts`, `buildAccountEventsQueryCondition.test.ts`, `buildAccountCalendarQueryCondition.test.ts`, `buildWeeklyCalendarQueryCondition.test.ts`)
+- `packages/domain/src/scout/scout-time-window.ts`, `build-scout-condition.ts`, `build-scout-condition.test.ts`; `packages/domain/src/public-api.test.ts`
+- `apps/backend/src/lib/events/catalogue-version.ts`, `catalogue-version.columns.test.ts`, `apps/backend/src/schema/catalogue-version.test.ts`, `event-text-search-display-dates.db.test.ts` (new)
+- `packages/ui/src/features/events/TemporalFilterToggle.tsx`, `.types.ts`, `.test.tsx`, `EventDiscoveryPanel.tsx`, `.types.ts`, `.test.tsx`, `FilterHub.tsx`; `packages/ui/src/a11y/wcag-automated.test.tsx`, `wcag-automated-extended.test.tsx`, `wcag-keyboard.test.tsx`, `wcag-screen-reader.test.tsx`
+- `packages/visual-audit/manifests/event-filter-drawer-prototype-parity.ts`
+- `apps/web/src/features/events/use-temporal-filter.ts`, `.test.ts`; `apps/web/src/features/discovery/use-discovery-list-mode.ts`, `.test.ts`
+- `apps/web/src/app/[locale]/home-content.tsx`, `feed/feed-content.tsx`, `favorites/favorites-content.tsx`, `[platformSlug]/[username]/account-content.tsx`, `home-content.test.tsx`, `page.test.tsx`
+- `apps/web/locales/en.json`, `id.json`; `apps/web/e2e/search.spec.ts`, `a11y.spec.ts`, `time-choices.spec.ts` (new)
+- `_bmad-output/planning-artifacts/festgrid-architecture-spine.md` (AD-71, AD-77, AD-78 status lines)
+- `_bmad-output/implementation-artifacts/story-records/18-2-find-an-event-by-a-schedule-name-and-choose-a-day.md` (new), this story file, `sprint-status.yaml`
 
 ## Change Log
 
 - 2027-01-02: Story 18.2 created (`bmad-create-story`), status ready-for-dev.
+- 2027-01-02: Implemented by `bmad-dev-story`: domain header time and one-leaf keyword, Scout fields and rules version 2, five-choice control with date input, web hook and list mode, locales, tests; status review. Open items (no browser): e2e runs, parity ledger pins, 320 px check, preview URL.

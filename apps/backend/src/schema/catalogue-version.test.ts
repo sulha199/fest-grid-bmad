@@ -7,6 +7,7 @@ import { eq, inArray, like, sql } from 'drizzle-orm';
 import { users, events, schedules } from '@festgrid/database';
 import { resolvers } from './resolvers.js';
 import { db, enableQueryDebug, resetExecutedQueryCount, getExecutedQueryCount, setSqlCaptureSink } from '../db/client.js';
+import { EVENT_SEARCH_RULES_VERSION } from '../lib/events/catalogue-version.js';
 import { snapshotUserSettingsUserIds, deleteUserSettingsCreatedSince } from '../lib/test-support/user-settings-cleanup.js';
 
 // Story 16.3 (AC 3, AD-71 rule 7): `EventConnection.catalogueVersion` on the real test database, through the Yoga harness.
@@ -28,7 +29,7 @@ const PREFIX = 'catalogue-version-16-3 ';
 const WINDOW = { field: 'scheduleDateRange', operator: 'overlaps', value: { from: '2037-03-12', to: '2037-03-13' } };
 const LIST = (extra: string) => `query($q: EventQueryConditionInput) { events(query: $q, limit: 5) { items { id } hasMore ${extra} } }`;
 const WINDOWED = (extra: string) => `query($q: EventQueryConditionInput) { events(query: $q, limit: 5, perDayLimit: 3) { items { id } ${extra} } }`;
-const VERSION_PATTERN = /^1:\d+$/;
+const VERSION_PATTERN = new RegExp(`^${EVENT_SEARCH_RULES_VERSION}:\\d+$`);
 
 test('Query.events catalogueVersion (Story 16.3)', async (t) => {
   const settingsBefore = await snapshotUserSettingsUserIds();

@@ -1,35 +1,10 @@
 // Story 16.4 (AC 4; scout-shared-contracts.md 6.2): the condition of each Scout time window. `TODAY` and
-// `NEXT_7_DAYS` are the existing `buildTemporalCondition`, unchanged; `THIS_WEEKEND` and `THIS_MONTH` are
-// built here. Every day and the `notEnded` clock come from the viewer's zone, never from the UTC date.
+// `NEXT_7_DAYS` are the existing `buildTemporalCondition`, unchanged; `THIS_MONTH` is built here (`THIS_WEEKEND` is `buildThisWeekendCondition` of `events/header-time.ts`, Story 18.2). Every day and the `notEnded` clock come from the viewer's zone, never from the UTC date.
 import type { QueryCondition } from '../query/queryDsl.js';
 import { buildNotEndedCondition, buildTemporalCondition, resolveTodayISO } from '../events/buildEventsQueryCondition.js';
-
-const DAY_MS = 86_400_000;
+import { buildThisWeekendCondition } from '../events/header-time.js';
 
 const toISODate = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
-
-/**
- * `THIS_WEEKEND`: from the later of today and Saturday to Sunday of the Monday-based week of today
- * (on a Sunday `from` equals `to`).
- */
-function buildThisWeekendCondition(now: Date, timezone: string): QueryCondition {
-  const today = resolveTodayISO(now, timezone);
-  const todayMs = Date.parse(`${today}T00:00:00Z`);
-  const daysSinceMonday = (new Date(todayMs).getUTCDay() + 6) % 7;
-  const saturdayMs = todayMs + (5 - daysSinceMonday) * DAY_MS;
-  const sundayMs = todayMs + (6 - daysSinceMonday) * DAY_MS;
-  return {
-    operator: 'and',
-    conditions: [
-      {
-        field: 'scheduleDateRange',
-        operator: 'overlaps',
-        value: { from: toISODate(Math.max(todayMs, saturdayMs)), to: toISODate(sundayMs) },
-      },
-      buildNotEndedCondition(now, timezone),
-    ],
-  };
-}
 
 /**
  * `THIS_MONTH`: the first to the last day of the viewer's month. `pastCutoff` hides rows that ended

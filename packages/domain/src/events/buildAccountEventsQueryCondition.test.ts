@@ -39,14 +39,7 @@ describe('buildAccountEventsQueryCondition', () => {
       operator: 'and',
       conditions: [
         { field: 'socialMediaAccountProfileId', operator: 'in', value: ['acc-uuid-1'] },
-        {
-          operator: 'or',
-          conditions: [
-            { field: 'eventName', operator: 'contains', value: 'jazz' },
-            { field: 'performers', operator: 'contains', value: 'jazz' },
-            { field: 'location', operator: 'contains', value: 'jazz' },
-          ],
-        },
+        { field: 'textSearch', operator: 'contains', value: 'jazz' },
       ],
     });
   });

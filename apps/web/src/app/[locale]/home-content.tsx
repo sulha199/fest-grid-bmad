@@ -234,10 +234,10 @@ export function HomeContent() {
     queryKey: ['events', { q, types, categories, nearby: resolvedNearby, aiFilter: aiFilter.activeFilter, aiExpression: aiFilter.activeExpression, temporalFilter, timezone }, pagination.resetToken],
     queryFn: async ({ pageParam }) => {
       const condition = aiFilter.activeExpression
-        ? buildEventsQueryCondition({ expression: aiFilter.activeExpression, search: q, temporalFilter, timezone })
+        ? buildEventsQueryCondition({ expression: aiFilter.activeExpression, search: q, headerTime: temporalFilter, timezone })
         : aiFilter.activeFilter
-          ? buildEventsQueryCondition({ filter: { ...aiFilter.activeFilter, temporalFilter: temporalFilter ?? aiFilter.activeFilter.temporalFilter }, timezone })
-          : buildEventsQueryCondition({ search: q, types, categories, nearby: resolvedNearby, temporalFilter, timezone });
+          ? buildEventsQueryCondition({ filter: aiFilter.activeFilter, headerTime: temporalFilter, timezone })
+          : buildEventsQueryCondition({ search: q, types, categories, nearby: resolvedNearby, headerTime: temporalFilter, timezone });
       return graphqlClient.request<GetEventsQuery>(GetEventsDocument, {
         limit: 10,
         offset: pageParam as number,

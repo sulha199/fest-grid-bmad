@@ -67,11 +67,13 @@ export interface EventDiscoveryPanelProps extends Omit<FilterHubProps, 'labels' 
     /** Spoken after the filter bar's label while a filter is active, e.g. "2 filters active"; the coral badge shows the bare number. */
     activeFilters?: (count: number) => string;
   };
-  // Temporal filter (Story 0.i5d, AC6) -- card view only. Optional: this story wires it into
-  // Discovery's card view, Feed, Favorites and the account page pass these (Story 11.22, through
-  // `useTemporalFilter`); widget embeds do not, so the dropdown simply doesn't render for those
+  // Temporal filter (Story 0.i5d, AC6; Story 18.2: Any, Today, Tomorrow, Weekend, Date) -- card view only. Optional: Discovery's
+  // card view, Feed, Favorites and the account page pass these (through `useTemporalFilter`); widget embeds do not, so the
+  // control simply doesn't render for those
   // callers rather than requiring every existing consumer to adopt it.
   temporalFilter?: TemporalFilterValue;
   onTemporalFilterChange?: (value: TemporalFilterValue) => void;
   temporalFilterLabels?: TemporalFilterToggleLabels;
+  /** Story 18.2: the viewer's today (`yyyy-mm-dd`), the `min` of the Date choice; without it the scoped timezone decides. */
+  temporalTodayISO?: string;
 }

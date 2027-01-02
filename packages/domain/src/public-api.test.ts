@@ -50,7 +50,8 @@ test('./scout is declared in package.json exports, points at dist/scout/index.js
     assert.equal(typeof scout[name], 'function', name);
   }
   assert.equal(typeof scout.ScoutFilterCapReachedError, 'function');
-  assert.equal(scout.SCOUT_CONDITION_FIELDS.length, 9);
+  assert.equal(scout.SCOUT_CONDITION_FIELDS.length, 7);
+  assert.equal(typeof (await import(pathToFileURL(join(srcDir, 'events', 'index.ts')).href)).buildHeaderTimeCondition, 'function');
   // The barrel re-exports every constant of config.ts, and every runtime export of the other Story 16.4
   // modules, not a sample: a dropped `export` line shows up here.
   const config = await import(pathToFileURL(join(srcDir, 'scout', 'config.ts')).href);

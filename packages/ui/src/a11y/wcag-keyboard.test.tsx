@@ -93,6 +93,8 @@ const detailProps = {
   onAddToCalendar: vi.fn(), isAddedToCalendar: false, onCorrectData: vi.fn(), onReport: vi.fn(),
 } as unknown as DetailProps;
 
+const TIME_LABELS = { anytime: 'Any', today: 'Today', tomorrow: 'Tomorrow', weekend: 'Weekend', date: 'Date', dateInputLabel: 'Pick a date', pastDateNotice: 'That date has passed, so all dates are shown.', groupLabel: 'Filter events by time' };
+
 describe('keyboard: navbar', () => {
   it('Tab reaches every destination, then the profile control, in reading order', async () => {
     const user = userEvent.setup();
@@ -308,40 +310,58 @@ describe('keyboard: event list', () => {
     expect(onChange).toHaveBeenCalledWith('');
   });
 
-  it('time toggle: one tab stop on the chosen segment, arrows move the choice and commit it, Tab leaves the group', async () => {
+  it('time toggle: one tab stop on the chosen chip, arrows move the choice and commit it, Tab leaves the group', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
     render(
       <div>
-        <TemporalFilterToggle value="NEXT_7_DAYS" onChange={onChange} labels={{ anytime: 'Anytime', next7Days: 'Next 7 days', today: 'Today', groupLabel: 'Filter events by time' }} />
+        <TemporalFilterToggle value="TOMORROW" onChange={onChange} labels={TIME_LABELS} todayISO="2027-01-02" />
         <button type="button">after</button>
       </div>,
     );
     await user.tab();
-    expect(screen.getByRole('radio', { name: 'Next 7 days' })).toHaveFocus();
+    expect(screen.getByRole('radio', { name: 'Tomorrow' })).toHaveFocus();
     // Radix focuses the next radio a tick after the key goes down and checks it only while the arrow key is still held,
     // so the key is held until the move is done (a real key press lasts longer than a tick; user-event's default releases at once).
     await user.keyboard('{ArrowLeft>}');
     await vi.waitFor(() => expect(screen.getByRole('radio', { name: 'Today' })).toHaveFocus());
     await vi.waitFor(() => expect(onChange).toHaveBeenLastCalledWith('TODAY'));
     await user.keyboard('{/ArrowLeft}');
-    await user.keyboard('{ArrowRight>}');
-    await vi.waitFor(() => expect(screen.getByRole('radio', { name: 'Next 7 days' })).toHaveFocus());
-    await user.keyboard('{/ArrowRight}{ArrowRight>}');
-    await vi.waitFor(() => expect(screen.getByRole('radio', { name: 'Anytime' })).toHaveFocus());
+    await user.keyboard('{ArrowLeft>}');
+    await vi.waitFor(() => expect(screen.getByRole('radio', { name: 'Any' })).toHaveFocus());
     await vi.waitFor(() => expect(onChange).toHaveBeenLastCalledWith(null));
-    await user.keyboard('{/ArrowRight}');
+    await user.keyboard('{/ArrowLeft}');
     await user.tab();
     expect(screen.getByRole('button', { name: 'after' })).toHaveFocus();
   });
 
-  it('time toggle: Space chooses the focused segment', async () => {
+  it('time toggle: Space chooses the focused chip', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
-    render(<TemporalFilterToggle value={null} onChange={onChange} labels={{ anytime: 'Anytime', next7Days: 'Next 7 days', today: 'Today', groupLabel: 'Filter events by time' }} />);
+    render(<TemporalFilterToggle value={null} onChange={onChange} labels={TIME_LABELS} todayISO="2027-01-02" />);
     screen.getByRole('radio', { name: 'Today' }).focus();
     await user.keyboard(' ');
     expect(onChange).toHaveBeenLastCalledWith('TODAY');
+  });
+
+  it('time toggle: choosing Date opens the date input without moving focus, and Tab goes from the group to the input, then on', async () => {
+    const user = userEvent.setup();
+    render(
+      <div>
+        <TemporalFilterToggle value={null} onChange={vi.fn()} labels={TIME_LABELS} todayISO="2027-01-02" />
+        <button type="button">after</button>
+      </div>,
+    );
+    const dateChip = screen.getByRole('radio', { name: 'Date' });
+    dateChip.focus();
+    await user.keyboard(' ');
+    const input = screen.getByLabelText('Pick a date');
+    expect(input).not.toHaveFocus();
+    expect(dateChip).toHaveFocus();
+    await user.tab();
+    expect(input).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'after' })).toHaveFocus();
   });
 
   it('calendar range filter: Space and Enter toggle each pressed button', async () => {

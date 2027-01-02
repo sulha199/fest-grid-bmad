@@ -158,7 +158,7 @@ export default function AccountContent({ platformSlug, profile }: AccountContent
           types,
           categories,
           profileId: profile.id,
-          temporalFilter,
+          headerTime: temporalFilter,
           timezone,
         }),
         timezone,

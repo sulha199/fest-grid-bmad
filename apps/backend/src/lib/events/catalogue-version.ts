@@ -12,7 +12,7 @@ import type { DbExecutor } from './set-event-primary-post.js';
  *
  * Two things move the version, and both must be kept in step with the list:
  *   1. `EVENT_SEARCH_RULES_VERSION` rises by 1 in every change that alters which events a list matches or their order WITHOUT a
- *      data change (Stories 13.2 and 13.4 are the known ones).
+ *      data change (Stories 13.2 and 13.4 are the known ones; Story 18.2 made it 2 when the keyword became the one `textSearch` leaf and `SCOUT_CONDITION_FIELDS` changed).
  *   2. `CATALOGUE_CHANGE_COLUMNS` and the triggers: a change that makes the list read a NEW column extends this list and the three
  *      UPDATE triggers in a new migration. `catalogue-version.columns.test.ts` fails when the list reads a column that is missing
  *      here, and when the triggers in the database differ from this list.
@@ -20,7 +20,7 @@ import type { DbExecutor } from './set-event-primary-post.js';
  * Backend only (it reads the database), so it is not in `packages/domain`. `xact_id` is never read into JavaScript: a bigint would lose
  * precision past 2^53, so the application only runs the sum and the fold in SQL.
  */
-export const EVENT_SEARCH_RULES_VERSION = 1;
+export const EVENT_SEARCH_RULES_VERSION = 2;
 
 /**
  * AD-71 rule 5: the columns whose real change moves the catalogue version. Database column names, written ONCE here. The three UPDATE

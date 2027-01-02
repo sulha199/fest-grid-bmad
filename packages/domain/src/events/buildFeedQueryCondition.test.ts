@@ -37,14 +37,7 @@ describe('buildFeedQueryCondition', () => {
       operator: 'and',
       conditions: [
         { field: 'isFromSubscribedAccount', operator: 'eq', value: true },
-        {
-          operator: 'or',
-          conditions: [
-            { field: 'eventName', operator: 'contains', value: 'jazz' },
-            { field: 'performers', operator: 'contains', value: 'jazz' },
-            { field: 'location', operator: 'contains', value: 'jazz' },
-          ],
-        },
+        { field: 'textSearch', operator: 'contains', value: 'jazz' },
       ],
     });
   });
@@ -96,14 +89,7 @@ describe('buildFeedQueryCondition', () => {
       conditions: [
         { field: 'isFromSubscribedAccount', operator: 'eq', value: true },
         { field: 'socialMediaAccountProfileId', operator: 'in', value: ['sub-uuid-1'] },
-        {
-          operator: 'or',
-          conditions: [
-            { field: 'eventName', operator: 'contains', value: 'jazz' },
-            { field: 'performers', operator: 'contains', value: 'jazz' },
-            { field: 'location', operator: 'contains', value: 'jazz' },
-          ],
-        },
+        { field: 'textSearch', operator: 'contains', value: 'jazz' },
       ],
     });
   });
@@ -156,14 +142,7 @@ describe('buildFeedQueryCondition', () => {
       operator: 'and',
       conditions: [
         { field: 'isFromSubscribedAccount', operator: 'eq', value: true },
-        {
-          operator: 'or',
-          conditions: [
-            { field: 'eventName', operator: 'contains', value: 'jazz' },
-            { field: 'performers', operator: 'contains', value: 'jazz' },
-            { field: 'location', operator: 'contains', value: 'jazz' },
-          ],
-        },
+        { field: 'textSearch', operator: 'contains', value: 'jazz' },
         { field: 'types', operator: 'in', value: ['FESTIVAL'] },
         { field: 'scheduleCoordinates', operator: 'withinRadius', value: { latitude: -6.2, longitude: 106.8, radiusKm: 8 } },
       ],

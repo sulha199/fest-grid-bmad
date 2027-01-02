@@ -34,7 +34,7 @@ import { useRouter } from "@/i18n/navigation"
 import { useSearchParams } from "next/navigation"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
 import { useRequireSession } from "@/features/auth/use-require-session"
-import { buildEventsQueryCondition, EventFilterInput, NearbyFilterInput, DayOfWeek as DomainDayOfWeek } from "@festgrid/domain/events"
+import { buildEventsQueryCondition, EventFilterInput, NearbyFilterInput, DayOfWeek as DomainDayOfWeek, type HeaderTimeValue } from "@festgrid/domain/events"
 import type { FilterNode } from "@festgrid/domain/ai-event-filters"
 import { useAIFilter } from "@/features/events/use-ai-filter"
 import { useTemporalFilter } from "@/features/events/use-temporal-filter"
@@ -64,15 +64,15 @@ function buildFavoritesQueryCondition(
   categories: string[],
   filter?: EventFilterInput | null,
   nearby?: NearbyFilterInput,
-  temporalFilter?: "TODAY" | "NEXT_7_DAYS" | null,
+  headerTime?: HeaderTimeValue | null,
   expression?: FilterNode | null,
   timezone?: string | null
 ): EventQueryConditionInput {
   const dynamicQuery = (expression
-    ? buildEventsQueryCondition({ expression, search: q, temporalFilter, timezone })
+    ? buildEventsQueryCondition({ expression, search: q, headerTime, timezone })
     : filter
-      ? buildEventsQueryCondition({ filter: { ...filter, temporalFilter: temporalFilter ?? filter.temporalFilter }, timezone })
-      : buildEventsQueryCondition({ search: q, types, categories, nearby, temporalFilter, timezone })) as
+      ? buildEventsQueryCondition({ filter, headerTime, timezone })
+      : buildEventsQueryCondition({ search: q, types, categories, nearby, headerTime, timezone })) as
     | EventQueryConditionInput
     | undefined
 
@@ -283,10 +283,10 @@ export function FavoritesContent() {
       }]
 
       const filterCondition = (aiFilter.activeExpression
-        ? buildEventsQueryCondition({ expression: aiFilter.activeExpression, search: q, temporalFilter, timezone })
+        ? buildEventsQueryCondition({ expression: aiFilter.activeExpression, search: q, headerTime: temporalFilter, timezone })
         : aiFilter.activeFilter
-          ? buildEventsQueryCondition({ filter: { ...aiFilter.activeFilter, temporalFilter: temporalFilter ?? aiFilter.activeFilter.temporalFilter }, timezone })
-          : buildEventsQueryCondition({ search: q, types, categories, nearby: resolvedNearby, temporalFilter, timezone })) as
+          ? buildEventsQueryCondition({ filter: aiFilter.activeFilter, headerTime: temporalFilter, timezone })
+          : buildEventsQueryCondition({ search: q, types, categories, nearby: resolvedNearby, headerTime: temporalFilter, timezone })) as
         | EventQueryConditionInput
         | undefined
 

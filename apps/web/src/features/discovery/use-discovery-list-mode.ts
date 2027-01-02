@@ -2,21 +2,18 @@
 
 import { useQueryState, parseAsString, parseAsArrayOf } from "nuqs"
 import { DiscoveryList } from "@/generated/graphql"
-import type { TemporalFilterValue } from "@/features/events/use-temporal-filter"
+import { useViewerToday, resolveTemporalUrlValue, type TemporalFilterValue } from "@/features/events/use-temporal-filter"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
 import { useViewerLocationStore } from "@/lib/state/viewer-location-store"
 import { isNearbyFilterActive } from "@/features/events/nearby-filter-active"
 
-/** The temporal filter (`null` = Anytime) as the Discovery list it reads (Story 15.7 AC 3), never by an implicit cast. */
+/**
+ * The time choice (`null` = Any) as the Discovery bucket it reads (Story 15.7 AC 3; Story 18.2 AC 10), never by an implicit cast. Only Any
+ * and Today read a bucket; Tomorrow, Weekend and a date are not buckets (the page shows the date-ordered list, see `isDiscoveryList`).
+ * The server still builds the Next 7 days bucket for older clients, but no web value asks for it.
+ */
 export function discoveryListForTemporalFilter(temporalFilter: TemporalFilterValue | null): DiscoveryList {
-  switch (temporalFilter) {
-    case "TODAY":
-      return DiscoveryList.Today
-    case "NEXT_7_DAYS":
-      return DiscoveryList.Next_7Days
-    default:
-      return DiscoveryList.Anytime
-  }
+  return temporalFilter === "TODAY" ? DiscoveryList.Today : DiscoveryList.Anytime
 }
 
 export interface DiscoveryModeInputs {
@@ -30,25 +27,30 @@ export interface DiscoveryModeInputs {
   locationFilterActive: boolean
   aiFilter: string | null
   aiExpression: string | null
-  /** The raw `temporal` URL value; anything but TODAY and NEXT_7_DAYS is Anytime. */
+  /**
+   * The raw `temporal` URL value. Only TODAY reads a bucket; TOMORROW, WEEKEND and a well-formed date take the filtered list; anything else
+   * (including NEXT_7_DAYS) is Any. `todayISO` and `settled` decide whether a date is still valid, as the time hook does.
+   */
   temporal: string | null
+  todayISO: string
+  settled: boolean
 }
 
 /**
- * True only with no search text, no type, no category, no location filter and no AI filter; the time filter is allowed and chooses the
+ * True only with no search text, no type, no category, no location filter, no AI filter and no Tomorrow, Weekend or date choice; Any and Today are allowed and choose the
  * list. Reads known URL keys only (never "any key": the query string is a shared namespace, see `frontend-ui.md` "Explicit Query
  * Parameter Validation").
  */
 export function resolveDiscoveryListMode(inputs: DiscoveryModeInputs): { isDiscoveryList: boolean; list: DiscoveryList } {
+  const temporal = resolveTemporalUrlValue(inputs.temporal, inputs.todayISO, inputs.settled).value
   const isDiscoveryList =
+    (temporal === null || temporal === "TODAY") &&
     inputs.q.trim() === "" &&
     inputs.types.length === 0 &&
     inputs.categories.length === 0 &&
     !inputs.locationFilterActive &&
     !inputs.aiFilter &&
     !inputs.aiExpression
-  const temporal: TemporalFilterValue | null =
-    inputs.temporal === "TODAY" || inputs.temporal === "NEXT_7_DAYS" ? inputs.temporal : null
   return { isDiscoveryList, list: discoveryListForTemporalFilter(temporal) }
 }
 
@@ -61,8 +63,9 @@ export function useDiscoveryListMode(): { isDiscoveryList: boolean; list: Discov
   const [aiFilter] = useQueryState("ai_filter", parseAsString)
   const [aiExpression] = useQueryState("ai_expression", parseAsString)
   const [temporal] = useQueryState("temporal", parseAsString)
+  const { todayISO, settled } = useViewerToday()
   const { session } = useAuthSession()
   const hasCoordinate = useViewerLocationStore((state) => state.coordinate !== null)
   const locationFilterActive = isNearbyFilterActive({ signedIn: !!session, nearby, hasCoordinate })
-  return resolveDiscoveryListMode({ q, types, categories, locationFilterActive, aiFilter, aiExpression, temporal })
+  return resolveDiscoveryListMode({ q, types, categories, locationFilterActive, aiFilter, aiExpression, temporal, todayISO, settled })
 }

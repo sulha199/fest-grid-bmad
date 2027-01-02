@@ -94,3 +94,4 @@ export * from './match-types.js';
 export * from './match-signals.js';
 export * from './event-group-types.js';
 export * from './event-group-config.js';
+export * from './header-time.js';

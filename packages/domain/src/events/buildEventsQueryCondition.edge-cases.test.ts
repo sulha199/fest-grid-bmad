@@ -58,6 +58,17 @@ describe('buildKeywordCondition', () => {
 
   it('returns undefined for a whitespace-only keyword', () => {
     assert.equal(buildKeywordCondition('   '), undefined);
+    assert.equal(buildKeywordCondition(undefined), undefined);
+    assert.equal(buildKeywordCondition(''), undefined);
+  });
+
+  it('is the single textSearch leaf with the trimmed keyword, and the same as buildSearchCondition (Story 18.2, AC 1)', () => {
+    assert.deepEqual(buildKeywordCondition('jazz'), { field: 'textSearch', operator: 'contains', value: 'jazz' });
+    assert.deepEqual(buildKeywordCondition('  jazz night '), { field: 'textSearch', operator: 'contains', value: 'jazz night' });
+    assert.deepEqual(buildKeywordCondition(' #Tag '), { field: 'hashtags', operator: 'in', value: ['tag'] });
+    for (const text of ['jazz', '  jazz night ', '#Tag', '#', '   ', '']) {
+      assert.deepEqual(buildSearchCondition(text), buildKeywordCondition(text), JSON.stringify(text));
+    }
   });
 });
 
@@ -76,20 +87,13 @@ describe('buildLocationCondition', () => {
 });
 
 describe('buildSearchCondition', () => {
-  it('is a hashtag match for #tag, an OR of name/performers/location for text, and nothing otherwise', () => {
+  it('is a hashtag match for #tag, the one textSearch leaf for text, and nothing otherwise', () => {
     assert.deepEqual(buildSearchCondition(' #Jazz '), { field: 'hashtags', operator: 'in', value: ['jazz'] });
     assert.equal(buildSearchCondition('#'), undefined);
     assert.equal(buildSearchCondition('  #  '), undefined);
     assert.equal(buildSearchCondition('   '), undefined);
     assert.equal(buildSearchCondition(undefined), undefined);
-    assert.deepEqual(buildSearchCondition('jazz'), {
-      operator: 'or',
-      conditions: [
-        { field: 'eventName', operator: 'contains', value: 'jazz' },
-        { field: 'performers', operator: 'contains', value: 'jazz' },
-        { field: 'location', operator: 'contains', value: 'jazz' },
-      ],
-    });
+    assert.deepEqual(buildSearchCondition('jazz'), { field: 'textSearch', operator: 'contains', value: 'jazz' });
   });
 });
 

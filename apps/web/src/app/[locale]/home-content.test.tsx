@@ -426,14 +426,14 @@ describe('HomeContent - Story 0.i5d (temporal filter)', () => {
     expect(serialized).not.toContain('scheduleEndedBoundary');
   });
 
-  it('fires temporal_filter_changed with the correct payload for TODAY, NEXT_7_DAYS and "ALL" (Story 11.22)', async () => {
+  it('fires temporal_filter_changed with the correct payload for TODAY, TOMORROW, WEEKEND and "ALL" (Story 18.2)', async () => {
     renderWithProviders();
 
     await waitFor(() => {
       expect(screen.getByText('Event Home 1')).toBeInTheDocument();
     });
 
-    const choose = async (_from: string, optionName: string) => {
+    const choose = async (optionName: string) => {
       openFilterDrawer();
       const group = await screen.findByRole('radiogroup', { name: 'Filter events by time' });
       await act(async () => {
@@ -441,15 +441,19 @@ describe('HomeContent - Story 0.i5d (temporal filter)', () => {
       });
     };
 
-    await choose('Anytime', 'Today');
+    await choose('Today');
     expect(mockPosthogCapture).toHaveBeenCalledWith('temporal_filter_changed', { value: 'TODAY' });
 
     mockPosthogCapture.mockClear();
-    await choose('Today', 'Next 7 days');
-    expect(mockPosthogCapture).toHaveBeenCalledWith('temporal_filter_changed', { value: 'NEXT_7_DAYS' });
+    await choose('Tomorrow');
+    expect(mockPosthogCapture).toHaveBeenCalledWith('temporal_filter_changed', { value: 'TOMORROW' });
 
     mockPosthogCapture.mockClear();
-    await choose('Next 7 days', 'Anytime');
+    await choose('Weekend');
+    expect(mockPosthogCapture).toHaveBeenCalledWith('temporal_filter_changed', { value: 'WEEKEND' });
+
+    mockPosthogCapture.mockClear();
+    await choose('Any');
     expect(mockPosthogCapture).toHaveBeenCalledWith('temporal_filter_changed', { value: 'ALL' });
   });
 
@@ -463,7 +467,7 @@ describe('HomeContent - Story 0.i5d (temporal filter)', () => {
     expect(keys[0][1].timezone).toBe(sent);
   });
 
-  it('sends the viewer timezone as a variable and builds NEXT_7_DAYS from it (Story 11.22)', async () => {
+  it('sends the viewer timezone as a variable and builds TOMORROW from it, inside a one-child or (Story 18.2)', async () => {
     renderWithProviders();
     await waitFor(() => {
       expect(screen.getByText('Event Home 1')).toBeInTheDocument();
@@ -472,20 +476,35 @@ describe('HomeContent - Story 0.i5d (temporal filter)', () => {
 
     mockRequestSpy.mockClear();
     await act(async () => {
-      (global as any).__setNuqsValue('temporal', 'NEXT_7_DAYS');
+      (global as any).__setNuqsValue('temporal', 'TOMORROW');
     });
     await waitFor(() => {
       expect(mockRequestSpy).toHaveBeenCalled();
     });
     const { query, timezone } = mockRequestSpy.mock.calls[0][1];
     expect(timezone).toEqual(expect.any(String));
-    const serialized = JSON.stringify(query);
-    expect(serialized).toContain('scheduleEndedBoundary');
-    // The window is seven calendar days: from today to today + 6.
-    const range = JSON.stringify(query).match(/"from":"(\d{4}-\d{2}-\d{2})","to":"(\d{4}-\d{2}-\d{2})"/);
-    expect(range).not.toBeNull();
-    const days = (new Date(range![2] + 'T00:00:00Z').getTime() - new Date(range![1] + 'T00:00:00Z').getTime()) / 86_400_000;
-    expect(days).toBe(6);
+    // The header value is a one-child `or` around one day, so the list keeps its default order (AC 9).
+    const group = query.conditions.find((c: any) => c.operator === 'or');
+    expect(group.conditions).toHaveLength(1);
+    const { from, to } = group.conditions[0].value;
+    expect(from).toBe(to);
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    expect((new Date(from + 'T00:00:00Z').getTime() - new Date(today + 'T00:00:00Z').getTime()) / 86_400_000).toBe(1);
+  });
+
+  it('opens an old ?temporal=NEXT_7_DAYS link as Any (Story 18.2, AC 7)', async () => {
+    renderWithProviders();
+    await waitFor(() => {
+      expect(screen.getByText('Event Home 1')).toBeInTheDocument();
+    });
+    mockRequestSpy.mockClear();
+    await act(async () => {
+      (global as any).__setNuqsValue('temporal', 'NEXT_7_DAYS');
+    });
+    // Any is the same list as before: no new request narrows it by time, whether or not one is sent.
+    for (const call of mockRequestSpy.mock.calls) {
+      expect(JSON.stringify(call[1].query ?? null)).not.toContain('scheduleEndedBoundary');
+    }
   });
 
   it('keeps no private copy of the temporal URL state or its analytics event (AC 7)', () => {

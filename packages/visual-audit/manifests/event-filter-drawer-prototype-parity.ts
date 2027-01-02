@@ -72,7 +72,13 @@ const PROPS: Record<string, unknown> = {
   isAuthenticated: true,
   savedLocations: SAVED_LOCATIONS,
   temporalFilter: null,
-  temporalFilterLabels: { today: 'Hari ini', next7Days: '7 hari', anytime: 'Semua', groupLabel: 'Filter acara menurut waktu', caption: 'Waktu' },
+  // Story 18.2 (AC 6): five choices (Any, Today, Tomorrow, Weekend, Date) against the prototype's three. The anchors below pair live chip n
+  // with prototype segment n; the differences this creates are listed in the ledgers once they are measured in a browser.
+  temporalFilterLabels: {
+    anytime: 'Semua', today: 'Hari ini', tomorrow: 'Besok', weekend: 'Akhir pekan', date: 'Tanggal', dateInputLabel: 'Pilih tanggal',
+    pastDateNotice: 'Tanggal itu sudah lewat, jadi semua tanggal ditampilkan.', groupLabel: 'Filter acara menurut waktu', caption: 'Waktu',
+  },
+  temporalTodayISO: '2027-01-02',
 };
 
 const PROPERTIES = [
@@ -622,7 +628,7 @@ export function buildFilterDrawerParityEntry(frame: DrawerFrame): ManifestEntry 
 
 export const FILTER_DRAWER_FRAMES: DrawerFrame[] = [
   { id: 'mobile-drawer-open', prototype: `${FRAMES_DIR}/grid-filter-drawer-open.html`, searchParams: '', anchors: BASE_ANCHORS, acceptedDeviations: LEDGER_OPEN },
-  { id: 'mobile-category-active', prototype: `${FRAMES_DIR}/grid-filter-category-active.html`, searchParams: 'categories=MUSIC', props: { temporalFilter: 'NEXT_7_DAYS' }, anchors: [...BASE_ANCHORS, ...ACTIVE_ANCHORS], acceptedDeviations: LEDGER_ACTIVE },
+  { id: 'mobile-category-active', prototype: `${FRAMES_DIR}/grid-filter-category-active.html`, searchParams: 'categories=MUSIC', props: { temporalFilter: 'TODAY' }, anchors: [...BASE_ANCHORS, ...ACTIVE_ANCHORS], acceptedDeviations: LEDGER_ACTIVE },
   { id: 'mobile-category-expanded', prototype: `${FRAMES_DIR}/grid-filter-category-expanded.html`, searchParams: 'categories=MUSIC', openAccordion: 'category', anchors: [...BASE_ANCHORS, ...ACTIVE_ANCHORS, ...CHIPS(1, 'category', 11)], acceptedDeviations: LEDGER_CATEGORY_EXPANDED },
   { id: 'mobile-type-expanded', prototype: `${FRAMES_DIR}/grid-filter-type-expanded.html`, searchParams: 'types=CONCERT', openAccordion: 'type', anchors: [...BASE_ANCHORS, ...ACTIVE_ANCHORS, ...CHIPS(2, 'type', 11)], acceptedDeviations: LEDGER_TYPE_EXPANDED },
   { id: 'mobile-location-popup', prototype: `${FRAMES_DIR}/grid-filter-location-popup.html`, searchParams: '', props: { selectedValue: 'loc-1' }, openLocationPopup: true, liveRoot: '[data-testid="location-filter-dialog"]', referenceRoot: '#locationModal > div', anchors: POPUP_ANCHORS, acceptedDeviations: LEDGER_POPUP },

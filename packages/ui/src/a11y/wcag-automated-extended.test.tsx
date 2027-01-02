@@ -81,7 +81,7 @@ const panelProps = {
     { id: 'card', label: 'Card View', content: <div>Card View Content</div> },
     { id: 'calendar', label: 'Calendar View', content: <div>Calendar View Content</div> },
   ],
-  temporalFilter: null, onTemporalFilterChange: vi.fn(), temporalFilterLabels: { anytime: 'Anytime', next7Days: 'Next 7 days', today: 'Today', groupLabel: 'Filter events by time' },
+  temporalFilter: null, onTemporalFilterChange: vi.fn(), temporalFilterLabels: { anytime: 'Any', today: 'Today', tomorrow: 'Tomorrow', weekend: 'Weekend', date: 'Date', dateInputLabel: 'Pick a date', pastDateNotice: 'That date has passed, so all dates are shown.', groupLabel: 'Filter events by time' },
 };
 
 const correctionLabels = {

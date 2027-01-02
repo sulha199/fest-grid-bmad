@@ -22,14 +22,12 @@ export interface ScoutPlaces {
 
 export type ScoutFilterProblem = 'DEVICE_POSITION_MISSING' | 'SAVED_LOCATION_MISSING' | 'NOTHING_TO_MATCH';
 
-/** The nine fields a Scout condition can use (contracts 6.3). Story 16.3's column test compares its columns with this list. */
+/** The seven fields a Scout condition can use (contracts 6.3). Story 16.3's column test compares its columns with this list. */
 export const SCOUT_CONDITION_FIELDS = [
   'types',
   'categories',
   'hashtags',
-  'eventName',
-  'performers',
-  'location',
+  'textSearch',
   'scheduleDateRange',
   'scheduleEndedBoundary',
   'scheduleCoordinates',

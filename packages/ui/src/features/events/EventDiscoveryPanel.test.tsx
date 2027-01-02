@@ -126,9 +126,13 @@ describe('EventDiscoveryPanel', () => {
     temporalFilter: null,
     onTemporalFilterChange: vi.fn(),
     temporalFilterLabels: {
-      anytime: 'Anytime',
-      next7Days: 'Next 7 days',
+      anytime: 'Any',
       today: 'Today',
+      tomorrow: 'Tomorrow',
+      weekend: 'Weekend',
+      date: 'Date',
+      dateInputLabel: 'Pick a date',
+      pastDateNotice: 'That date has passed, so all dates are shown.',
       groupLabel: 'Filter events by time',
     },
   };
@@ -235,12 +239,12 @@ describe('EventDiscoveryPanel', () => {
   });
 
   describe('temporal filter toggle (owner prototype v3, 2026-12-22; replaces the Story 11.22 dropdown)', () => {
-    it('renders the three-way time toggle when currentViewId === "card" (the default), Anytime checked', () => {
+    it('renders the five-way time toggle when currentViewId === "card" (the default), Any checked', () => {
       render(<EventDiscoveryPanel {...defaultProps} />);
       openDrawer();
       const group = screen.getByRole('radiogroup', { name: 'Filter events by time' });
-      expect(within(group).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Today', 'Next 7 days', 'Anytime']);
-      expect(within(group).getByRole('radio', { name: 'Anytime' })).toHaveAttribute('aria-checked', 'true');
+      expect(within(group).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Any', 'Today', 'Tomorrow', 'Weekend', 'Date']);
+      expect(within(group).getByRole('radio', { name: 'Any' })).toHaveAttribute('aria-checked', 'true');
     });
 
     it('puts the toggle first in the drawer\'s filter row, beside the location button from sm up and above the facets', () => {
@@ -260,8 +264,8 @@ describe('EventDiscoveryPanel', () => {
       const onTemporalFilterChange = vi.fn();
       render(<EventDiscoveryPanel {...defaultProps} onTemporalFilterChange={onTemporalFilterChange} />);
       openDrawer();
-      fireEvent.click(screen.getByRole('radio', { name: 'Next 7 days' }));
-      expect(onTemporalFilterChange).toHaveBeenCalledWith('NEXT_7_DAYS');
+      fireEvent.click(screen.getByRole('radio', { name: 'Tomorrow' }));
+      expect(onTemporalFilterChange).toHaveBeenCalledWith('TOMORROW');
     });
 
     it('does not render the time toggle when currentViewId === "calendar"', () => {
@@ -273,7 +277,7 @@ describe('EventDiscoveryPanel', () => {
       expect(screen.queryByRole('radiogroup', { name: 'Filter events by time' })).not.toBeInTheDocument();
     });
 
-    it('counts a chosen time as one active filter, and Reset puts it back to Anytime', () => {
+    it('counts a chosen time as one active filter, and Reset puts it back to Any', () => {
       const onTemporalFilterChange = vi.fn();
       render(
         <EventDiscoveryPanel

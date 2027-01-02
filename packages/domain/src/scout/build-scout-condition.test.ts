@@ -122,14 +122,7 @@ describe('buildScoutCondition (AC 1)', () => {
       tree(build([filter({ keyword })])).conditions[0].conditions[0].conditions;
     assert.deepEqual(group('#Jazz'), [{ field: 'hashtags', operator: 'in', value: ['jazz'] }]);
     assert.deepEqual(group(' 100% '), [buildKeywordCondition('100%')]);
-    assert.deepEqual(group('batik'), [{
-      operator: 'or',
-      conditions: [
-        { field: 'eventName', operator: 'contains', value: 'batik' },
-        { field: 'performers', operator: 'contains', value: 'batik' },
-        { field: 'location', operator: 'contains', value: 'batik' },
-      ],
-    }]);
+    assert.deepEqual(group('batik'), [{ field: 'textSearch', operator: 'contains', value: 'batik' }]);
   });
 
   it('returns null for no filter and for none usable', () => {
@@ -227,9 +220,9 @@ describe('SCOUT_CONDITION_FIELDS (AC 9)', () => {
     location: { kind: 'SAVED_LOCATION', locationPreferenceId: 'loc-home', radiusMeters: 5000 },
   });
 
-  it('lists the nine fields of contracts 6.3', () => {
+  it('lists the seven fields of contracts 6.3', () => {
     assert.deepEqual([...SCOUT_CONDITION_FIELDS].sort(), [
-      'categories', 'eventName', 'hashtags', 'location', 'performers', 'scheduleCoordinates', 'scheduleDateRange', 'scheduleEndedBoundary', 'types',
+      'categories', 'hashtags', 'scheduleCoordinates', 'scheduleDateRange', 'scheduleEndedBoundary', 'textSearch', 'types',
     ]);
   });
 
