@@ -29,7 +29,7 @@ import { buildSameSourcePostGuard } from './same-source-post-guard.js';
 import { neutralMonthRuleData, selectMonthAdmissionRows, type MonthRuleData, type MonthRuleSwitch } from './month-placeholder-admission.js';
 import { getDedupMonthPlaceholderMode, isDedupCoreNameClueOn } from '../../env.js';
 import { dedupPort } from '../ports/dedup.js';
-import { RemotePortError } from '../ports/remote.js';
+import { portCallsAreBudgeted, RemotePortError } from '../ports/remote.js';
 
 type EventRow = typeof events.$inferSelect;
 type ScheduleRow = typeof schedules.$inferSelect;
@@ -239,10 +239,13 @@ export async function findMatchingEventWithClue(
     );
     const todayBest = pickBest(evaluated, 'today');
     match = todayBest ? toMatchResult(todayBest, 'today', scoring) : null;
-    clue = await runCoreNameShadow(context, evaluated, match);
+    // With the clue off the shadow only feeds the log: it must not spend a shared time budget for remote calls.
+    clue = portCallsAreBudgeted() ? neutralClue(match, false) : await runCoreNameShadow(context, evaluated, match);
   }
 
   // Story 11.35: rule M runs after today's decision, in its own nested transaction; with the switch off `match` is returned as it is.
+  // It then only feeds the log, so it is skipped where remote calls share a time budget.
+  if (monthMode === 'off' && portCallsAreBudgeted()) return { match, clue, month: neutralMonthRuleData(monthMode) };
   const month = await runMonthRule(context, evaluated, match, { clueOn, monthMode, scoring });
   return { match: month.match, clue, month: month.data };
 }

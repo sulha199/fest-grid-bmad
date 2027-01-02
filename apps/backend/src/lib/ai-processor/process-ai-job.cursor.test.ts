@@ -5,8 +5,10 @@ import { posts, socialMediaAccountProfiles } from '@festgrid/database';
 import { EXTRACTION_CURSOR_VERSION, type ExtractionCursor, type ProcessingJobMessage } from '@festgrid/domain/posts';
 import { db } from '../../db/client.js';
 import { setSendSqsMessage, sendSqsMessage } from '../aws/send-sqs-message.js';
-import { readExtractionCursor, startExtractionCursor } from '../posts/extraction-cursor-store.js';
+import { advanceExtractionCursor, readExtractionCursor, startExtractionCursor } from '../posts/extraction-cursor-store.js';
+import { setPortInvoker } from '../ports/remote.js';
 import { callGeminiSeam, markPostExtractedSeam, processAiJob, setCallGeminiSeam, setMarkPostExtractedSeam } from './process-ai-job.js';
+import { CHAIN_MAX_RESUME_ATTEMPTS } from './resume-stalled-chains.js';
 
 // AD-46..AD-51 (slice 5): the first request starts a chain, and a step message runs one window of it.
 
@@ -478,6 +480,131 @@ test('stepped extraction: first request and steps (AD-46..AD-51)', async (t) => 
     assert.deepStrictEqual(ingested.map((e) => e.eventName), ['Kept Half'], 'the finished half is ingested, not discarded');
     const r = await row(post.id);
     assert.deepStrictEqual([r.isExtracted, r.extractionPartial], [true, true]);
+  });
+
+  await t.test('PORTS_MODE=remote and no answer: a step consumes no request and no resume attempt, however often it fails', async (t) => {
+    const saved = { mode: process.env.PORTS_MODE, fn: process.env.PORTS_FN };
+    t.after(() => {
+      setPortInvoker(undefined);
+      for (const [key, value] of [['PORTS_MODE', saved.mode], ['PORTS_FN', saved.fn]] as const) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    });
+    process.env.PORTS_MODE = 'remote';
+    process.env.PORTS_FN = 'fictional-worker';
+    let asked = 0;
+    setPortInvoker(async () => {
+      asked++;
+      return { FunctionError: 'Unhandled' };
+    });
+    gemini({ text: roundup([event('Never', '2027-02-01')]) });
+
+    // 1: queued by the resume pass, which counted an attempt. 0: a step of a chain that never stalled.
+    for (const resumeAttempts of [1, 0]) {
+      const post = await makePost(`port-down-${resumeAttempts}`);
+      const cursor = cursorFor(post.id, { resumeAttempts, requestsMade: 2 });
+      await startExtractionCursor(post.id, cursor);
+      asked = 0;
+      await processAiJob(stepMessage(post, cursor));
+
+      const stored = await readExtractionCursor(post.id);
+      assert.ok(stored, 'the chain is kept for the resume pass');
+      assert.deepStrictEqual([stored.requestsMade, stored.resumeAttempts, stored.stepCount], [2, 0, 0]);
+      assert.strictEqual(asked, 1);
+      assert.strictEqual(geminiCalls.length, 0);
+      assert.strictEqual((await row(post.id)).isExtracted, false);
+    }
+  });
+
+  /** Restores the port settings and the invoker when the test ends. */
+  const usePorts = (ctx: test.TestContext) => {
+    const saved = { mode: process.env.PORTS_MODE, fn: process.env.PORTS_FN };
+    ctx.after(() => {
+      setPortInvoker(undefined);
+      for (const [key, value] of [['PORTS_MODE', saved.mode], ['PORTS_FN', saved.fn]] as const) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    });
+    process.env.PORTS_FN = 'fictional-worker';
+  };
+  const portDown = async () => ({ FunctionError: 'Unhandled' });
+
+  await t.test('PORTS_MODE=remote that never answers: attempts are given back 48 times, then they count and the chain can end', async (t) => {
+    usePorts(t);
+    process.env.PORTS_MODE = 'remote';
+    setPortInvoker(portDown);
+    const warnings: string[] = [];
+    t.mock.method(console, 'warn', (line: unknown) => warnings.push(String(line)));
+    const post = await makePost('port-always-down');
+    await startExtractionCursor(post.id, cursorFor(post.id));
+
+    // Each round is what the resume pass does (counts an attempt) followed by the step it queues.
+    let rounds = 0;
+    for (; rounds < 100; rounds++) {
+      const stored = (await readExtractionCursor(post.id))!;
+      if (stored.resumeAttempts >= CHAIN_MAX_RESUME_ATTEMPTS) break;
+      const counted = { ...stored, resumeAttempts: stored.resumeAttempts + 1 };
+      assert.ok(await advanceExtractionCursor(post.id, stored, counted));
+      await processAiJob(stepMessage(post, counted));
+    }
+
+    assert.strictEqual(rounds, 48 + CHAIN_MAX_RESUME_ATTEMPTS);
+    assert.strictEqual(warnings.filter((line) => line.includes('port-failure cap')).length, CHAIN_MAX_RESUME_ATTEMPTS);
+  });
+
+  await t.test('a step that gets its request built starts the count of port failures again', async (t) => {
+    const post = await makePost('port-back');
+    const cursor = cursorFor(post.id, { resumeAttempts: 1, portFailures: 7 });
+    await startExtractionCursor(post.id, cursor);
+    // The request is built, then the model call fails: the cursor is kept.
+    setCallGeminiSeam((async () => {
+      throw new Error('model down');
+    }) as typeof callGeminiSeam);
+
+    await processAiJob(stepMessage(post, cursor));
+
+    const stored = (await readExtractionCursor(post.id))!;
+    assert.deepStrictEqual([stored.requestsMade, stored.resumeAttempts, 'portFailures' in stored], [1, 1, false]);
+  });
+
+  await t.test('a split step whose second half fails on the port gives nothing back', async (t) => {
+    usePorts(t);
+    delete process.env.PORTS_MODE;
+    setPortInvoker(portDown);
+    const post = await makePost('port-down-second-half');
+    const cursor = cursorFor(post.id, { resumeAttempts: 1 });
+    await startExtractionCursor(post.id, cursor);
+    let calls = 0;
+    // The whole window is at risk, the first half runs, and the port goes away before the second half is built.
+    setCallGeminiSeam((async () => {
+      calls++;
+      if (calls === 2) process.env.PORTS_MODE = 'remote';
+      return calls === 1
+        ? { text: '{', finishReason: 'MAX_TOKENS', usage: { promptTokens: 1, outputTokens: 1 } }
+        : { text: roundup([event('First Half', '2027-05-01')]), usage: { promptTokens: 1, outputTokens: 1 } };
+    }) as typeof callGeminiSeam);
+
+    await processAiJob(stepMessage(post, cursor));
+
+    const stored = (await readExtractionCursor(post.id))!;
+    assert.strictEqual(calls, 2);
+    assert.deepStrictEqual([stored.requestsMade, stored.resumeAttempts, stored.portFailures], [2, 1, undefined]);
+  });
+
+  await t.test('a failure before the count that is not a port failure gives nothing back', async (t) => {
+    t.mock.method(console, 'error', () => {});
+    const post = await makePost('not-a-port-failure');
+    const cursor = cursorFor(post.id, { resumeAttempts: 1 });
+    await startExtractionCursor(post.id, cursor);
+
+    // A message with no publish date: building the request throws before anything is counted.
+    await processAiJob({ ...stepMessage(post, cursor), publishedAt: undefined as never });
+
+    const stored = (await readExtractionCursor(post.id))!;
+    assert.deepStrictEqual([stored.requestsMade, stored.resumeAttempts, stored.portFailures], [0, 1, undefined]);
+    assert.strictEqual(geminiCalls.length, 0);
   });
 
   await t.test('a redelivered first request whose chain already started re-enqueues the stored step instead of finishing the post', async () => {

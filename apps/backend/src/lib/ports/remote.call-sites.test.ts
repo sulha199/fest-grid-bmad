@@ -15,7 +15,7 @@ import { processManualExtractionJob } from '../ai-processor/process-manual-extra
 import { detectGroupsAfterIngestion } from '../event-groups/detect-event-groups.js';
 import { processIngestionJob } from '../ingestor/process-ingestion-job.js';
 import { dedupPort } from './dedup.js';
-import { RemotePortError, setPortInvoker } from './remote.js';
+import { beginPortInvocation, RemotePortError, setPortInvoker } from './remote.js';
 
 // What each caller does with a remote answer that never comes, and with a comparison that never ends. Fake invoke, local Postgres,
 // made-up names; every row is deleted at the end.
@@ -200,6 +200,48 @@ test('the ports seen from their callers', async (t) => {
       assert.deepStrictEqual([ended.status, ended.errorCode], ['FAILED', 'EXTRACTION_FAILED']);
       assert.strictEqual(remote.asked(), 1);
     }
+  });
+
+  await t.test('the API gives all remote calls of a request 8 s together', async (t) => {
+    await apiHandler(
+      {
+        httpMethod: 'POST',
+        path: '/graphql',
+        headers: { 'content-type': 'application/json' },
+        requestContext: { domainName: 'localhost' },
+        queryStringParameters: null,
+        body: JSON.stringify({ query: '{ __typename }' }),
+        isBase64Encoded: false,
+      } as never,
+      { awsRequestId: 'r-2', getRemainingTimeInMillis: () => 28_000 } as never
+    );
+    let asked = 0;
+    process.env.PORTS_MODE = 'remote';
+    setPortInvoker(() => {
+      asked++;
+      return new Promise(() => {});
+    });
+    t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+    const turn = () => new Promise((resolve) => setImmediate(resolve));
+    const candidates = [{ id: 'a', createdAt: claim, decision: { case: null } as never }];
+    let failed: unknown;
+    void dedupPort.pickMonthCandidate(candidates).catch((error) => (failed = error));
+    await turn();
+    // 5 s for the first attempt, 3 s for the second.
+    for (const ms of [5_000, 2_999]) {
+      t.mock.timers.tick(ms);
+      await turn();
+      await turn();
+    }
+    assert.deepStrictEqual([asked, failed], [2, undefined], 'still waiting just before 8 s');
+    t.mock.timers.tick(1);
+    await turn();
+    await turn();
+    assert.ok(failed instanceof RemotePortError);
+    await assert.rejects(dedupPort.pickMonthCandidate(candidates), (error) => error instanceof RemotePortError && error.kind === 'budget');
+    assert.strictEqual(asked, 2);
+    // The invocation outlives this test, with its budget used up.
+    beginPortInvocation({ fn: 'test' });
   });
 
   await t.test('the post-extraction call and event group detection stay best-effort', async (t) => {
