@@ -5,7 +5,7 @@
 - Epic: 18 (Search and Filter Redesign)
 - Story ID: 18.2 (carries the former Story 18.3)
 - Story key: `18-2-find-an-event-by-a-schedule-name-and-choose-a-day`
-- Status: review
+- Status: in-progress
 - Process tier: Full
 - Slice: C28 (batch `s-C28`). UI story: working branch `claude/s-C28-preview` (`CLAUDE.md` section 7). A pipeline child does not open or merge the code pull request.
 - Depends on: 18.1 **deployed** (AD-77 rule 5). 18.1 is merged (PR 624); the owner or the slice root confirms the API deploy of master with migration 0121 is green **before this story's pull request is merged**.
@@ -267,3 +267,19 @@ Claude Sonnet 5.5 (`bmad-dev-story`, pipeline run, slice C28).
 
 - 2027-01-02: Story 18.2 created (`bmad-create-story`), status ready-for-dev.
 - 2027-01-02: Implemented by `bmad-dev-story`: domain header time and one-leaf keyword, Scout fields and rules version 2, five-choice control with date input, web hook and list mode, locales, tests; status review. Open items (no browser): e2e runs, parity ledger pins, 320 px check, preview URL.
+
+### Review Findings
+
+Code review 2027-01-02 (`bmad-code-review`, commit 8950c3c, layers: Blind Hunter, Edge Case Hunter, Acceptance Auditor). Detail and dismissed items: the story record file.
+
+- [x] [Review][Decision] Date chip "pending" state: owner chose "clear pending on reset, keep the rest" (2027-01-02); now the patch below
+- [x] [Review][Decision] Open gates: owner chose status `in-progress` until the gates run; the follow-up round runs the browser checks in the cloud container (Chromium, Playwright) and unticks any task or check that does not run; the Vercel preview look stays with the owner
+- [ ] [Review][Patch] Pending Date state must end on another chip, a Reset that leaves `value` null, or blur with no day chosen; add a test for Reset while pending [`TemporalFilterToggle.tsx:43-50`]
+- [ ] [Review][Patch] Follow-up round: run parity pins (`parity:report`), e2e (`search`, `a11y`, `time-choices`), 320 px and 200% zoom; add a test that dropping an invalid `?temporal=` moves neither focus nor scroll; untick tasks 4.3/5 and Deliverables that do not run
+- [ ] [Review][Patch] Typing a year by hand (`0002`, `0202`) passes `isCalendarDate` and is `< today`, so it drops to Any and closes the input mid-edit; ignore years below 1000 [`TemporalFilterToggle.tsx:77-89`]
+- [ ] [Review][Patch] Past-day fallback unmounts the focused date input and focus falls to body; move focus to the checked chip and add a test [`TemporalFilterToggle.tsx:79-85`]
+- [ ] [Review][Patch] A second identical past-date notice is not announced (same string in the live region); clear then set it [`TemporalFilterToggle.tsx:82`]
+- [ ] [Review][Patch] Chosen day text has no year, so `5 Jan` in 2028 is ambiguous; add the year when it differs from today's [`TemporalFilterToggle.tsx:19`]
+- [ ] [Review][Patch] `catalogue-version.test.ts` builds its pattern from the constant and no longer pins the value; keep a literal `2` [`apps/backend/src/schema/catalogue-version.test.ts:32`]
+- [ ] [Review][Patch] Completion Notes say visual-audit is "green"; the manifests were not run (no browser). Correct the claim [story file, Completion Notes]
+- [ ] [Review][Patch] Nits: static import in `header-time-builders.test.ts` AI-keyword test; unused `'2037-04-07'` in the DB test's `withTime` type; scope the DB test's cleanup to created ids [`header-time-builders.test.ts`, `event-text-search-display-dates.db.test.ts`]

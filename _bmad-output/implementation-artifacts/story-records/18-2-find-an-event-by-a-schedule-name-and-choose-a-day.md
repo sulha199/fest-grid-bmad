@@ -26,3 +26,20 @@ Read only when you need detail the story file leaves out.
 ## Verification commands run
 
 See the story's Completion Notes.
+
+## Code review 2027-01-02 (commit 8950c3c): dismissed items
+
+Dismissed as noise, by design or out of scope (each read against the code):
+- Deploy gap between API and web with no rules token: accepted by the owner, 2026-12-31 ("Terima celahnya"); the 18.1 deploy check is already a merge condition in the story.
+- Scout rules-version bump has no invalidation test; `packages/ui` imports the `@festgrid/domain/events` barrel (other ui files do too); duplicated `TemporalFilterValue` union; `toISODate` twice; AND of `headerTime` with `temporalFilter`: no defect at a real call site (pages pass only `headerTime`).
+- A date equal to today reads the filtered list, not the Today bucket: by design (decision 3, "a date never reads a bucket").
+- `%`, `_`, lone `#`, repeated whitespace in the keyword: out of scope (18.1, "Escaping % and _") or unchanged behaviour.
+- Midnight rollover and hydration at the day boundary, unsettled-zone edge cases in `useViewerToday`: theoretical; the settled guard covers the realistic case.
+- Cleared date field snaps back to the chosen day: Chrome reports `''` for a half-edited field, so clearing on `''` would break segment editing.
+- Past-date notice is sr-only: AC 13 asks for a polite live-region message.
+- `buildHeaderTimeCondition` does not re-validate a date string: the type and `parseHeaderTime` are the boundary.
+- e2e seed date `2027-11-16` in `search.spec.ts` will age out after that date: note for a later clean-up, not a defect now.
+
+## Open gates (decision, see Review Findings)
+
+Parity ledger pins, e2e runs, the 320 px and 200% zoom check, the preview URL, and a test that dropping an invalid `?temporal=` moves neither focus nor scroll (not listed as open before this review).
