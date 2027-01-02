@@ -65,9 +65,9 @@ test('parseReextractPostInput accepts an object holding a post uuid, or a URL fo
 
 test('a URL re-extract is keyed by the post\'s own identity (every spelling shares it), else by the trimmed URL', () => {
   const keys = new Set(
-    ['https://www.instagram.com/p/Cx9uWttkSN/', 'https://instagram.com/p/Cx9uWttkSN', 'https://www.instagram.com/p/Cx9uWttkSN/?igsh=abc', '  https://www.instagram.com/p/Cx9uWttkSN/  '].map(reextractUrlInputKey)
+    ['https://www.instagram.com/p/FakePost07/', 'https://instagram.com/p/FakePost07', 'https://www.instagram.com/p/FakePost07/?igsh=abc', '  https://www.instagram.com/p/FakePost07/  '].map(reextractUrlInputKey)
   );
-  assert.deepEqual([...keys], ['url:instagram:Cx9uWttkSN']);
+  assert.deepEqual([...keys], ['url:instagram:FakePost07']);
   assert.notEqual(reextractUrlInputKey('https://www.instagram.com/p/AAA/'), reextractUrlInputKey('https://www.instagram.com/p/aaa/'), 'post ids are case sensitive');
   assert.equal(reextractUrlInputKey('https://example.com/post-1 '), 'url:https://example.com/post-1');
   assert.equal(reextractUrlInputKey('https://mirror.example/p/XyZ/'), 'url:unknown:XyZ');

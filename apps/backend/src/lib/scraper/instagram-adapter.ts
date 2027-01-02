@@ -37,7 +37,7 @@ import { isNonPostRecord } from '@festgrid/domain/scraper';
 // carried over by mistake when Story 3.4d switched the sync path to this actor) -- live calls
 // fail with "Input is not valid: Field input.username is required". The actor takes the post
 // URL itself in `username` instead, confirmed empirically (not just the known workaround) by
-// Story 3.4d's Task 1b evidence: `3-4d-task1b-runs/run-03-...-getpostbyurl-valid.md` /
+// Story 3.4d's Task 1b evidence: `3-4d-task1b-runs/run-03-...-getpostbyurl-valid.md` (raw output removed) /
 // `run-04-...-invalid.md`, input `{"username": [postUrl], "dataDetailLevel": "basicData"}`.
 // `resultsLimit`/`onlyPostsNewerThan` are explicitly documented by the actor as not applying in
 // post-URL mode and must stay omitted (see that story's Dev Notes correction, 2026-08-14).

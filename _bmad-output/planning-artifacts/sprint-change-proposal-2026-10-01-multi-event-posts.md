@@ -19,10 +19,10 @@ The ingestion pipeline assumes **one post = one event**. `events.post_id` carrie
 
 | Post | Caption/images | Correct grouping |
 |---|---|---|
-| `DdV_7Jsk6pw` (Sleman City Hall, "REBORN") | One anniversary: concert (28 Oct), circus (28 Oct–1 Nov), workshop/market, fireworks (1 Nov); one venue, no per-item sign-up | **One event**, several schedules (`program-lineup`) |
-| `DdT1cgTlJ2k` (SMI drum contest) | Online audition → 30 finalists → final 17 Oct; video deadline 30 Sep | **One event**, dependent stages (`dependent-stages`) |
-| `DcntzF0mB7z` (laridijogja) | Roundup of 5 `@`-tagged runs in caption; carousel calendar images list many more | **Several events** (`roundup`) |
-| `Ddi9wU6RCRQ` (Vifation) | Billiard / PES / Futsal, each with its own registration window, technical meeting, match day | **Three events** (`separate-events`) |
+| `Fak_Post042` (Sleman City Hall, "REBORN") | One anniversary: concert (28 Oct), circus (28 Oct–1 Nov), workshop/market, fireworks (1 Nov); one venue, no per-item sign-up | **One event**, several schedules (`program-lineup`) |
+| `FakePost041` (SMI drum contest) | Online audition → 30 finalists → final 17 Oct; video deadline 30 Sep | **One event**, dependent stages (`dependent-stages`) |
+| `FakePost036` (laridijogja) | Roundup of 5 `@`-tagged runs in caption; carousel calendar images list many more | **Several events** (`roundup`) |
+| `FakePost045` (Vifation) | Billiard / PES / Futsal, each with its own registration window, technical meeting, match day | **Three events** (`separate-events`) |
 
 ### Prototype result (real request builder + experimental `events[]` schema, run twice, two headliner thresholds)
 
@@ -99,7 +99,7 @@ Key decisions made with the user during this session:
 11. **Weekday-narrowed schedules (BUG-026).** `schedules.applicable_days_of_week` (PRD §4.4, already amended 2026-09-11) **already exists (Story 1.3k) and is not re-added**; it is populated by the per-event schedule schema/prompt, persisted by ingestion, and honored by day-of-week query matching (separate story, AD-17 EXPLAIN-gated).
 12. **Related events.** `Query.relatedEventIds(eventId | postId)` is an index-only read of `event_posts`; the client then calls `Query.events` with the existing DSL condition `id in [...]`. No new `Query.events` filter or field resolver (AD-17).
 
-**AD-16 amendment.** Slug for platform-sourced events is `{platformSlug}_{postType}_{platformPostId}` of the **primary** post, plus `~{ordinal}` when `extraction_ordinal > 0` (`ig_p_Ddi9wU6RCRQ`, `ig_p_Ddi9wU6RCRQ~2`) — `~`, not `-`, because `-` is a valid Instagram shortcode character and would make the suffix ambiguous (decided in the architecture session, AD-16 Rules 8–9). The invariant "the slug names the primary post" is what keeps Rule 6's DB-free oEmbed correct; a primary change re-slugs the event and records the old slug in `event_slug_aliases`; `eventBySlug` resolves aliases **only on a slug miss** and signals a permanent redirect to the canonical slug.
+**AD-16 amendment.** Slug for platform-sourced events is `{platformSlug}_{postType}_{platformPostId}` of the **primary** post, plus `~{ordinal}` when `extraction_ordinal > 0` (`ig_p_FakePost045`, `ig_p_FakePost045~2`) — `~`, not `-`, because `-` is a valid Instagram shortcode character and would make the suffix ambiguous (decided in the architecture session, AD-16 Rules 8–9). The invariant "the slug names the primary post" is what keeps Rule 6's DB-free oEmbed correct; a primary change re-slugs the event and records the old slug in `event_slug_aliases`; `eventBySlug` resolves aliases **only on a slug miss** and signals a permanent redirect to the canonical slug.
 
 **AD-31 (companion, written in the same architecture session): post–account associations** — as written in the architecture session, AD-31 adds **no DDL**: AD-25 (2026-09-18) already resolved the `post_account_associations` DDL that Story 3.15 was blocked on. AD-31 fixes the role vocabulary (`PUBLISHER`/`COAUTHOR`/`SCRAPING_SOURCE`/`PUBLISHER_UNKNOWN`), the shared "organizer-authored" predicate and the event-level union-filtering helper, designed together with AD-30's `event_posts`.
 

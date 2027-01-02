@@ -99,7 +99,7 @@ test('processIngestionJob integration tests', async (t) => {
       content: 'A post with a resolvable platform identity',
       postUrl: 'https://instagram.com/p/' + postId3,
       publishedAt: new Date(),
-      platformPostId: 'Cx9uWttkSN',
+      platformPostId: 'FakePost07',
       platformPostType: 'p',
     })
     .returning();
@@ -133,7 +133,7 @@ test('processIngestionJob integration tests', async (t) => {
       content: 'A post ingested with two events at different ordinals',
       postUrl: 'https://instagram.com/p/' + postId5,
       publishedAt: new Date(),
-      platformPostId: 'Dz7vXuulTOR',
+      platformPostId: 'FakePost082',
       platformPostType: 'p',
     })
     .returning();
@@ -659,7 +659,7 @@ test('processIngestionJob integration tests', async (t) => {
       .where(eq(events.postId, seededPost3.id));
 
     assert.ok(insertedEvent);
-    assert.strictEqual(insertedEvent.slug, 'ig_p_Cx9uWttkSN');
+    assert.strictEqual(insertedEvent.slug, 'ig_p_FakePost07');
   });
 
   await t.test('Story 3.7g AC2: a post whose URLs carry no parseable permalink keeps the legacy hex slug and stays null', async () => {
@@ -751,8 +751,8 @@ test('processIngestionJob integration tests', async (t) => {
     const eventOrdinal1 = insertedEvents.find((e) => e.extractionOrdinal === 1);
     assert.ok(eventOrdinal0);
     assert.ok(eventOrdinal1);
-    assert.strictEqual(eventOrdinal0!.slug, 'ig_p_Dz7vXuulTOR');
-    assert.strictEqual(eventOrdinal1!.slug, 'ig_p_Dz7vXuulTOR~1');
+    assert.strictEqual(eventOrdinal0!.slug, 'ig_p_FakePost082');
+    assert.strictEqual(eventOrdinal1!.slug, 'ig_p_FakePost082~1');
 
     const links = await db.select().from(eventPosts).where(eq(eventPosts.postId, seededPost5.id));
     assert.strictEqual(links.length, 2);

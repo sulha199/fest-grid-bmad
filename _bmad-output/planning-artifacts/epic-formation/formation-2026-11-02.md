@@ -175,7 +175,7 @@ Read: every open row outside Epic 10 and the 4 `skipped` rows (IDEA-004 `value:`
 - FIND-079 [compliance/s] Public-accounts-only scope is not enforced: subscribe path never checks whether an Instagram account is private
 - FIND-109 [compliance/s] Workflows with database or cloud secrets run dependency install scripts and tag-pinned third-party actions before the secret step
 - BUG-029 [user-visible/s] queryActorRuns returns HTTP 502 in production (moderator Actor Runs browser)
-- BUG-064 [user-visible/s] Extraction leaks the model's reasoning into events.organizer_name (ig_p_Deg9VTFFC90 holds 2,165 characters of 'Wait, let's ...')
+- BUG-064 [user-visible/s] Extraction leaks the model's reasoning into events.organizer_name (ig_p_FakePost051 holds 2,165 characters of 'Wait, let's ...')
 - BUG-076 [user-visible/s] Daily batch fires every Apify trigger at once; the account's memory cap refuses most (402 actor-memory-limit-exceeded) and they are logged and classed as an outage
 - BUG-077 [user-visible/s] Queue fallback drops an account silently when the Apify call exceeds 26s: no audit row, run not aborted, lastScrapedAt stamped, message deleted
 - BUG-081 [user-visible/s] Profile backfill overwrites a subscribed username with a non-owner post's; the batch scrapes the wrong account

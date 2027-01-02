@@ -75,3 +75,6 @@ apps/backend/.pin-repair-answers/
 # Local-only working notes and reports (never commit: may hold real post URLs and account names)
 private/
 /packages/visual-audit/.parity-report/
+
+# Raw scraper output of scripts/apify-smoke-test.sh (never commit)
+_bmad-output/implementation-artifacts/apify-runs/

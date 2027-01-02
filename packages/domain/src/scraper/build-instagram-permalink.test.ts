@@ -4,10 +4,10 @@ import { buildInstagramPermalink } from "./build-instagram-permalink.js";
 
 describe("buildInstagramPermalink", () => {
   it("builds a post permalink", () => {
-    assert.equal(buildInstagramPermalink("p", "Cx9uWttkSN"), "https://www.instagram.com/p/Cx9uWttkSN/");
+    assert.equal(buildInstagramPermalink("p", "FakePost07"), "https://www.instagram.com/p/FakePost07/");
   });
 
   it("builds a reel permalink", () => {
-    assert.equal(buildInstagramPermalink("reel", "Cx9uWttkSN"), "https://www.instagram.com/reel/Cx9uWttkSN/");
+    assert.equal(buildInstagramPermalink("reel", "FakePost07"), "https://www.instagram.com/reel/FakePost07/");
   });
 });

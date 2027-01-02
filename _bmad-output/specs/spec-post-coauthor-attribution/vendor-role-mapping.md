@@ -22,7 +22,7 @@ Association roles for the new post-account table (CAP-3): `PUBLISHER`, `COAUTHOR
 This is `GET_POST_BY_URL_ACTOR` / `GET_NEWEST_POSTS_ACTOR` in
 `apps/backend/src/lib/scraper/instagram-adapter.ts` (lines 122–124) — not a candidate,
 the live actor. Evidence: two real captured runs against this exact actor,
-`_bmad-output/implementation-artifacts/3-4d-task1c-runs/run-04-apify-instagram-post-scraper-scenario-a.md`
+`_bmad-output/implementation-artifacts/3-4d-task1c-runs/run-04-apify-instagram-post-scraper-scenario-a.md` (raw output removed)
 and `run-06-apify-instagram-post-scraper-scenario-c.md`.
 
 Canonical publisher fields (already partially consumed — see "Current code state" below):
@@ -78,7 +78,7 @@ Evidence: `backlog/FIND-022-coauthor-content-issues.md`'s own note, citing a fix
 `D:\Downloads\sd_mtnt676r2fb2ouphzs.success.json` that **no longer exists on disk** (checked
 during this spec run — file not found). The two Bright Data fixtures that *are* still
 checked into the repo
-(`_bmad-output/implementation-artifacts/backlog/brightdata-run-examples/*.json`) do not
+(`_bmad-output/implementation-artifacts/backlog/brightdata-run-examples/*.json` (raw output removed)) do not
 contain a coauthor example.
 
 What's known (paraphrased from the backlog note, not independently re-verified):

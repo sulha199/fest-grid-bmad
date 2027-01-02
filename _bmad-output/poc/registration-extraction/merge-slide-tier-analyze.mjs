@@ -8,7 +8,7 @@ import { decideTiersPerEvent, amountOf } from './tier-options.mjs';
 const L = (f) => (existsSync(f) ? readFileSync(f, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
 const argv = process.argv.slice(2);
 const RUNS = argv.includes('--runs') ? argv[argv.indexOf('--runs') + 1] : 'private/merge-slide-tier-runs.jsonl';
-const PIDS = { C1: 'Df9JOHkoCST', C2: 'DfzUk-8msPo', C3: 'Df7DJodEoR6', C4: 'Df6RcryoKou', K1: 'Df1Fz2AoBZb', K2: 'Df4iDb9nyWl', K3: 'Dfzv2zKGmJI', K4: 'Df6zNtvEv0b' };
+const PIDS = { C1: 'FakePost064', C2: 'FakeP-st080', C3: 'FakePost063', C4: 'FakePost060', K1: 'FakePost057', K2: 'FakePost058', K3: 'FakePost081', K4: 'FakePost061' };
 const names = JSON.parse(readFileSync('private/slide-map-names-prod.json', 'utf8'));
 const longRows = new Map(L('private/long-carousel-runs.jsonl').map((r) => [r.pid, r]));
 const baseSlide = L('private/slide-map-runs-prod.jsonl').filter((r) => r.ok);

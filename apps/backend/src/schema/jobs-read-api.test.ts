@@ -170,7 +170,7 @@ test('Jobs read API (Story 10.4 Part A, real Postgres)', async (t) => {
     createdProfileIds.push(profile.id);
     const [post] = await db
       .insert(posts)
-      .values({ accountId: profile.id, platform: 'instagram', postUrl: `https://www.instagram.com/p/Leak${suffix}/`, platformPostId: 'DcntzF0mB7z', publishedAt: new Date(), content: CAPTION, imageUrl: IMAGE })
+      .values({ accountId: profile.id, platform: 'instagram', postUrl: `https://www.instagram.com/p/Leak${suffix}/`, platformPostId: 'FakePost036', publishedAt: new Date(), content: CAPTION, imageUrl: IMAGE })
       .returning({ id: posts.id });
     createdPostIds.push(post.id);
 
@@ -211,7 +211,7 @@ test('Jobs read API (Story 10.4 Part A, real Postgres)', async (t) => {
     const job = (userResult.data as any).job;
     assert.equal(job.owner, null);
     assert.equal(job.moderatorDetails, null);
-    assert.equal(job.subject.postCode, 'DcntzF0mB7z', 'a post is identified by its public short code only');
+    assert.equal(job.subject.postCode, 'FakePost036', 'a post is identified by its public short code only');
     assert.equal(job.subject.postId, post.id);
     assert.equal(job.reasonCode, 'COOLDOWN');
 

@@ -77,11 +77,11 @@ query {
 ```
 
 Should see 5 posts from the Instagram URLs:
-- `https://www.instagram.com/p/DcIUe6GxMC9/`
-- `https://www.instagram.com/p/DcKnS_8K9cx/`
-- `https://www.instagram.com/p/DcKnrwLKIBZ/`
-- `https://www.instagram.com/p/DcIT_Taq3oA/`
-- `https://www.instagram.com/p/DcKoCLxK_-P/`
+- `https://www.instagram.com/p/FakePost017/`
+- `https://www.instagram.com/p/FakeP_st019/`
+- `https://www.instagram.com/p/FakePost020/`
+- `https://www.instagram.com/p/Fake_ost016/`
+- `https://www.instagram.com/p/FakePost_-1/`
 
 ### 4. Test Idempotency (Optional)
 
@@ -157,11 +157,11 @@ To remove test data after testing:
 DELETE FROM posts
 WHERE profile_id = '<PROFILE_ID>'
   AND post_url IN (
-    'https://www.instagram.com/p/DcIUe6GxMC9/',
-    'https://www.instagram.com/p/DcKnS_8K9cx/',
-    'https://www.instagram.com/p/DcKnrwLKIBZ/',
-    'https://www.instagram.com/p/DcIT_Taq3oA/',
-    'https://www.instagram.com/p/DcKoCLxK_-P/'
+    'https://www.instagram.com/p/FakePost017/',
+    'https://www.instagram.com/p/FakeP_st019/',
+    'https://www.instagram.com/p/FakePost020/',
+    'https://www.instagram.com/p/Fake_ost016/',
+    'https://www.instagram.com/p/FakePost_-1/'
   );
 
 -- Delete the actor run

@@ -249,7 +249,7 @@ export interface EventInsertValues {
   confidenceScore?: number | null;
   links?: EventLink[] | null;
   // Story 3.7g — present only when a platform-derivable slug was built from the source post's
-  // platformPostId/platformPostType (e.g. `ig_p_Cx9uWttkSN`); omitted otherwise so Drizzle's
+  // platformPostId/platformPostType (e.g. `ig_p_FakePost07`); omitted otherwise so Drizzle's
   // `events.slug` `$defaultFn` (legacy hex) fires on insert. Never set to `undefined` explicitly
   // — the key must be physically absent for the fallback to engage (see
   // build-event-insert-values.ts for why).

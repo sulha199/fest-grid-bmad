@@ -439,7 +439,7 @@ test('instagram-adapter tests', async (t) => {
     // The live actor rejects `directUrls`/`resultsType`/`resultsLimit` for this use case
     // with "Field input.username is required" -- it expects the post URL itself in
     // `username`, confirmed against real actor behavior in Story 3.4d's Task 1b evidence
-    // (3-4d-task1b-runs/run-03-...-getpostbyurl-valid.md).
+    // (3-4d-task1b-runs/run-03-...-getpostbyurl-valid.md (raw output removed)).
     assert.deepStrictEqual(calledInput, {
       username: ['https://www.instagram.com/p/C_abc123/'],
       dataDetailLevel: 'detailedData',

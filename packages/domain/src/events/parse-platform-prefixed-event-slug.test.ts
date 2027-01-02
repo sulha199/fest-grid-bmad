@@ -4,26 +4,26 @@ import { parsePlatformPrefixedEventSlug } from "./parse-platform-prefixed-event-
 
 describe("parsePlatformPrefixedEventSlug", () => {
   it("parses a basic Instagram post slug", () => {
-    assert.deepEqual(parsePlatformPrefixedEventSlug("ig_p_Cx9uWttkSN"), {
+    assert.deepEqual(parsePlatformPrefixedEventSlug("ig_p_FakePost07"), {
       platform: "instagram",
       platformPostType: "p",
-      platformPostId: "Cx9uWttkSN",
+      platformPostId: "FakePost07",
     });
   });
 
   it("preserves the post type verbatim (not normalized)", () => {
-    assert.deepEqual(parsePlatformPrefixedEventSlug("ig_reel_Cx9uWttkSN"), {
+    assert.deepEqual(parsePlatformPrefixedEventSlug("ig_reel_FakePost07"), {
       platform: "instagram",
       platformPostType: "reel",
-      platformPostId: "Cx9uWttkSN",
+      platformPostId: "FakePost07",
     });
   });
 
   it("strips and discards a synthetic ordinal suffix", () => {
-    assert.deepEqual(parsePlatformPrefixedEventSlug("ig_p_Ddi9wU6RCRQ~2"), {
+    assert.deepEqual(parsePlatformPrefixedEventSlug("ig_p_FakePost045~2"), {
       platform: "instagram",
       platformPostType: "p",
-      platformPostId: "Ddi9wU6RCRQ",
+      platformPostId: "FakePost045",
     });
   });
 

@@ -59,7 +59,7 @@ const schemaFor = (ev: string[]) => ({ type: 'OBJECT', properties: {
 }, required: ['options', 'slides'] });
 
 // ---- data: 13 posts (C and K inputs as stage 1; T inputs as stage 2)
-const PIDS: Record<string, string> = { T6: 'DftN9AjkeBX', T9: 'DfjbOyUE37h', T1: 'DeeME3DAcRk', T2: 'DfWjrm1IAc0', T3: 'Dd8pCo4FL39', T4: 'DfPdYDLRMUQ', T5: 'DeeAONmFE4r', K1: 'Df1Fz2AoBZb', K2: 'Df4iDb9nyWl', K3: 'Dfzv2zKGmJI', K4: 'Df6zNtvEv0b', C3: 'Df7DJodEoR6', C4: 'Df6RcryoKou' };
+const PIDS: Record<string, string> = { T6: 'FakePost079', T9: 'FakePost078', T1: 'FakePost050', T2: 'FakePost072', T3: 'FakePost039', T4: 'FakePost067', T5: 'FakePost049', K1: 'FakePost057', K2: 'FakePost058', K3: 'FakePost081', K4: 'FakePost061', C3: 'FakePost063', C4: 'FakePost060' };
 const live = new Map<string, any>(readJsonl('private/live-posts.jsonl').map((r) => [r.pid, r]));
 const cNames: Record<string, string[]> = JSON.parse(readFileSync('private/slide-map-names-prod.json', 'utf8'));
 const kRows = new Map<string, any>(readJsonl('private/long-carousel-runs.jsonl').map((r) => [r.pid, r]));

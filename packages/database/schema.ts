@@ -507,7 +507,7 @@ export const postAccountAssociations = pgTable('post_account_associations', {
 export const events = pgTable('events', {
   id: uuid('id').defaultRandom().primaryKey(),
   // $defaultFn(generateSlug) (legacy hex) is now exercised only as the no-resolvable-platform-
-  // post fallback (AD-16 Rule 4) -- the primary, platform-derivable slug (e.g. `ig_p_Cx9uWttkSN`)
+  // post fallback (AD-16 Rule 4) -- the primary, platform-derivable slug (e.g. `ig_p_FakePost07`)
   // is built explicitly by buildEventInsertValues() (Story 3.7g) from the source post's
   // platformPostId/platformPostType before insert, in which case Drizzle never calls this
   // $defaultFn at all. Unchanged: still the only slug generator for events with no resolvable

@@ -6,7 +6,7 @@ backlog_id: CC-016
 
 ## 1. Issue Summary
 
-While investigating a real AI-location-extraction bug (account "Pakuwon Mall Jogja" misgeocoded to Cirebon — root cause: the location-inference prompt has no disambiguating signal when Instagram's own `locationName` tag is absent, traced via `_bmad-output/implementation-artifacts/apify-runs/`), four related gaps in the already-final PRD surfaced:
+While investigating a real AI-location-extraction bug (account "Pakuwon Mall Jogja" misgeocoded to Cirebon — root cause: the location-inference prompt has no disambiguating signal when Instagram's own `locationName` tag is absent, traced via `_bmad-output/implementation-artifacts/apify-runs/` (raw output removed)), four related gaps in the already-final PRD surfaced:
 
 1. **No confidence gate on AI-inferred Default Location.** Section 3.7 applies every AI inference immediately (same as a human edit); a wrong low-confidence guess (like Pakuwon → Cirebon) reaches subscribers before a moderator ever reviews it.
 2. **No moderator pending-item visibility outside the Moderator Items page.** A moderator has no way to know something needs attention without opening the user menu and navigating there.

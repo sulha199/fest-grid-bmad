@@ -4,7 +4,7 @@
  *
  * Uses the same canonical `www.instagram.com` + trailing-slash form already used by
  * `resolveInstagramOEmbed`'s own test fixtures and `build-gemini-request.live-carousel.test.ts`'s
- * real captured permalink (e.g. `https://www.instagram.com/p/DcntzF0mB7z/`).
+ * real captured permalink (e.g. `https://www.instagram.com/p/FakePost036/`).
  */
 export function buildInstagramPermalink(platformPostType: string, platformPostId: string): string {
   return `https://www.instagram.com/${platformPostType}/${platformPostId}/`;

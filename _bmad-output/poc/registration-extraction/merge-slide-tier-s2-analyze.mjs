@@ -9,7 +9,7 @@ const L = (f) => (existsSync(f) ? readFileSync(f, 'utf8').trim().split('\n').fil
 const argv = process.argv.slice(2);
 const RUNS = argv.includes('--runs') ? argv[argv.indexOf('--runs') + 1] : 'private/merge-slide-tier-s2-runs.jsonl';
 const DETAIL = argv.includes('--detail');
-const PIDS = { T1: 'DeeME3DAcRk', T2: 'DfWjrm1IAc0', T3: 'Dd8pCo4FL39', T4: 'DfPdYDLRMUQ', T5: 'DeeAONmFE4r', T6: 'DftN9AjkeBX', T9: 'DfjbOyUE37h' };
+const PIDS = { T1: 'FakePost050', T2: 'FakePost072', T3: 'FakePost039', T4: 'FakePost067', T5: 'FakePost049', T6: 'FakePost079', T9: 'FakePost078' };
 const SAMPLE = { T1: 'S01', T2: 'S03', T3: 'S04', T4: 'S05', T5: 'S06', T6: 'S07', T9: 'S60' };
 const IDS = Object.keys(PIDS);
 const sample = new Map(L('private/sample.jsonl').map((r) => [r.platform_post_id, r]));

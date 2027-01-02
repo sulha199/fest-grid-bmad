@@ -8,7 +8,7 @@ import { detectRegistrationPhones } from './detect-phones.ts';
 import { seeded } from './ocr-phone-poc.mjs';
 
 const readJsonl = (f) => readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
-const FRESH = ['DeeME3DAcRk', 'DfWjrm1IAc0', 'Dd8pCo4FL39', 'DfPdYDLRMUQ', 'DeeAONmFE4r', 'DftN9AjkeBX', 'DfjbOyUE37h'];
+const FRESH = ['FakePost050', 'FakePost072', 'FakePost039', 'FakePost067', 'FakePost049', 'FakePost079', 'FakePost078'];
 const live = readJsonl('private/live-posts.jsonl');
 const sampleRows = new Map(readJsonl('private/sample.jsonl').map((r) => [r.platform_post_id, r]));
 const captionOf = new Map(live.map((r) => [r.pid, String(r.content ?? '')]));

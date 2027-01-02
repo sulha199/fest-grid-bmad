@@ -2286,12 +2286,12 @@ items:
      title: "Event dedup missed a registration-deadline post and the race-day post of one event (candidate query only looked ±2 days)",
      ref: [apps/backend/src/lib/events/match-event-to-existing.ts, packages/domain/src/events/match-scoring.ts, apps/backend/src/merge-events-by-slug.ts],
      touches: [app:backend, pkg:domain, cross:architecture],
-     note: "Fixed 2026-10-18: such a pair now reaches the moderator queue. AD-30 Rule 7 amended. The three live events (ig_p_DeZE84tha0E winner; ig_p_Deg9VTFFC90, ig_p_DekqyPtTpVe losers) still need merging on PROD with merge-events-by-slug.ts."}
+     note: "Fixed 2026-10-18: such a pair now reaches the moderator queue. AD-30 Rule 7 amended. The three live events (ig_p_FakePost047 winner; ig_p_FakePost051, ig_p_FakePost054 losers) still need merging on PROD with merge-events-by-slug.ts."}
 
   BUG-064:
     {type: bug, status: backlog, created: 2026-10-18,
      impact: user-visible, effort: s,
-     title: "Extraction leaks the model's reasoning into events.organizer_name (ig_p_Deg9VTFFC90 holds 2,165 characters of 'Wait, let's ...')",
+     title: "Extraction leaks the model's reasoning into events.organizer_name (ig_p_FakePost051 holds 2,165 characters of 'Wait, let's ...')",
      ref: [apps/backend/src/lib/ai-processor/build-gemini-request.ts, packages/domain/src/events/transform-gemini-response-to-event-info.ts],
      touches: [app:backend, pkg:domain, cross:ai-extraction],
      note: "Found 2026-10-18 on PROD while investigating BUG-063: 4 live events have organizer_name over 120 characters, 2 contain reasoning text. Needs a length cap/sanitizer at the transform step and a prompt check; the 4 rows need a manual fix."}
@@ -2833,7 +2833,7 @@ items:
   BUG-261112-d6v:
     {type: bug, status: backlog, created: 2026-11-12, parent: BUG-099, epic: epic-10,
      impact: user-visible, effort: xs,
-     title: "Verify on prod that the re-extract preview of /p/DcntzF0mB7z/ reads all 5 images once Story 10.6 is deployed (BUG-099 closing check)",
+     title: "Verify on prod that the re-extract preview of /p/FakePost036/ reads all 5 images once Story 10.6 is deployed (BUG-099 closing check)",
      ref: [implementation-artifacts/10-6-move-the-moderator-re-extract-rescrape-onto-the-engine.md],
      touches: [app:backend],
      note: "Carved from BUG-099 when Story 10.6 was created (2026-11-12): the build session may not make a vendor call, so the prod check is a post-deploy step. The moderator screen part (banner naming missing images, Retry) is Story 10.6a."}

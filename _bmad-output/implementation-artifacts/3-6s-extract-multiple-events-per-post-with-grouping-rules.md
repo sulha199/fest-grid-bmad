@@ -272,10 +272,10 @@ Claude Sonnet 5 (`claude-sonnet-5`), via `bmad-dev-story`, CC-024 Wave 3
 **New:**
 - `apps/backend/src/lib/ai-processor/process-ai-job.cc024-grouping.test.ts` (Task 9.2, deterministic fixture-replay test)
 - `apps/backend/src/lib/ai-processor/build-gemini-request.live-cc024-regression.test.ts` (Task 9.3, opt-in live N-runs test)
-- `_bmad-output/implementation-artifacts/cc-024-reference-posts/1-DdV_7Jsk6pw-sleman-city-hall-reborn.gemini-response.json` (Task 9.1 fixture)
-- `_bmad-output/implementation-artifacts/cc-024-reference-posts/2-DdT1cgTlJ2k-smi-drum-contest.gemini-response.json` (Task 9.1 fixture)
-- `_bmad-output/implementation-artifacts/cc-024-reference-posts/3-DcntzF0mB7z-laridijogja-roundup.gemini-response.json` (Task 9.1 fixture)
-- `_bmad-output/implementation-artifacts/cc-024-reference-posts/4-Ddi9wU6RCRQ-vifation-2026.gemini-response.json` (Task 9.1 fixture)
+- `_bmad-output/implementation-artifacts/cc-024-reference-posts/1-Fak_Post042-program-lineup.gemini-response.json` (Task 9.1 fixture)
+- `_bmad-output/implementation-artifacts/cc-024-reference-posts/2-FakePost041-dependent-stages.gemini-response.json` (Task 9.1 fixture)
+- `_bmad-output/implementation-artifacts/cc-024-reference-posts/3-FakePost036-roundup.gemini-response.json` (Task 9.1 fixture)
+- `_bmad-output/implementation-artifacts/cc-024-reference-posts/4-FakePost045-separate-events.gemini-response.json` (Task 9.1 fixture)
 
 **Modified:**
 - `packages/domain/src/events/types.ts` (`GeminiExtractionPayload` restructured; new `GeminiEventPayload`; `GeminiSchedulePayload`/`ExtractedEventMessage`/`ExtractedScheduleMessage` extended)

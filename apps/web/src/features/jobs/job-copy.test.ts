@@ -38,7 +38,7 @@ describe('job copy', () => {
   it('builds a subject and a title; an unknown type reads as a background job', () => {
     expect(subjectText(tr, { kind: 'ACCOUNT', username: 'venue' })).toBe('@venue');
     expect(subjectText(tr, { kind: 'POSTS', postCount: 12 })).toBe('12 posts');
-    expect(subjectText(tr, { kind: 'POST', postCode: 'DcntzF0mB7z' })).toBe('Post DcntzF0mB7z');
+    expect(subjectText(tr, { kind: 'POST', postCode: 'FakePost036' })).toBe('Post FakePost036');
     expect(subjectText(tr, { kind: 'NONE' })).toBeNull();
     expect(subjectText(tr, undefined)).toBeNull();
     expect(buildJobTitle(tr, 'SUBSCRIBE', { kind: 'ACCOUNT', username: 'venue' })).toBe('Adding an account: @venue');

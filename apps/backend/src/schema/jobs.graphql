@@ -107,7 +107,7 @@ type JobSubject {
   profileImageUrl: String
   # POSTS
   postCount: Int
-  # POST (Re-extract). The platform's public short code, e.g. the 'DcntzF0mB7z' of /p/DcntzF0mB7z/.
+  # POST (Re-extract). The platform's public short code, e.g. the 'FakePost036' of /p/FakePost036/.
   postCode: String
   postId: ID
 }

@@ -284,7 +284,7 @@ Prototypes: `design-artifacts/UX-festgrid-run-1/prototypes/registration-cta/` (`
 
 ## 10. Two real events, 2026-11-21 (multi-event post and QR registration link)
 
-Source: public pages `ig_p_De5_lHHk3Ux~2` (Kopi Kenangan BRI QRIS) and `ig_p_Df7A2ZYRjSm` (Dolan Fest 2). Prototypes: `design-artifacts/UX-festgrid-run-1/prototypes/registration-cta/event-list/real-events-list.html`, `event-detail/real-events-detail.html`.
+Source: public pages `ig_p_Fak_Post046~2` (Kopi Kenangan BRI QRIS) and `ig_p_FakePost062` (Dolan Fest 2). Prototypes: `design-artifacts/UX-festgrid-run-1/prototypes/registration-cta/event-list/real-events-list.html`, `event-detail/real-events-detail.html`.
 
 - **Multi-event post:** one post (`SEPARATE_EVENTS`, 4 events: BCA, BRI Debit, BRI QRIS, CIMB Niaga; slugs base, `~1`, `~2`, `~3`). Siblings never merge with each other: `match-event-to-existing.ts` excludes any candidate already linked to the same post (line ~191). Even without that guard their trigram name similarity is 0.54-0.72, below the 0.85 auto-link floor.
 - **Residual dedup risk (not fixed):** a later single-event repost with a generic title could be matched to one of the sibling events; a moderator would see it as a suggestion.

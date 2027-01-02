@@ -31,6 +31,9 @@ import { type ScrapedPost } from '@festgrid/domain';
 // "the model grouped differently than expected", the same distinction the existing
 // live-carousel test already makes.
 //
+// NOTE: the committed fixtures are made-up placeholders, so point them at local copies of real posts
+// (kept outside the repository) before running this test.
+//
 // Run manually with:
 //   RUN_LIVE_GEMINI_TESTS=true SYSTEM_GEMINI_API_KEY=<key> pnpm --filter backend test
 // Override the repeat count with CC024_LIVE_RUNS=<n> (positive integer, default 3).
@@ -54,10 +57,10 @@ interface LiveFixtureCase {
 
 // Expected values per _bmad-output/implementation-artifacts/cc-024-reference-posts/README.md.
 const FIXTURES: LiveFixtureCase[] = [
-  { file: '1-DdV_7Jsk6pw-sleman-city-hall-reborn.json', expectedGroupingReason: 'program-lineup', expectedEventCount: 1 },
-  { file: '2-DdT1cgTlJ2k-smi-drum-contest.json', expectedGroupingReason: 'dependent-stages', expectedEventCount: 1 },
-  { file: '3-DcntzF0mB7z-laridijogja-roundup.json', expectedGroupingReason: 'roundup', expectedEventCount: -1 }, // -1: any count 1..10 accepted (roundup cap, model count varies)
-  { file: '4-Ddi9wU6RCRQ-vifation-2026.json', expectedGroupingReason: 'separate-events', expectedEventCount: 3 },
+  { file: '1-Fak_Post042-program-lineup.json', expectedGroupingReason: 'program-lineup', expectedEventCount: 1 },
+  { file: '2-FakePost041-dependent-stages.json', expectedGroupingReason: 'dependent-stages', expectedEventCount: 1 },
+  { file: '3-FakePost036-roundup.json', expectedGroupingReason: 'roundup', expectedEventCount: -1 }, // -1: any count 1..10 accepted (roundup cap, model count varies)
+  { file: '4-FakePost045-separate-events.json', expectedGroupingReason: 'separate-events', expectedEventCount: 3 },
 ];
 
 function getLiveRunCount(): number {
