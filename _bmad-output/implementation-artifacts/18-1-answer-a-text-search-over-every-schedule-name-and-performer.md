@@ -202,7 +202,7 @@ BD-12 (indexes on searched columns) -> three GIN indexes. BD-13 (hottest endpoin
 
 ## Completion Status
 
-Implemented; in review. All 8 ACs shown by tests or by the evidence in Completion Notes.
+Done. All 8 ACs shown by tests or by the evidence in Completion Notes.
 
 ## Dev Agent Record
 
@@ -223,7 +223,7 @@ Claude Sonnet 5.5
 - Verification: tests via `run-check.ts --kind test` pass except 51 `[infrastructure]` tests that need prod deploy env variables (SUPABASE_URL, FIREBASE_*, SES_*), not touched by this story; lint and build pass. `packages/database` catalogue test adjusted (`title` is now a listed column).
 - Not built as an HTTP-level `Query.events` test: the leaf is tested through the real field map with `activeOnly`, `includeDeleted` and `buildPipelineConditions`.
 - Legal docs: no change
-- Review follow-up (2027-01-02): the common-word time of the old `or` leaves was NOT measured (no volume database in the review session), so the 704 ms has no baseline; the planner's Seq Scan for a word in almost every name is its normal choice for low selectivity. The owner may ask for a baseline run of `explain-events-queries.ts` on `seed:volume`.
+- AC 6 baseline (2027-01-02, `seed:volume` about 30,000 events, main select, limit 20, median of 3 runs; old `or` of eventName/performers/location vs new leaf): rare word 230 ms vs 0.5 ms; common word 476 ms vs 735 ms (Seq Scan on `events`); two-character word 470 ms vs 800 ms. New leaf is about 1.5x and 1.7x slower for common and short words; owner asked (open). Volume rows cleaned.
 
 ### File List
 

@@ -73,8 +73,9 @@ export function buildEventListVisibilityConditions(input: { hidePastEventsAfterD
   return buildDefaultEventVisibilityConditions({ hidePastEventsAfterDays: input.hidePastEventsAfterDays, userId: input.userId, now: input.now });
 }
 
-/** The field map of the DSL (`buildDrizzleWhere(condition, fieldMap)`) for the `events` list. */
 /**
+ * The field map of the DSL (`buildDrizzleWhere(condition, fieldMap)`) for the `events` list.
+ *
  * Story 18.1 (AD-77 rule 4): `excludesDeletedEvents` is true only when the caller also ANDs `activeOnly(events)`; the two event parts of
  * `textSearch` then carry the predicate of the partial trigram indexes. Default false is correct for every caller, only slower.
  */

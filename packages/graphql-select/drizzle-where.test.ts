@@ -748,10 +748,19 @@ test('containsCondition: blank, non-string and array values match nothing', () =
   }
 });
 
-test('containsCondition: other operators are dropped', () => {
+test('containsCondition: other operators fail closed (false, never a dropped leaf)', () => {
   for (const operator of ['eq', 'ne', 'in', 'notIn'] as const) {
-    assert.strictEqual(render({ field: 'textSearch', operator, value: 'x' } as QueryCondition), undefined, operator);
+    assert.strictEqual(render({ field: 'textSearch', operator, value: 'x' } as QueryCondition)?.sql, 'false', operator);
   }
+});
+
+test('containsCondition: a non-contains leaf keeps its place in an `and` and under `not`', () => {
+  const inAnd = render({ operator: 'and', conditions: [{ field: 'textSearch', operator: 'ne', value: 'x' }, { field: 'textSearch', operator: 'contains', value: 'jazz' }] } as unknown as QueryCondition);
+  assert.match(inAnd!.sql, /false/);
+  assert.match(inAnd!.sql, /probe/);
+  const negated = render({ operator: 'not', conditions: [{ field: 'textSearch', operator: 'ne', value: 'x' }] } as unknown as QueryCondition);
+  assert.ok(negated, 'the not group keeps its leaf');
+  assert.match(negated!.sql, /false/);
 });
 
 test('containsCondition: a descriptor without the key behaves as before', () => {

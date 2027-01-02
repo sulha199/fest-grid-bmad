@@ -74,10 +74,11 @@ export function buildDrizzleWhere(
   }
 
   // Story 18.1 (AD-77) -- a "contains condition" descriptor: a text search whose parts live in several tables, so it cannot be one
-  // column comparison. Only `contains` is answered (the rest is dropped like a `matchCondition` does; a negation is the `not` group).
+  // column comparison. Only `contains` is answered; any other operator fails closed (`false`, never a dropped leaf, which would widen an
+  // `and` and make `not` negate nothing); a negation is the `not` group.
   // A non-string or blank value matches nothing (fail closed), never everything. The callback is supplied by the caller's field map.
   if (column && typeof column === "object" && typeof (column as { containsCondition?: unknown }).containsCondition === "function") {
-    if (operator !== "contains") return undefined;
+    if (operator !== "contains") return sql`false`;
     if (typeof value !== "string" || value.trim() === "") return sql`false`;
     return (column as { containsCondition: (text: string) => SQL }).containsCondition(value);
   }
