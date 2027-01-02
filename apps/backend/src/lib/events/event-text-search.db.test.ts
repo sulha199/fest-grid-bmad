@@ -66,6 +66,18 @@ test('AC 1: name, location, non-main title, non-main performer; once per event; 
   assert.deepStrictEqual(await run(ids, leaf(P)), Object.keys(FIXTURES).filter((k) => k !== 'deletedByName').sort());
 });
 
+test('a word of one or two characters finds the same parts (the EXISTS shape): name, location, any title, any performer, once', async (t) => {
+  const ids = await withFixtures(t);
+  assert.deepStrictEqual(await run(ids, leaf('AR')), ['byName']);
+  assert.deepStrictEqual(await run(ids, leaf('qu')), ['byLocation']);
+  assert.deepStrictEqual(await run(ids, leaf('OP')), ['byNonMainTitle']);
+  assert.deepStrictEqual(await run(ids, leaf('du')), ['byNonMainPerformer']);
+  assert.deepStrictEqual(await run(ids, leaf('zx')), Object.keys(FIXTURES).filter((k) => k !== 'deletedByName').sort());
+  assert.deepStrictEqual(await run(ids, leaf('zx'), { includeDeleted: true }), Object.keys(FIXTURES).sort());
+  assert.deepStrictEqual(await run(ids, leaf('a\nb')), []);
+  assert.deepStrictEqual(await run(ids, { operator: 'not', conditions: [leaf('zx')] } as QueryCondition), []);
+});
+
 test('NULL title, performers and location never match and never error', async (t) => {
   const ids = await withFixtures(t);
   assert.deepStrictEqual(await run(ids, leaf('zzznomatch')), []);
