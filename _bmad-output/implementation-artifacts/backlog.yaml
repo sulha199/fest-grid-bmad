@@ -5299,3 +5299,10 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [cross:process],
      note: "Deferred from: sample data in tracked files (2027-01-01). 1 finding."}
+
+  FIND-270102-tab:
+    {type: finding, status: backlog, created: 2027-01-02, impact: latent, effort: s,
+     title: "Keyword search leaf textSearch: no index-use test, unescaped wildcards, weak ratchet canaries and a few migration notes",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:database],
+     note: "Deferred from: bmad-code-review slice C27, Story 18.1 (2027-01-02). 1 batch of related findings, all low."}
