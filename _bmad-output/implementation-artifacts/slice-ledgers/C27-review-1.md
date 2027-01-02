@@ -12,8 +12,11 @@ Single-story slice: no cross-story contradiction or duplicated mechanism found. 
 - [ ] `packages/graphql-select/drizzle-where.ts:80`: a `containsCondition` field with an operator other than `contains` (`eq`, `ne`, `in`, `notIn`) returns `undefined`, so the leaf is dropped. In an `and` the filter vanishes and results widen; `not[textSearch ne x]` loses all parts and negates nothing. Fail closed (`sql\`false\``) or throw a bad-input error, and add a test.
 - [ ] `_bmad-output/implementation-artifacts/18-1-answer-a-text-search-over-every-schedule-name-and-performer.md:203` ("Completion Status"): says "Implemented; in review" while the header and `sprint-status.yaml` say `done`. Align.
 - [ ] `apps/backend/src/lib/events/event-list-conditions.ts:76`: the old one-line `/** The field map of the DSL ... */` block is left directly above the new `/** Story 18.1 ... */` block. Merge into one doc block.
+- [ ] AC 6 baseline (owner, 2027-01-02: measure first): time the old `or` leaves against the new `textSearch` leaf on the same `seed:volume` data (rare, common and two-character word), record both in the story's Completion Notes, and correct the AD-77 "Cost" paragraph in the spine to the measured numbers. If the new leaf is materially slower than the old one, ask the owner. See the decisions file.
 
 ## Decisions needed
+
+Resolved by the owner on 2027-01-02: option (a), carried out by the last patch item above.
 
 - AC 6 performance evidence, `18-1-...md` Completion Notes (AC 6) and AD-77 "Cost" paragraph in the spine. Measured: 704 ms for a common word (Seq Scan on `events`) and 797 ms for a two-character word, at about 30,000 events. No baseline of the old `or` leaves was measured. The spine says a common word costs about what it costs today and a 1-2 character word up to about 3x today (about 200 ms at 20,000 events), so 797 ms is about 4x that figure: the claim is unproven or contradicted. Only the rare word's plan names its indexes. The owner's decisions file does not cover this. Options: (a) run a baseline of the old leaves on `seed:volume` and compare; (b) the owner accepts the measured numbers in writing and the spine Cost paragraph is corrected to them; (c) change the design (for example a minimum word length for the indexed path).
 
@@ -36,4 +39,4 @@ Registered: `deferred-work.md` section "bmad-code-review slice C27, Story 18.1 (
 - Trigger column list vs `CATALOGUE_CHANGE_COLUMNS` parity, migration idempotency, journal `when` order: checked, correct.
 - Legal docs (`no change` recorded) and architecture-diagram upkeep (no new service, queue, Lambda, scraper, database or library): correct.
 
-Result: decisions-needed
+Result: patches
