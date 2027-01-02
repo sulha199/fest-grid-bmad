@@ -637,7 +637,7 @@ export const eventsQueries = {
       }
 
       // The field map of the DSL, shared with `Query.discovery` (Story 15.4, AD-64 rule 1).
-      const fieldMap = buildEventFieldMap({ userId, pastCutoff });
+      const fieldMap = buildEventFieldMap({ userId, pastCutoff, excludesDeletedEvents: includeMyArchived !== true && includeSoftDeleted !== true });
 
       let mergedCondition: QueryCondition;
       let whereClause;

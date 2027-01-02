@@ -5,6 +5,7 @@ import { buildDefaultEventVisibilityConditions } from '@festgrid/domain/events';
 import type { QueryCondition } from '@festgrid/domain/query';
 import { db } from '../../db/client.js';
 import { buildEventAccountMatchCondition } from './event-account-match.js';
+import { buildTextSearchDescriptor } from './event-text-search.js';
 
 /**
  * Story 15.4 (AD-64 rule 1, AD-65 "Prevents: a second copy of the visibility rules", readiness G3-1): the parts of the event list that
@@ -72,9 +73,16 @@ export function buildEventListVisibilityConditions(input: { hidePastEventsAfterD
   return buildDefaultEventVisibilityConditions({ hidePastEventsAfterDays: input.hidePastEventsAfterDays, userId: input.userId, now: input.now });
 }
 
-/** The field map of the DSL (`buildDrizzleWhere(condition, fieldMap)`) for the `events` list. */
-export function buildEventFieldMap({ userId, pastCutoff }: { userId: string | null; pastCutoff: EventListPastCutoff }) {
+/**
+ * The field map of the DSL (`buildDrizzleWhere(condition, fieldMap)`) for the `events` list.
+ *
+ * Story 18.1 (AD-77 rule 4): `excludesDeletedEvents` is true only when the caller also ANDs `activeOnly(events)`; the two event parts of
+ * `textSearch` then carry the predicate of the partial trigram indexes. Default false is correct for every caller, only slower.
+ */
+export function buildEventFieldMap({ userId, pastCutoff, excludesDeletedEvents = false }: { userId: string | null; pastCutoff: EventListPastCutoff; excludesDeletedEvents?: boolean }) {
   return {
+    // Story 18.1 (AD-77 rule 2, FR172): one leaf over the event name, location and every schedule title and performer.
+    textSearch: buildTextSearchDescriptor({ excludesDeletedEvents }),
     id: events.id,
     eventName: events.eventName,
     description: events.description,

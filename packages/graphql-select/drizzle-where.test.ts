@@ -726,3 +726,44 @@ test('buildDrizzleWhere', async (t) => {
     assert.ok(res !== undefined);
   });
 });
+
+// Story 18.1 (AD-77): the `containsCondition` descriptor.
+import { sql } from 'drizzle-orm';
+const containsMap = { textSearch: { containsCondition: (text: string) => sql`probe(${text})` } };
+const render = (c: QueryCondition, map: Record<string, unknown> = containsMap) => {
+  const built = buildDrizzleWhere(c, map);
+  return built ? new PgDialect().sqlToQuery(built) : undefined;
+};
+
+test('containsCondition: contains calls the callback with the text', () => {
+  const q = render({ field: 'textSearch', operator: 'contains', value: 'jazz' });
+  assert.strictEqual(q?.sql, 'probe($1)');
+  assert.deepStrictEqual(q?.params, ['jazz']);
+});
+
+test('containsCondition: blank, non-string and array values match nothing', () => {
+  for (const value of ['', '   ', 5, null, ['a']]) {
+    const q = render({ field: 'textSearch', operator: 'contains', value } as QueryCondition);
+    assert.strictEqual(q?.sql, 'false', JSON.stringify(value));
+  }
+});
+
+test('containsCondition: other operators fail closed (false, never a dropped leaf)', () => {
+  for (const operator of ['eq', 'ne', 'in', 'notIn'] as const) {
+    assert.strictEqual(render({ field: 'textSearch', operator, value: 'x' } as QueryCondition)?.sql, 'false', operator);
+  }
+});
+
+test('containsCondition: a non-contains leaf keeps its place in an `and` and under `not`', () => {
+  const inAnd = render({ operator: 'and', conditions: [{ field: 'textSearch', operator: 'ne', value: 'x' }, { field: 'textSearch', operator: 'contains', value: 'jazz' }] } as unknown as QueryCondition);
+  assert.match(inAnd!.sql, /false/);
+  assert.match(inAnd!.sql, /probe/);
+  const negated = render({ operator: 'not', conditions: [{ field: 'textSearch', operator: 'ne', value: 'x' }] } as unknown as QueryCondition);
+  assert.ok(negated, 'the not group keeps its leaf');
+  assert.match(negated!.sql, /false/);
+});
+
+test('containsCondition: a descriptor without the key behaves as before', () => {
+  const q = render({ field: 'name', operator: 'contains', value: 'x' }, { name: testTable.name });
+  assert.match(q!.sql, /ilike/i);
+});

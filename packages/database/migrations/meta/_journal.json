@@ -848,6 +848,13 @@
       "when": 1798637285975,
       "tag": "0120_event_groups",
       "breakpoints": true
+    },
+    {
+      "idx": 121,
+      "version": "6",
+      "when": 1798870231267,
+      "tag": "0121_keyword_search_indexes",
+      "breakpoints": true
     }
   ]
 }

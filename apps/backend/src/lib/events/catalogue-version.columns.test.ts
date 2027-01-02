@@ -62,6 +62,9 @@ function collectColumns(value: unknown, source: string, out: ColumnRef[]): void 
 const PAST_CUTOFF = { instant: '2037-01-01T00:00:00.000Z', hidePastEventsAfterDays: 3 };
 const fieldMap = buildEventFieldMap({ userId: 'catalogue-column-test', pastCutoff: PAST_CUTOFF }) as Record<string, unknown>;
 
+/** Story 18.1 (G3-1): a field the list reads that is not yet a Scout field (18.2 moves it into SCOUT_CONDITION_FIELDS). */
+const EXTRA_READ_FIELDS = ['textSearch'];
+
 /** Listed on purpose, but read by the list's JOINS (the post of an event, the main-schedule flag, a schedule's event), not by a field this test walks. */
 const JOIN_KEYS = new Set(['events.post_id', 'schedules.event_id', 'schedules.is_main_schedule']);
 
@@ -86,6 +89,10 @@ function readByTheList(): ColumnRef[] {
   for (const field of SCOUT_CONDITION_FIELDS) {
     assert.ok(field in fieldMap, `the field map has no entry for the Scout field "${field}"`);
     collectColumns(fieldMap[field], `Scout field ${field}`, read);
+  }
+  for (const field of EXTRA_READ_FIELDS) {
+    assert.ok(field in fieldMap, `the field map has no entry for the extra field "${field}"`);
+    collectColumns(fieldMap[field], `field ${field}`, read);
   }
   for (const field of visibilityLeafFields()) {
     if (NAMED_EXCEPTIONS.has(field)) continue;
@@ -147,13 +154,15 @@ test('the test can fail: a column removed from the list, a field added to the re
   assert.deepStrictEqual(findUncoveredColumns(read, withoutName, generated).map((u) => u.column), ['event_name']);
   const withoutSource: Lists = { ...full, schedules: ['stage'] };
   assert.deepStrictEqual(findUncoveredColumns(read, withoutSource, generated).map((u) => u.column), ['is_display']);
+  const withoutTitle: Lists = { ...full, schedules: [...full.schedules] };
+  assert.deepStrictEqual(findUncoveredColumns([{ table: 'schedules', column: 'title', source: 'textSearch' }], withoutTitle, generated).map((u) => u.column), ['title']);
   const withFakeField = [...read, { table: 'posts', column: 'content', source: 'fake field' }];
   assert.deepStrictEqual(findUncoveredColumns(withFakeField, full, generated).map((u) => `${u.table}.${u.column}`), ['posts.content']);
 });
 
 test('the introspection sees what it should: the nine Scout fields reach the columns of the contract', () => {
   const names = new Set(readByTheList().map((r) => `${r.table}.${r.column}`));
-  for (const expected of ['events.types', 'events.categories', 'events.event_name', 'events.location', 'posts.hashtags', 'schedules.performers', 'schedules.latitude', 'schedules.longitude', 'schedules.display_start_date', 'schedules.date_precision', 'schedules.timezone', 'schedules.event_end_time', 'schedules.event_start_time', 'events.deleted_at']) {
+  for (const expected of ['events.types', 'events.categories', 'events.event_name', 'events.location', 'posts.hashtags', 'schedules.performers', 'schedules.latitude', 'schedules.longitude', 'schedules.display_start_date', 'schedules.date_precision', 'schedules.timezone', 'schedules.event_end_time', 'schedules.event_start_time', 'events.deleted_at', 'schedules.title']) {
     assert.ok(names.has(expected), `${expected} was not found by the introspection`);
   }
 });

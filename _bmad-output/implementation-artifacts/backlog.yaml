@@ -5305,3 +5305,10 @@ items:
      title: "Discovery: rank events partly by what many users favorite, schedule and read",
      ref: [implementation-artifacts/backlog/IDEA-270102-xfb-discovery-trend-signal.md],
      touches: [app:backend, pkg:domain, pkg:database, cross:prd]}
+
+  FIND-270102-tab:
+    {type: finding, status: backlog, created: 2027-01-02, impact: latent, effort: s,
+     title: "Keyword search leaf textSearch: no index-use test, unescaped wildcards, weak ratchet canaries and a few migration notes",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:database],
+     note: "Deferred from: bmad-code-review slice C27, Story 18.1 (2027-01-02). 1 batch of related findings, all low."}

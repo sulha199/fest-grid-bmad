@@ -346,6 +346,29 @@ async function main(): Promise<void> {
     })
   );
 
+  // Story 18.1 (AC 6, AD-77): the keyword leaf `textSearch` over the event name, the location and every schedule title and performer. The
+  // three words are read from the loaded data: a rare one (a token of one schedule title, found in few rows), a common one (the most frequent
+  // token of 4 or more letters of the event names) and a two-character one (too short for a trigram: a scan is expected and accepted).
+  const [commonWord] = (await db.execute(sql`SELECT w FROM (SELECT lower(regexp_split_to_table(event_name, '\\s+')) AS w FROM events WHERE deleted_at IS NULL) t WHERE length(w) >= 4 GROUP BY w ORDER BY count(*) DESC LIMIT 1`)) as unknown as Array<{ w: string }>;
+  const [rareWord] = (await db.execute(sql`SELECT w FROM (SELECT lower(regexp_split_to_table(title, '\\s+')) AS w FROM schedules WHERE title IS NOT NULL) t WHERE length(w) >= 6 GROUP BY w HAVING count(*) <= 3 LIMIT 1`)) as unknown as Array<{ w: string }>;
+  const keywordWords: Array<[string, string | undefined]> = [
+    ['rare word', rareWord?.w],
+    ['common word', commonWord?.w],
+    ['two-character word', commonWord?.w.slice(0, 2)],
+  ];
+  for (const [label, word] of keywordWords) {
+    if (!word) {
+      console.warn(`[explain-events-queries] No ${label} found in the loaded data -- skipping its keyword scenario.`);
+      continue;
+    }
+    results.push(
+      await runGetEventsScenario(schema, context, explainClient, `getEvents textSearch ${label}`, getEventsQuery, {
+        limit: 20,
+        query: { field: 'textSearch', operator: 'contains', value: word },
+      })
+    );
+  }
+
   // Story 11.33 (AC 5): month-only rows (`schedules.date_precision = 'month'`) change the `overlaps` predicate and the next-date ordering of
   // `Query.events`. `seed:volume` has none, so the operator first turns a few hundred rows of one fictional month into month rows (recipe in
   // the story file, "EXPLAIN recipe"). Added only when such rows exist, so the script still runs on a plain volume database.
