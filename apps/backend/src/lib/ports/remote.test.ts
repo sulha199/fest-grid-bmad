@@ -1,7 +1,10 @@
 import test from 'node:test';
 import * as assert from 'node:assert';
+import { spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { pathToFileURL } from 'node:url';
+import { join } from 'node:path';
 import { decodeWire, encodeWire, type PortRequest } from '@festgrid/domain/port-contract';
 import { beginPortInvocation, flushPortComparisons, RemotePortError, setPortInvoker, wrapPort, type PortInvoker } from './remote.js';
 import type { DedupPort } from './dedup.js';
@@ -14,12 +17,15 @@ const MARKER_NAME = 'Quokka Lantern Parade';
 
 type Args = unknown[];
 
+/** The fields a pair decision needs to be accepted from a remote answer. */
+const DECIDED = { today: { tier: 'low', score: 0 }, withClue: { tier: 'low', score: 0 }, coreGate: null, coreLift: false };
+
 /** An in-process dedup port of the test's own, so that no test depends on a rule: each pair is answered with itself. */
 function fakeDedup(log: string[] = []): DedupPort {
   return {
     async decidePairs(inputs: Args) {
       log.push('decidePairs');
-      return inputs.map((input) => ({ seen: input }));
+      return inputs.map((input) => ({ ...DECIDED, seen: input }));
     },
     async decideMonthPlaceholders(inputs: Args) {
       log.push('decideMonthPlaceholders');
@@ -44,7 +50,7 @@ const pairs = (...values: unknown[]) => values as never;
 
 const ok = (result: unknown) => ({ Payload: Buffer.from(encodeWire({ result })) });
 const request = (payload: string) => decodeWire(payload) as PortRequest;
-const equalAnswer: PortInvoker = async (_fn, payload) => ok((request(payload).args[0] as Args).map((input) => ({ seen: input })));
+const equalAnswer: PortInvoker = async (_fn, payload) => ok((request(payload).args[0] as Args).map((input) => ({ ...DECIDED, seen: input })));
 const hang: PortInvoker = () => new Promise(() => {});
 
 function setMode(mode: string | undefined, functionName: string | null = FUNCTION) {
@@ -92,7 +98,7 @@ test('off (unset, empty, off or unknown): the in-process answer, nothing asked, 
   });
   for (const mode of [undefined, '', 'off', 'COMPARE', 'on']) {
     setMode(mode);
-    assert.deepStrictEqual(await wrapped().decidePairs(pairs(1)), [{ seen: 1 }], String(mode));
+    assert.deepStrictEqual(await wrapped().decidePairs(pairs(1)), [{ ...DECIDED, seen: 1 }], String(mode));
   }
   assert.deepStrictEqual(asked, []);
   assert.deepStrictEqual(await flushedLines(t), []);
@@ -126,7 +132,7 @@ test('compare, equal: the in-process answer is used and one call is counted; the
   // Both values plain JSON would lose.
   const input = { minDayDiff: Infinity, createdAt: new Date('2033-02-03T04:05:06Z'), name: MARKER_NAME };
   const answer = await wrapped().decidePairs(pairs(input));
-  assert.deepStrictEqual(answer, [{ seen: input }]);
+  assert.deepStrictEqual(answer, [{ ...DECIDED, seen: input }]);
   const lines = await flushedLines(t);
   assert.strictEqual(seen[0]!.fn, FUNCTION);
   assert.deepStrictEqual(seen[0]!.request, { version: 1, port: 'dedup', method: 'decidePairs', args: [[input]] });
@@ -158,7 +164,7 @@ test('compare: what the caller changes, before or after, does not change the com
 test('compare, different: the in-process answer is used, diff is counted and no value is logged', async (t) => {
   setMode('compare');
   setPortInvoker(async () => ok([{ seen: 'another answer' }]));
-  assert.deepStrictEqual(await wrapped().decidePairs(pairs(MARKER_NAME)), [{ seen: MARKER_NAME }]);
+  assert.deepStrictEqual(await wrapped().decidePairs(pairs(MARKER_NAME)), [{ ...DECIDED, seen: MARKER_NAME }]);
   const [line] = await flushedLines(t);
   assert.deepStrictEqual(counts(line!), { fn: 'test', name: 'dedup.decidePairs', calls: 1, ...NONE, diff: 1 });
   assert.ok(!line!.includes(MARKER_NAME) && !line!.includes('another answer'));
@@ -191,7 +197,7 @@ test('compare, failure: function error, transport error, codec error, short batc
   ];
   for (const invoker of failures) {
     setPortInvoker(invoker);
-    assert.deepStrictEqual(await wrapped().decidePairs(pairs(1)), [{ seen: 1 }]);
+    assert.deepStrictEqual(await wrapped().decidePairs(pairs(1)), [{ ...DECIDED, seen: 1 }]);
   }
   // An argument the wire cannot carry, and no function name.
   setPortInvoker(equalAnswer);
@@ -228,7 +234,7 @@ test('compare, slow: no answer 2 s after sending counts as a timeout and the cal
     signal = abortSignal;
     return new Promise(() => {});
   });
-  assert.deepStrictEqual(await wrapped().decidePairs(pairs(1)), [{ seen: 1 }]);
+  assert.deepStrictEqual(await wrapped().decidePairs(pairs(1)), [{ ...DECIDED, seen: 1 }]);
   const [line] = await flushedLines(t);
   assert.deepStrictEqual(counts(line!), { fn: 'test', name: 'dedup.decidePairs', calls: 1, ...NONE, timeout: 1 });
   assert.strictEqual(signal?.aborted, true);
@@ -259,7 +265,7 @@ test('flush: a call still open one second before the end of the invocation is ab
 
 test('remote, answer: the decoded answer is used and the in-process method is not called', async () => {
   setMode('remote');
-  const result = [{ at: new Date('2033-01-01T00:00:00Z'), minDayDiff: Infinity }];
+  const result = [{ ...DECIDED, at: new Date('2033-01-01T00:00:00Z'), minDayDiff: Infinity }];
   setPortInvoker(async () => ok(result));
   const called: string[] = [];
   assert.deepStrictEqual(await wrapped(called).decidePairs(pairs(1)), result);
@@ -312,7 +318,7 @@ test('remote: a passing failure is tried again and the answer is used', async ()
     if (++tried === 1) throw new Error('reset');
     return equalAnswer(...input);
   });
-  assert.deepStrictEqual(await wrapped().decidePairs(pairs(1)), [{ seen: 1 }]);
+  assert.deepStrictEqual(await wrapped().decidePairs(pairs(1)), [{ ...DECIDED, seen: 1 }]);
   assert.strictEqual(tried, 2);
 });
 
@@ -336,10 +342,20 @@ test('remote, time budget: calls share it, an unanswered one times out within it
   assert.strictEqual(tried, before);
 });
 
-test('the SDK client does not retry on its own: compare sends one request, remote two', async (t) => {
+// One test for both, because the SDK client is made once per process, with the endpoint of its first use.
+test('the SDK client does not retry on its own: compare sends one request, remote two; also when a 200 response drops', async (t) => {
   let received = 0;
-  const server = createServer((_request, response) => {
+  let drop = false;
+  const server = createServer((incoming, response) => {
     received++;
+    if (drop) {
+      incoming.resume();
+      incoming.on('end', () => {
+        response.writeHead(200, { 'content-length': '500' });
+        response.write('{"result":', () => setImmediate(() => response.destroy()));
+      });
+      return;
+    }
     response.writeHead(500, { 'content-type': 'application/json' });
     response.end(JSON.stringify({ message: 'unavailable' }));
   });
@@ -373,6 +389,10 @@ test('the SDK client does not retry on its own: compare sends one request, remot
   setMode('remote');
   await assert.rejects(wrapped().decidePairs(pairs(1)), assertRemoteError('transport'));
   assert.strictEqual(received, 3);
+
+  drop = true;
+  await assert.rejects(wrapped().decidePairs(pairs(1)), assertRemoteError('transport'));
+  assert.strictEqual(received, 5);
 });
 
 test('the extraction port keeps its call names when wrapped', () => {
@@ -382,4 +402,148 @@ test('the extraction port keeps its call names when wrapped', () => {
     postCallRequest: async () => ({}) as never,
   });
   assert.deepStrictEqual(Object.keys(port), ['mainRequestParts', 'mainUserText', 'postCallRequest']);
+});
+
+const turn = () => new Promise((resolve) => setImmediate(resolve));
+
+/** An invoke that hangs until the test answers it, with the clock and the timers in the test's hands. */
+function heldInvoke(t: test.TestContext) {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const sent: Array<(response: Awaited<ReturnType<PortInvoker>>) => void> = [];
+  setPortInvoker(() => new Promise((resolve) => sent.push(resolve)));
+  return sent;
+}
+
+function track(call: Promise<unknown>) {
+  const state: { done: boolean; value?: unknown; error?: unknown } = { done: false };
+  void call.then(
+    (value) => Object.assign(state, { done: true, value }),
+    (error) => Object.assign(state, { done: true, error })
+  );
+  return state;
+}
+
+test('remote: one attempt waits 5 s, and there are two', async (t) => {
+  setMode('remote');
+  const sent = heldInvoke(t);
+  const call = track(wrapped().decidePairs(pairs(1)));
+  await turn();
+  for (const attempts of [1, 2]) {
+    t.mock.timers.tick(4_999);
+    await turn();
+    await turn();
+    assert.deepStrictEqual([sent.length, call.done], [attempts, false], 'still waiting just before 5 s');
+    t.mock.timers.tick(1);
+    await turn();
+    await turn();
+  }
+  assert.strictEqual(sent.length, 2);
+  assert.ok(call.done);
+  assertRemoteError('timeout')(call.error);
+});
+
+test('remote: an answer that arrives in the same event-loop turn, after the timer, is used', async (t) => {
+  setMode('remote');
+  const sent = heldInvoke(t);
+  const call = track(wrapped().decidePairs(pairs(1)));
+  await turn();
+  t.mock.timers.tick(5_000);
+  sent[0]!(ok([{ ...DECIDED, seen: 'late' }]));
+  await turn();
+  await turn();
+  assert.deepStrictEqual(call.value, [{ ...DECIDED, seen: 'late' }]);
+  assert.strictEqual(sent.length, 1);
+});
+
+test('flush: it stops waiting one second before the end of the invocation', async (t) => {
+  setMode('compare');
+  heldInvoke(t);
+  beginPortInvocation({ fn: 'api', context: { getRemainingTimeInMillis: () => 1_500 } });
+  await wrapped().decidePairs(pairs(1));
+  await turn();
+  t.mock.method(console, 'log', () => {});
+  const flush = track(flushPortComparisons());
+  t.mock.timers.tick(499);
+  await turn();
+  assert.strictEqual(flush.done, false);
+  t.mock.timers.tick(1);
+  await turn();
+  assert.strictEqual(flush.done, true, 'the comparison has 2 s, the flush only 500 ms');
+});
+
+test('off loads no Lambda SDK', () => {
+  // A child process, because this one has loaded it already. The hook reports each module the child resolves.
+  const script = `
+    import { registerHooks } from 'node:module';
+    let loaded = false;
+    registerHooks({ resolve(specifier, context, next) { if (specifier === '@aws-sdk/client-lambda') loaded = true; return next(specifier, context); } });
+    const { wrapPort, flushPortComparisons } = await import(${JSON.stringify(pathToFileURL(join(__dirname, 'remote.ts')).href)});
+    const port = wrapPort('dedup', { pickMonthCandidate: async () => null });
+    await port.pickMonthCandidate([{}]);
+    await flushPortComparisons();
+    process.stdout.write('loaded=' + loaded);
+  `;
+  const run = (mode: string) =>
+    spawnSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', script], {
+      cwd: __dirname,
+      encoding: 'utf8',
+      timeout: 60_000,
+      env: {
+        PATH: process.env.PATH,
+        PORTS_MODE: mode,
+        PORTS_FN: FUNCTION,
+        // Nothing leaves the machine: a closed local port.
+        AWS_ENDPOINT_URL_LAMBDA: 'http://127.0.0.1:9',
+        AWS_REGION: 'us-east-1',
+        AWS_ACCESS_KEY_ID: 'test',
+        AWS_SECRET_ACCESS_KEY: 'test',
+      },
+    });
+  for (const [mode, expected] of [['off', 'loaded=false'], ['', 'loaded=false'], ['compare', 'loaded=true']] as const) {
+    const child = run(mode);
+    assert.strictEqual(child.status, 0, child.stderr);
+    assert.ok(child.stdout.endsWith(expected), `${mode}: ${child.stdout}`);
+  }
+});
+
+test('remote: a badly shaped answer is a shape error, asked once; compare counts it as a difference', async (t) => {
+  setMode('remote');
+  const merge = { decision: { outcome: 'no_merge', failed: null, eventCount: 2, groups: [], mergingGroups: 0, mergedEvents: 0, half: { counted: 0, total: 2 }, modeCounts: [] }, merged: null, builtTiers: [] };
+  const parts = { systemInstruction: 's', responseSchema: {}, maxOutputTokens: 1 };
+  const bad: Array<[string, string, unknown[]]> = [
+    ['dedup', 'mergePostTiers', [null, {}, { ...merge, decision: {} }, { ...merge, merged: {} }, { ...merge, builtTiers: null }]],
+    ['dedup', 'pickMonthCandidate', [7, {}]],
+    ['dedup', 'decidePairs', [[null], [{}]]],
+    ['dedup', 'decideMonthPlaceholders', [[{}]]],
+    ['dedup', 'decideStubRepeats', [[1]]],
+    ['extraction', 'mainRequestParts', [null, { ...parts, maxOutputTokens: '1' }]],
+    ['extraction', 'mainUserText', [{}]],
+    ['extraction', 'postCallRequest', [parts]],
+    ['eventGroups', 'seriesKeys', [[null]]],
+    ['eventGroups', 'planGroup', [{}, { action: 'attach' }, { action: 'create', memberEventIds: 'x' }]],
+  ];
+  for (const [port, method, results] of bad) {
+    for (const result of results) {
+      let asked = 0;
+      setPortInvoker(async () => {
+        asked++;
+        return ok(result);
+      });
+      const call = wrapPort(port as 'dedup', { [method]: async (_input: unknown[]) => null });
+      await assert.rejects(
+        (call as Record<string, (input: unknown[]) => Promise<unknown>>)[method]!([1]),
+        (error) => error instanceof RemotePortError && error.kind === 'shape',
+        `${port}.${method} ${JSON.stringify(result)}`
+      );
+      assert.strictEqual(asked, 1);
+    }
+  }
+  setPortInvoker(async () => ok(merge));
+  assert.deepStrictEqual(await wrapped().mergePostTiers([1] as never, null), merge);
+
+  setMode('compare');
+  setPortInvoker(async () => ok({}));
+  await wrapped().mergePostTiers([1] as never, null);
+  const [line] = await flushedLines(t);
+  assert.deepStrictEqual(counts(line!), { fn: 'test', name: 'dedup.mergePostTiers', calls: 1, ...NONE, diff: 1 });
 });

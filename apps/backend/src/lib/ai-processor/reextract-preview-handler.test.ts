@@ -6,6 +6,7 @@ import { REEXTRACT_PHASE_PREVIEW, readHeldPost } from '@festgrid/domain/jobs';
 import type { ReextractRefreshReport, ReextractionPreviewResult } from '@festgrid/domain/posts';
 import { db } from '../../db/client.js';
 import { AiGatewayExhaustedError } from '../ai-gateway/adapter.js';
+import { setPortInvoker } from '../ports/remote.js';
 import { createReextractFixtures } from '../extraction/reextract-test-support.js';
 import { reextractPreviewHandler } from './reextract-preview-handler.js';
 import { callGeminiForManualExtractionSeam, setCallGeminiForManualExtractionSeam } from './process-manual-extraction-job.js';
@@ -343,4 +344,35 @@ test('no log line carries the held caption, in a run that succeeds and in one th
     [console.log, console.warn, console.error] = originals;
   }
   assert.equal(lines.some((line) => line.includes('Held caption')), false);
+});
+
+test('PORTS_MODE=remote and no answer: the job fails before any model request, and nothing of the caption travels with the error', async (t) => {
+  const post = await fx.makePost(accountId, { content: 'Fictional remote caption', imageUrl: fx.freshUrl('remote'), additionalImageUrls: [] });
+  const requests: any[] = [];
+  gemini([previewEvent(`Remote ${fx.suffix}`)], requests);
+  fakeImages();
+  const saved = { mode: process.env.PORTS_MODE, fn: process.env.PORTS_FN };
+  t.after(() => {
+    setPortInvoker(undefined);
+    for (const [key, value] of [['PORTS_MODE', saved.mode], ['PORTS_FN', saved.fn]] as const) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  process.env.PORTS_MODE = 'remote';
+  process.env.PORTS_FN = 'fictional-worker';
+  let asked = 0;
+  setPortInvoker(async () => {
+    asked++;
+    return { FunctionError: 'Unhandled' };
+  });
+  t.mock.method(console, 'error', () => {});
+
+  // The engine ends a job whose handler throws as FAILED with a fixed message.
+  await assert.rejects(runPhase2(post.id, noRefresh), (error: Error) => {
+    assert.equal(error.message, 'The re-extract preview failed unexpectedly (RemotePortError)');
+    return true;
+  });
+  assert.equal(asked, 1);
+  assert.equal(requests.length, 0);
 });

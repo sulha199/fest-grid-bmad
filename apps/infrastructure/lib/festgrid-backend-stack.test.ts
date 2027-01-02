@@ -1464,7 +1464,7 @@ test('FestgridBackendStack: prod has ops alarms that publish to an SNS topic wit
 
   template.resourceCountIs('AWS::SNS::Topic', 1);
   template.hasResourceProperties('AWS::SNS::Subscription', { Protocol: 'email', Endpoint: 'owner@example.test' });
-  template.resourceCountIs('AWS::CloudWatch::Alarm', 4);
+  template.resourceCountIs('AWS::CloudWatch::Alarm', 5);
 
   const topicActions = [{ Ref: Match.stringLikeRegexp('^OpsAlertsTopic') }];
 
@@ -1517,10 +1517,32 @@ test('FestgridBackendStack: prod has ops alarms that publish to an SNS topic wit
   });
 });
 
+test('FestgridBackendStack: a message in the data-ingestion dead-letter queue alarms the ops topic', () => {
+  const template = synthProdTemplate('TestStackIngestionDlqAlarm');
+  const [queueId] = Object.keys(
+    template.findResources('AWS::SQS::Queue', { Properties: { QueueName: 'festgrid-data-ingestion-queue-dlq-prod' } })
+  );
+  assert.ok(queueId);
+
+  template.hasResourceProperties('AWS::CloudWatch::Alarm', {
+    AlarmName: 'festgrid-prod-data-ingestion-dlq-not-empty',
+    Namespace: 'AWS/SQS',
+    MetricName: 'ApproximateNumberOfMessagesVisible',
+    Dimensions: [{ Name: 'QueueName', Value: { 'Fn::GetAtt': [queueId, 'QueueName'] } }],
+    Statistic: 'Maximum',
+    Period: 300,
+    Threshold: 1,
+    EvaluationPeriods: 1,
+    ComparisonOperator: 'GreaterThanOrEqualToThreshold',
+    TreatMissingData: 'notBreaching',
+    AlarmActions: [{ Ref: Match.stringLikeRegexp('^OpsAlertsTopic') }],
+  });
+});
+
 test('FestgridBackendStack: without OPS_ALERT_EMAIL the prod alarms still exist but nothing is subscribed (IDEA-096)', () => {
   const template = synthProdTemplate('TestStackOpsAlertsNoEmail');
 
-  template.resourceCountIs('AWS::CloudWatch::Alarm', 4);
+  template.resourceCountIs('AWS::CloudWatch::Alarm', 5);
   template.resourceCountIs('AWS::SNS::Subscription', 0);
 });
 

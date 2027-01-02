@@ -18,5 +18,6 @@
   - [8. Moderation Bridge](./8-moderation-bridge.md)
   - [9. Re-extract (moderation bridge)](./9-reextract-bridge.md)
   - [10. Capacity and plan limits](./10-capacity-and-plan-limits.md)
+  - [11. Redrive the data-ingestion dead-letter queue](./11-ingestion-dlq-redrive.md)
   - [CI pipeline](./ci-pipeline.md)
   - [Note for the Future](#note-for-the-future)

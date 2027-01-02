@@ -10,6 +10,7 @@
  */
 import { isDeepStrictEqual } from 'node:util';
 import { WIRE_VERSION, assertBatchAnswered, decodeWire, encodeWire, type PortName } from '@festgrid/domain/port-contract';
+import { answerHasShape } from './remote-answer-shape.js';
 
 /** One attempt of a comparison; an answer later than this is counted and dropped. */
 const COMPARE_TIMEOUT_MS = 2_000;
@@ -21,7 +22,7 @@ const STALLED_AFTER_MS = 250;
 const REMOTE_RESERVE_MS = 5_000;
 const FLUSH_RESERVE_MS = 1_000;
 
-export type RemoteFailureKind = 'config' | 'transport' | 'rejected' | 'timeout' | 'budget' | 'function' | 'codec' | 'short-batch';
+export type RemoteFailureKind = 'config' | 'transport' | 'rejected' | 'timeout' | 'budget' | 'function' | 'codec' | 'short-batch' | 'shape';
 
 /** It has no `cause` on purpose: callers log whole error objects, and a cause could carry the request. */
 export class RemotePortError extends Error {
@@ -111,6 +112,11 @@ export function beginPortInvocation(options: {
   invocation = { fn, getRemainingTimeInMillis: context?.getRemainingTimeInMillis?.bind(context), budgetMs, spentMs: 0 };
 }
 
+/** True when a port call waits on the remote function out of a budget that all calls of the invocation share (the API). */
+export function portCallsAreBudgeted(): boolean {
+  return process.env.PORTS_MODE === 'remote' && invocation.budgetMs !== undefined;
+}
+
 type Attempt =
   | { outcome: 'answer'; response: PortInvokeResponse; ms: number }
   | { outcome: 'error'; error: unknown; ms: number }
@@ -176,10 +182,13 @@ function readAnswer(port: PortName, method: string, args: unknown[], response: P
   return { result: decoded.result };
 }
 
-/** A network error has no HTTP status; throttling and server errors are passing; any other status is the request itself. */
+/**
+ * A network error has no HTTP status; a success status on an error means the response dropped while it was read; throttling and
+ * server errors are passing; any other status is the request itself.
+ */
 function sendFailure(error: unknown): { kind: RemoteFailureKind; retry: boolean } {
   const status = (error as { $metadata?: { httpStatusCode?: number } } | null)?.$metadata?.httpStatusCode;
-  if (status === undefined || status === 429 || status >= 500) return { kind: 'transport', retry: true };
+  if (status === undefined || status < 300 || status === 429 || status >= 500) return { kind: 'transport', retry: true };
   return { kind: 'rejected', retry: false };
 }
 
@@ -215,6 +224,8 @@ async function askRemote(port: PortName, method: string, args: unknown[]): Promi
     if (sent.outcome === 'answer') {
       const answer = readAnswer(port, method, args, sent.response);
       if ('kind' in answer) throw fail(answer.kind);
+      // Only an answer that is used is checked for its shape; a comparison counts a wrong one as a difference.
+      if (!answerHasShape(port, method, answer.result)) throw fail('shape');
       return answer.result;
     }
     if (sent.outcome === 'error') {

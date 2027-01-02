@@ -6,6 +6,7 @@ import { EXTRACTION_CURSOR_VERSION, type ExtractionCursor, type ProcessingJobMes
 import { db } from '../../db/client.js';
 import { setSendSqsMessage, sendSqsMessage } from '../aws/send-sqs-message.js';
 import { readExtractionCursor, startExtractionCursor } from '../posts/extraction-cursor-store.js';
+import { setPortInvoker } from '../ports/remote.js';
 import { callGeminiSeam, markPostExtractedSeam, processAiJob, setCallGeminiSeam, setMarkPostExtractedSeam } from './process-ai-job.js';
 
 // AD-46..AD-51 (slice 5): the first request starts a chain, and a step message runs one window of it.
@@ -478,6 +479,41 @@ test('stepped extraction: first request and steps (AD-46..AD-51)', async (t) => 
     assert.deepStrictEqual(ingested.map((e) => e.eventName), ['Kept Half'], 'the finished half is ingested, not discarded');
     const r = await row(post.id);
     assert.deepStrictEqual([r.isExtracted, r.extractionPartial], [true, true]);
+  });
+
+  await t.test('PORTS_MODE=remote and no answer: a step consumes no request and no resume attempt, however often it fails', async (t) => {
+    const saved = { mode: process.env.PORTS_MODE, fn: process.env.PORTS_FN };
+    t.after(() => {
+      setPortInvoker(undefined);
+      for (const [key, value] of [['PORTS_MODE', saved.mode], ['PORTS_FN', saved.fn]] as const) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    });
+    process.env.PORTS_MODE = 'remote';
+    process.env.PORTS_FN = 'fictional-worker';
+    let asked = 0;
+    setPortInvoker(async () => {
+      asked++;
+      return { FunctionError: 'Unhandled' };
+    });
+    gemini({ text: roundup([event('Never', '2027-02-01')]) });
+
+    // 1: queued by the resume pass, which counted an attempt. 0: a step of a chain that never stalled.
+    for (const resumeAttempts of [1, 0]) {
+      const post = await makePost(`port-down-${resumeAttempts}`);
+      const cursor = cursorFor(post.id, { resumeAttempts, requestsMade: 2 });
+      await startExtractionCursor(post.id, cursor);
+      asked = 0;
+      await processAiJob(stepMessage(post, cursor));
+
+      const stored = await readExtractionCursor(post.id);
+      assert.ok(stored, 'the chain is kept for the resume pass');
+      assert.deepStrictEqual([stored.requestsMade, stored.resumeAttempts, stored.stepCount], [2, 0, 0]);
+      assert.strictEqual(asked, 1);
+      assert.strictEqual(geminiCalls.length, 0);
+      assert.strictEqual((await row(post.id)).isExtracted, false);
+    }
   });
 
   await t.test('a redelivered first request whose chain already started re-enqueues the stored step instead of finishing the post', async () => {

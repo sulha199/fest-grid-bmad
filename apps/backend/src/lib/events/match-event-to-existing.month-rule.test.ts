@@ -9,7 +9,7 @@ import { insertEventWithPrimaryPost } from './set-event-primary-post.js';
 import { findMatchingEventWithClue, type MatchWithClue } from './match-event-to-existing.js';
 import { decideMatchTierWithCoreName, type CoreNameMatchInput } from '@festgrid/domain/events';
 import { decodeWire, encodeWire, type PortRequest } from '@festgrid/domain/port-contract';
-import { RemotePortError, setPortInvoker } from '../ports/remote.js';
+import { beginPortInvocation, RemotePortError, setPortInvoker } from '../ports/remote.js';
 import { buildMonthAdmissionQuery, MONTH_ADMISSION_LIMIT, type MonthRuleSwitch } from './month-placeholder-admission.js';
 
 // Story 11.35 (AC 2, 3, 8): rule M (the month-placeholder match) against local Postgres. Fictional names, accounts and fixed dates only; every row a
@@ -399,5 +399,36 @@ test('findMatchingEventWithClue: rule M, the month-placeholder match (Story 11.3
     }
     const off = await run(incoming, dayRow('2038-04-14', 'Wharf Hall'), 'off');
     assert.strictEqual(off.month.monthGate, 'shadow-error');
+
+    // Where the calls share a time budget (the API), a call that only feeds the log is not made; without one it still is.
+    const methods: string[] = [];
+    setPortInvoker(async (_fn, payload) => {
+      const { method, args } = decodeWire(payload) as PortRequest;
+      methods.push(method);
+      if (method !== 'decidePairs') return { FunctionError: 'Unhandled' };
+      return { Payload: Buffer.from(encodeWire({ result: (args[0] as CoreNameMatchInput[]).map((input) => decideMatchTierWithCoreName(input)) })) };
+    });
+    t.after(() => beginPortInvocation({ fn: 'test' }));
+    beginPortInvocation({ fn: 'api', budgetMs: 60_000 });
+    const budgeted = await run(incoming, dayRow('2038-04-14', 'Wharf Hall'), 'off');
+    assert.deepStrictEqual(methods, [] as string[], 'only the log would have read a call here');
+    assert.deepStrictEqual([budgeted.month.monthGate, budgeted.month.monthRuleSwitch, budgeted.clue.coreGate], [null, 'off', null]);
+    assert.strictEqual(budgeted.match?.candidate.id, off.match?.candidate.id);
+    await assert.rejects(run(incoming, dayRow('2038-04-14', 'Wharf Hall'), 'place'), RemotePortError);
+
+    methods.length = 0;
+    beginPortInvocation({ fn: 'ingestor' });
+    await run(incoming, dayRow('2038-04-14', 'Wharf Hall'), 'off');
+    assert.ok(methods.includes('decideMonthPlaceholders'));
+
+    // A stored day event that today's query finds: one deciding call, and the core-name shadow only where nothing is budgeted.
+    await stored({ name: name('Saffron Wharf Carnival'), day: '2038-04-14', location: 'Wharf Hall' });
+    methods.length = 0;
+    await run(incoming, dayRow('2038-04-14', 'Wharf Hall'), 'off');
+    assert.strictEqual(methods.filter((method) => method === 'decidePairs').length, 3, 'deciding, core-name shadow, admission');
+    methods.length = 0;
+    beginPortInvocation({ fn: 'api', budgetMs: 60_000 });
+    await run(incoming, dayRow('2038-04-14', 'Wharf Hall'), 'off');
+    assert.deepStrictEqual(methods, ['decidePairs'] as string[]);
   });
 });
