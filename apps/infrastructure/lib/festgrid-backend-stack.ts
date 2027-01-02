@@ -1324,6 +1324,20 @@ export class FestgridBackendStack extends cdk.Stack {
         treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
       });
       discoveryDailyRunIncompleteAlarm.addAlarmAction(notifyOps);
+
+      // A message in the ingestion dead-letter queue is an extracted event that was not saved, and the queue keeps it for at most one
+      // day from its first enqueue. Redrive steps: docs/infrastructure/11-ingestion-dlq-redrive.md.
+      const ingestionDlqAlarm = new cloudwatch.Alarm(this, `DataIngestionDlqAlarm-${stageName}`, {
+        alarmName: `festgrid-${stageName}-data-ingestion-dlq-not-empty`,
+        alarmDescription:
+          'Messages are in the data-ingestion dead-letter queue: extracted events that were not saved. They are deleted at most 1 day after they were first enqueued. Follow docs/infrastructure/11-ingestion-dlq-redrive.md now.',
+        metric: dataIngestionDlq.metricApproximateNumberOfMessagesVisible({ period: cdk.Duration.minutes(5), statistic: 'Maximum' }),
+        threshold: 1,
+        evaluationPeriods: 1,
+        comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+        treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+      });
+      ingestionDlqAlarm.addAlarmAction(notifyOps);
     }
   }
 }
