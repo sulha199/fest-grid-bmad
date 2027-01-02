@@ -76,6 +76,12 @@ interface WindowRun {
   requests: number;
 }
 
+/**
+ * Port failures in a row (before a request is counted) that give the resume attempt back: about a day at the 30 minute wait.
+ * Past it the attempts count again, so a port that never answers cannot keep a chain alive for ever.
+ */
+export const CHAIN_MAX_PORT_FAILURES = 48;
+
 const validatePayload = compileValidator<GeminiExtractionPayload>(extractedEventSchema);
 
 export async function processExtractionStep(message: ProcessingJobMessage, deps: ProcessExtractionStepDeps): Promise<void> {
@@ -171,6 +177,8 @@ export async function processExtractionStep(message: ProcessingJobMessage, deps:
         }
       );
       const counted: ExtractionCursor = { ...cursor, requestsMade: cursor.requestsMade + 1 };
+      // The request is built, so the port answers again.
+      delete counted.portFailures;
       if (!(await advanceExtractionCursor(postId, lease(), counted))) {
         throw new ChainStop('lease_lost');
       }
@@ -422,12 +430,18 @@ export async function processExtractionStep(message: ProcessingJobMessage, deps:
       return;
     }
     // A port failure before any request of this step was counted: give back the resume attempt that may have queued this step,
-    // so that a long outage of the remote function cannot use up the chain's attempts. Best effort.
-    if (error instanceof RemotePortError && cursor.requestsMade === taken.requestsMade && cursor.resumeAttempts > 0) {
+    // so that an outage of the remote function does not use up the chain's attempts. Only so many times in a row: a failure can
+    // also be permanent, and then the normal limits have to end the chain. Best effort.
+    if (error instanceof RemotePortError && cursor.requestsMade === taken.requestsMade) {
+      const portFailures = (cursor.portFailures ?? 0) + 1;
+      const giveBack = portFailures <= CHAIN_MAX_PORT_FAILURES && cursor.resumeAttempts > 0;
+      if (portFailures > CHAIN_MAX_PORT_FAILURES) {
+        console.warn(`[extraction-step] post=${postId} port-failure cap reached failures=${portFailures}; the resume attempt counts`);
+      }
       try {
-        await advanceExtractionCursor(postId, lease(), { ...cursor, resumeAttempts: cursor.resumeAttempts - 1 });
-      } catch (refundError) {
-        console.error(`[extraction-step] post=${postId} could not give back the resume attempt:`, refundError instanceof Error ? refundError.name : 'unknown');
+        await advanceExtractionCursor(postId, lease(), { ...cursor, portFailures, resumeAttempts: cursor.resumeAttempts - (giveBack ? 1 : 0) });
+      } catch (writeError) {
+        console.error(`[extraction-step] post=${postId} could not record the port failure:`, writeError instanceof Error ? writeError.name : 'unknown');
       }
     }
     // Anything else (a Gemini or ingestion-queue failure): the chain is left as it is, with its cursor, for the resume pass.

@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net';
 import { pathToFileURL } from 'node:url';
 import { join } from 'node:path';
 import { decodeWire, encodeWire, type PortRequest } from '@festgrid/domain/port-contract';
-import { beginPortInvocation, flushPortComparisons, RemotePortError, setPortInvoker, wrapPort, type PortInvoker } from './remote.js';
+import { beginPortInvocation, flushPortComparisons, portCallsAreBudgeted, RemotePortError, setPortInvoker, wrapPort, type PortInvoker } from './remote.js';
 import type { DedupPort } from './dedup.js';
 import type { ExtractionPort } from './extraction.js';
 
@@ -18,7 +18,12 @@ const MARKER_NAME = 'Quokka Lantern Parade';
 type Args = unknown[];
 
 /** The fields a pair decision needs to be accepted from a remote answer. */
-const DECIDED = { today: { tier: 'low', score: 0 }, withClue: { tier: 'low', score: 0 }, coreGate: null, coreLift: false };
+const DECIDED = {
+  today: { score: 0, scoredTier: 'low', tier: 'low', promotedByRule: false, promotionRule: null, stubRepeat: false, venueMatch: false, venueConflict: false },
+  withClue: { tier: 'low', score: 0 },
+  coreGate: null,
+  coreLift: false,
+};
 
 /** An in-process dedup port of the test's own, so that no test depends on a rule: each pair is answered with itself. */
 function fakeDedup(log: string[] = []): DedupPort {
@@ -393,6 +398,17 @@ test('the SDK client does not retry on its own: compare sends one request, remot
   drop = true;
   await assert.rejects(wrapped().decidePairs(pairs(1)), assertRemoteError('transport'));
   assert.strictEqual(received, 5);
+});
+
+test('calls are budgeted only in remote mode and only where a budget is set, so compare still makes every call in the API', (t) => {
+  t.after(() => beginPortInvocation({ fn: 'test' }));
+  beginPortInvocation({ fn: 'api', budgetMs: 8_000 });
+  for (const [mode, expected] of [[undefined, false], ['off', false], ['compare', false], ['remote', true]] as const) {
+    setMode(mode);
+    assert.strictEqual(portCallsAreBudgeted(), expected, String(mode));
+  }
+  beginPortInvocation({ fn: 'ingestor' });
+  assert.strictEqual(portCallsAreBudgeted(), false, 'no budget');
 });
 
 test('the extraction port keeps its call names when wrapped', () => {

@@ -35,7 +35,25 @@ aws sqs receive-message --region $REGION --queue-url $DLQ_URL \
 
 Read the Ingestor Lambda's log (`IngestorLambda`) for `pollAndDrainQueue: failed to process message`. Moving the messages back before the cause is fixed only fails them again. If the cause is the remote port function (`RemotePortError`), set the repository variable `PORTS_MODE` back to `compare` and redeploy.
 
-If the fix cannot land before the deadline, move the messages back anyway (step 3). A moved message counts as new, so the main queue keeps it for 4 days again. If it fails again it returns to the dead-letter queue, where the 1 day counts from the move.
+### How to redeploy after changing `PORTS_MODE`
+
+Changing the variable deploys nothing by itself. `.github/workflows/ci.yml` has no manual dispatch: it deploys only for a push to `master`, and a repository variable is read when a run is queued. Use one of these, after the variable is changed:
+
+- merge a pull request into `master`; or
+- re-run the **latest** `CI/CD Pipeline` run of `master`, with **Re-run all jobs** (GitHub allows it for 30 days). Never re-run an older run: it deploys that older commit again.
+
+```bash
+gh run list --workflow ci.yml --branch master --event push --limit 1
+gh run rerun <run-id>   # all jobs of that run
+```
+
+A run that was already queued or running when the variable changed may still carry the old value. The deploy is done when the job **Deploy Infrastructure to AWS** is green; it runs only after the tests and the migrations, so count that time against the deadline.
+
+### If the fix cannot land before the deadline
+
+**The owner decides, not the person on the runbook.** Moving a message back while the cause is not fixed renews its retention: it counts as new, the main queue can keep it for 4 more days, and it may hold a phone number. The choice is between that and losing the event (it then comes back only through a later scrape or a moderator re-extract).
+
+If the owner says yes, move the messages back (step 3) **once**. Write down the date of the move (no message bodies). If they fail again and return to the dead-letter queue, where the 1 day counts from the move, do not move them again before the cause is fixed: let them expire.
 
 ## 3. Move them back
 

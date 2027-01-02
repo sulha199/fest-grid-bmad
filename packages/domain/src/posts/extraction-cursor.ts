@@ -53,6 +53,11 @@ export interface ExtractionCursor {
   /** Requests after the first, counted before each call (AD-51 Rule 1). */
   requestsMade: number;
   resumeAttempts: number;
+  /**
+   * Port failures in a row that happened before a step's request was counted; absent means none. Removed when a step gets its
+   * request built.
+   */
+  portFailures?: number;
   rescrapeCount: number;
   lastRescrapeAt: string | null;
   itemsPerSlide: number | null;

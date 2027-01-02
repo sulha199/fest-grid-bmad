@@ -18,7 +18,7 @@ Written for the public announcement (Story 17.4). Figures are from 2026-12-29 an
 | Discovery read from Indonesia, direct to the API, 1 reader | read p50 1.02 s, p95 1.08 s; control p50 0.73 s; no errors. Over the 500 ms budget, mostly network time |
 | AWS Lambda account concurrency | 1,000 |
 | API errors | none since 25 December (138 errors and 4 throttles on 23 and 24 December) |
-| Alerts | 4 CloudWatch alarms in OK; SNS delivered 7 of 7 in 90 days |
+| Alerts | 4 CloudWatch alarms in OK (a fifth, on the ingestion dead-letter queue, was added after this reading); SNS delivered 7 of 7 in 90 days |
 | AWS budget | none |
 | CloudFront, December | 88,000 requests, 0.37 GB |
 | Supabase | database 213 MB of 500; 16 of 60 connections |
@@ -119,11 +119,11 @@ Until this story the script did not give its test user the consent that Story 17
 
 | What goes wrong | Who hears |
 |---|---|
-| Scraper provider degraded, no posts saved, daily Discovery run incomplete | CloudWatch alarm, SNS email to `OPS_ALERT_EMAIL` (the subscription must be confirmed) |
+| Scraper provider degraded, no posts saved, daily Discovery run incomplete, messages in the ingestion dead-letter queue ([runbook](./11-ingestion-dlq-redrive.md)) | CloudWatch alarm, SNS email to `OPS_ALERT_EMAIL` (the subscription must be confirmed) |
 | A user reports a system error | Email to `SYSTEM_ERROR_ALERT_EMAIL`, at most 10 in 10 minutes |
 | A Vercel, Supabase, PostHog or Geoapify quota | That vendor's notice (table above) |
 | AWS cost | Nobody. AWS Budgets notices are free: create one in Billing, Budgets |
-| Lambda throttled, or messages in a dead-letter queue | Nobody: no alarm |
+| Lambda throttled, or messages in the scraping or AI-processing dead-letter queue | Nobody: no alarm |
 | The API is slow, errors, or is down | Nobody: no alarm on API errors or latency, and no uptime check |
 
 ## Owner list
