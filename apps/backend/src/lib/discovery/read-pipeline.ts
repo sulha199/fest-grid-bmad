@@ -108,7 +108,7 @@ export function buildPipelineConditions(args: Pick<DiscoveryReadArgs, 'userId' |
   // Step 3: the caller's Not interested events.
   const notInterested = notInterestedCondition(args.userId);
   // Steps 4 and 5: default visibility, then the time window.
-  const fieldMap = buildEventFieldMap({ userId: args.userId, pastCutoff: { instant: args.now.toISOString(), hidePastEventsAfterDays: 0 } });
+  const fieldMap = buildEventFieldMap({ userId: args.userId, pastCutoff: { instant: args.now.toISOString(), hidePastEventsAfterDays: 0 }, excludesDeletedEvents: true });
   const conditions: QueryCondition[] = [...buildEventListVisibilityConditions({ hidePastEventsAfterDays: 0, userId: args.userId, now: args.now })];
   if (args.list !== 'ANYTIME') {
     const window = buildEventsQueryCondition({ temporalFilter: args.list, currentDate: args.now, timezone: args.timezone });

@@ -135,6 +135,8 @@ test('an insert, a delete and a real change of a listed column count', async () 
   expect(await rise((tx) => tx.execute(sql`update events set deleted_at = now() where id = ${eventId}`))).toBe(1);
   expect(await rise((tx) => tx.execute(sql`update events set categories = array['MUSIC'] where id = ${eventId}`))).toBe(1);
   expect(await rise((tx) => tx.execute(sql`update schedules set event_start_date = '2041-05-02' where id = ${scheduleId}`))).toBe(1);
+  // Story 18.1 (AD-71 rule 5 as amended): the title is listed, so a real change counts
+  expect(await rise((tx) => tx.execute(sql`update schedules set title = 'changed' where id = ${scheduleId}`))).toBe(1);
   expect(await rise((tx) => tx.execute(sql`update schedules set is_display = not is_display where id = ${scheduleId}`))).toBe(1);
   expect(await rise((tx) => tx.execute(sql`update schedules set latitude = -6.2, longitude = 106.8 where id = ${scheduleId}`))).toBe(1);
   expect(await rise((tx) => tx.execute(sql`update posts set hashtags = array['two'] where id = ${postId}`))).toBe(1);
@@ -142,9 +144,10 @@ test('an insert, a delete and a real change of a listed column count', async () 
 
 test('an update of a column that is not listed, to the same value, or a rolled-back write does not count', async () => {
   expect(await rise((tx) => tx.execute(sql`update events set description = 'changed' where id = ${eventId}`))).toBe(0);
-  expect(await rise((tx) => tx.execute(sql`update schedules set title = 'changed', ticket_price = 'paid' where id = ${scheduleId}`))).toBe(0);
+  expect(await rise((tx) => tx.execute(sql`update schedules set ticket_price = 'paid' where id = ${scheduleId}`))).toBe(0);
   expect(await rise((tx) => tx.execute(sql`update posts set content = 'another fictional caption' where id = ${postId}`))).toBe(0);
   // same value on a listed column, with the column in the SET list
+  expect(await rise((tx) => tx.execute(sql`update schedules set title = title where id = ${scheduleId}`))).toBe(0);
   expect(await rise((tx) => tx.execute(sql`update events set event_name = event_name, types = types where id = ${eventId}`))).toBe(0);
   expect(await rise((tx) => tx.execute(sql`update schedules set event_start_date = event_start_date, performers = performers where id = ${scheduleId}`))).toBe(0);
   expect(await rise((tx) => tx.execute(sql`update posts set hashtags = hashtags where id = ${postId}`))).toBe(0);

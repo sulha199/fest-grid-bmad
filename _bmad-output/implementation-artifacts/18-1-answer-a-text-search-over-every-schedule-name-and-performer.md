@@ -5,7 +5,7 @@
 - Epic: 18 (Search and Filter Redesign)
 - Story ID: 18.1
 - Story key: `18-1-answer-a-text-search-over-every-schedule-name-and-performer`
-- Status: ready-for-dev
+- Status: review
 - Process tier: Full (migration, hot query path, catalogue version)
 - Slice: C27 (batch `s-C27`); one code pull request, API only, no web half, no preview branch
 - Depends on: none. Must be **deployed** before Story 18.2 is merged (AD-77 rule 5).
@@ -32,19 +32,19 @@ From `epics.md` "Story 18.1" (PRD FR172, AD-77, AD-71 as amended). Numbered here
 
 ## Tasks / Subtasks
 
-- [ ] Task 1: Migration `0121_*` (AC: 3, 8)
-  - [ ] 1.1 Run `git fetch origin master`, merge it, check no other open pull request added a migration, then `pnpm run generate --custom --name=keyword_search_indexes` in `packages/database` (never hand-set the journal `when`).
-  - [ ] 1.2 Write the SQL (see "Migration" below): `pg_trgm` and the `search_path` line, the function, three indexes, the recreated `trg_schedules_catalogue_update` with `title`.
-  - [ ] 1.3 Migration test in `packages/database` or `apps/backend` (style of `scout-tables.schema.test.ts`): index names, partial predicates and function volatility read from `pg_indexes` and `pg_proc`.
-- [ ] Task 2: The leaf in SQL (AC: 1, 2, 4, 7)
-  - [ ] 2.1 `packages/graphql-select/drizzle-where.ts`: a descriptor that answers `contains` (see "Descriptor design"); tests in `drizzle-where.test.ts`.
-  - [ ] 2.2 New `apps/backend/src/lib/events/event-text-search.ts` builds the `UNION` SQL; `buildEventFieldMap` gets the `textSearch` entry and the `excludesDeletedEvents` input; the three call sites pass it (see "Current code state").
-- [ ] Task 3: Catalogue version (AC: 8)
-  - [ ] 3.1 Add `title` to `CATALOGUE_CHANGE_COLUMNS.schedules`; extend `catalogue-version.columns.test.ts` so it walks `textSearch` (see "Column test").
-  - [ ] 3.2 Spine: AD-71 rule 5 list gains `title` and the "Planned amendment" paragraph is marked built for 18.1's part; AD-77 notes the server half built (Story 18.1), the builder half still planned (18.2).
-- [ ] Task 4: Tests (AC: 1, 2, 4, 5, 7), see "Testing Requirements".
-- [ ] Task 5: Cost evidence (AC: 6): add the three scenarios to `apps/backend/src/explain-events-queries.ts`, run on a `seed:volume` database, write the measured times and the plans' index names in Completion Notes, run `seed:volume:clean` afterwards.
-- [ ] Task 6: Docs and closing (AC: 3, 8): `docs/infrastructure/3-database.md` (new indexes and function, beside the `idx_events_series_key_trgm` line), `CLAUDE.md` section 8 check (write `Legal docs: no change` in Completion Notes), `python3 scripts/story-size-check.py` on this file.
+- [x] Task 1: Migration `0121_*` (AC: 3, 8)
+  - [x] 1.1 Run `git fetch origin master`, merge it, check no other open pull request added a migration, then `pnpm run generate --custom --name=keyword_search_indexes` in `packages/database` (never hand-set the journal `when`).
+  - [x] 1.2 Write the SQL (see "Migration" below): `pg_trgm` and the `search_path` line, the function, three indexes, the recreated `trg_schedules_catalogue_update` with `title`.
+  - [x] 1.3 Migration test in `packages/database` or `apps/backend` (style of `scout-tables.schema.test.ts`): index names, partial predicates and function volatility read from `pg_indexes` and `pg_proc`.
+- [x] Task 2: The leaf in SQL (AC: 1, 2, 4, 7)
+  - [x] 2.1 `packages/graphql-select/drizzle-where.ts`: a descriptor that answers `contains` (see "Descriptor design"); tests in `drizzle-where.test.ts`.
+  - [x] 2.2 New `apps/backend/src/lib/events/event-text-search.ts` builds the `UNION` SQL; `buildEventFieldMap` gets the `textSearch` entry and the `excludesDeletedEvents` input; the three call sites pass it (see "Current code state").
+- [x] Task 3: Catalogue version (AC: 8)
+  - [x] 3.1 Add `title` to `CATALOGUE_CHANGE_COLUMNS.schedules`; extend `catalogue-version.columns.test.ts` so it walks `textSearch` (see "Column test").
+  - [x] 3.2 Spine: AD-71 rule 5 list gains `title` and the "Planned amendment" paragraph is marked built for 18.1's part; AD-77 notes the server half built (Story 18.1), the builder half still planned (18.2).
+- [x] Task 4: Tests (AC: 1, 2, 4, 5, 7), see "Testing Requirements".
+- [x] Task 5: Cost evidence (AC: 6): add the three scenarios to `apps/backend/src/explain-events-queries.ts`, run on a `seed:volume` database, write the measured times and the plans' index names in Completion Notes, run `seed:volume:clean` afterwards.
+- [x] Task 6: Docs and closing (AC: 3, 8): `docs/infrastructure/3-database.md` (new indexes and function, beside the `idx_events_series_key_trgm` line), `CLAUDE.md` section 8 check (write `Legal docs: no change` in Completion Notes), `python3 scripts/story-size-check.py` on this file.
 
 ## Dev Notes
 
@@ -128,11 +128,11 @@ New: `apps/backend/src/lib/events/event-text-search.ts` (+ `.test.ts`), migratio
 
 ## Global Rules References
 
-- [ ] `_bmad-output/project-context.md` and area files `backend-database.md` (BD-09 to BD-14, BD-27), `security.md`, `testing.md`
-- [ ] `_bmad-output/planning-artifacts/story-content-structure.md`
-- [ ] Architecture spine AD-77, AD-71, AD-8 (soft delete), AD-1/AD-2 (single query endpoint)
-- [ ] `docs/infrastructure/index.md`, `ci-pipeline.md`, `3-database.md`
-- [ ] `CLAUDE.md` sections 6 (status pull request), 7 (no preview branch needed), 8 (legal docs)
+- [x] `_bmad-output/project-context.md` and area files `backend-database.md` (BD-09 to BD-14, BD-27), `security.md`, `testing.md`
+- [x] `_bmad-output/planning-artifacts/story-content-structure.md`
+- [x] Architecture spine AD-77, AD-71, AD-8 (soft delete), AD-1/AD-2 (single query endpoint)
+- [x] `docs/infrastructure/index.md`, `ci-pipeline.md`, `3-database.md`
+- [x] `CLAUDE.md` sections 6 (status pull request), 7 (no preview branch needed), 8 (legal docs)
 
 ## Implementation Plan (Rule-Compliant)
 
@@ -160,10 +160,10 @@ BD-12 (indexes on searched columns) -> three GIN indexes. BD-13 (hottest endpoin
 
 ## Pre-Coding Approval Gate
 
-- [ ] Scope confirmation: API only, leaf + indexes + catalogue `title`; builders and Scout fields are 18.2's
-- [ ] Architecture and boundary confirmation: SQL in `apps/backend`, generic hook in `graphql-select`, nothing in `packages/domain`
-- [ ] Testing plan confirmation: section below
-- [ ] Human approval state: **pending approval**
+- [x] Scope confirmation: API only, leaf + indexes + catalogue `title`; builders and Scout fields are 18.2's
+- [x] Architecture and boundary confirmation: SQL in `apps/backend`, generic hook in `graphql-select`, nothing in `packages/domain`
+- [x] Testing plan confirmation: section below
+- [x] Human approval state: approved by delegate: decider on 2027-01-02 (decisions file of batch `s-C27`, "For every story in this batch")
 
 ## Testing Requirements
 
@@ -179,14 +179,14 @@ BD-12 (indexes on searched columns) -> three GIN indexes. BD-13 (hottest endpoin
 
 ## Deliverables Checklist
 
-- [ ] Migration + journal + snapshot
-- [ ] `containsCondition` + `event-text-search.ts` + field map entry
-- [ ] Catalogue list and column test
-- [ ] Tests above, all green through the row-count ratchet
-- [ ] EXPLAIN evidence and three timings in Completion Notes; index build time
-- [ ] Spine AD-71 and AD-77 updated, `3-database.md` updated
-- [ ] `Legal docs: no change` recorded (no new personal data, vendor, cookie, retention or user-facing behaviour: the API matches more events for words the user already types)
-- [ ] Story file within 40 KB
+- [x] Migration + journal + snapshot
+- [x] `containsCondition` + `event-text-search.ts` + field map entry
+- [x] Catalogue list and column test
+- [x] Tests above, all green through the row-count ratchet
+- [x] EXPLAIN evidence and three timings in Completion Notes; index build time
+- [x] Spine AD-71 and AD-77 updated, `3-database.md` updated
+- [x] `Legal docs: no change` recorded (no new personal data, vendor, cookie, retention or user-facing behaviour: the API matches more events for words the user already types)
+- [x] Story file within 40 KB
 
 ## Out of Scope
 
@@ -202,14 +202,50 @@ BD-12 (indexes on searched columns) -> three GIN indexes. BD-13 (hottest endpoin
 
 ## Completion Status
 
-Ready for development. Ultimate context engine analysis completed - comprehensive developer guide created.
+Implemented; in review. All 8 ACs shown by tests or by the evidence in Completion Notes.
 
 ## Dev Agent Record
 
 ### Agent Model Used
 
+Claude Sonnet 5.5
+
 ### Debug Log References
+
+`story-records/18-1-answer-a-text-search-over-every-schedule-name-and-performer.md`
 
 ### Completion Notes List
 
+- Migration `0121_keyword_search_indexes.sql`: `pg_trgm`, `IMMUTABLE PARALLEL SAFE` SQL function (inlining works, no plpgsql needed), three GIN indexes, trigger recreated with `title`. `drizzle-kit generate`: no schema change.
+- `containsCondition` hook in `drizzle-where.ts` (blank/non-string value gives `false`); `event-text-search.ts` builds the `UNION`; the descriptor carries `columns` (test proves it equals the SQL's columns). `excludesDeletedEvents` passed by the resolver and `buildPipelineConditions`.
+- Deviation recorded: `events.location` is `NOT NULL` in the schema (story text said nullable); "no location" is `''`. Negated leaf keeps it; the old negated form did too (recorded in the parity test).
+- EXPLAIN (30,012 events, 41,948 schedules): rare word "cancellation" main select 7.9 ms, all four trigram indexes used (0.5 ms for the id set); common word "event" 704 ms (planner chooses Seq Scan on events, the word is in almost every name); two-character word "ev" 797 ms (no trigram, accepted by AD-77). Index build on volume data: 89 + 44 + 102 ms. Volume rows cleaned.
+- Verification: tests via `run-check.ts --kind test` pass except 51 `[infrastructure]` tests that need prod deploy env variables (SUPABASE_URL, FIREBASE_*, SES_*), not touched by this story; lint and build pass. `packages/database` catalogue test adjusted (`title` is now a listed column).
+- Not built as an HTTP-level `Query.events` test: the leaf is tested through the real field map with `activeOnly`, `includeDeleted` and `buildPipelineConditions`.
+- Legal docs: no change
+
 ### File List
+
+- packages/database/migrations/0121_keyword_search_indexes.sql
+- packages/database/migrations/meta/0121_snapshot.json
+- packages/database/migrations/meta/_journal.json
+- packages/database/event-catalogue-changes.schema.test.ts
+- packages/graphql-select/drizzle-where.ts
+- packages/graphql-select/drizzle-where.test.ts
+- apps/backend/src/lib/events/event-text-search.ts
+- apps/backend/src/lib/events/event-text-search.test.ts
+- apps/backend/src/lib/events/event-text-search.db.test.ts
+- apps/backend/src/lib/events/event-list-conditions.ts
+- apps/backend/src/lib/events/catalogue-version.ts
+- apps/backend/src/lib/events/catalogue-version.columns.test.ts
+- apps/backend/src/lib/discovery/read-pipeline.ts
+- apps/backend/src/schema/resolver-modules/events.ts
+- apps/backend/src/explain-events-queries.ts
+- _bmad-output/planning-artifacts/festgrid-architecture-spine.md
+- docs/infrastructure/3-database.md
+- _bmad-output/implementation-artifacts/sprint-status.yaml
+- _bmad-output/implementation-artifacts/story-records/18-1-answer-a-text-search-over-every-schedule-name-and-performer.md
+
+## Change Log
+
+- 2027-01-02: Story 18.1 implemented (server `textSearch` leaf, trigram indexes, `title` in the catalogue trigger and list); status review.

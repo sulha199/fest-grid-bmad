@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-07-29T02:58:30Z
-last_updated: 2027-01-02T06:08:14Z
+last_updated: 2027-01-02T06:45:15Z
 project: festgrid
 project_key: NOKEY
 tracking_system: file-system
@@ -2698,7 +2698,7 @@ development_status:
   epic-17-retrospective: optional
   # Added 2026-12-30: Search and Filter Redesign (PRD 3.25, FR170 to FR173; spine AD-77 to AD-79).
   epic-18: in-progress
-  18-1-answer-a-text-search-over-every-schedule-name-and-performer: in-progress
+  18-1-answer-a-text-search-over-every-schedule-name-and-performer: review
   18-2-find-an-event-by-a-schedule-name-and-choose-a-day: backlog
   18-4-open-search-from-the-header-and-filter-in-one-panel: backlog
   18-5-make-filters-easy-to-choose-and-offer-the-ai-filter: backlog

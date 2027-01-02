@@ -5,7 +5,7 @@ import type { DbExecutor } from './set-event-primary-post.js';
 /**
  * Story 16.3 (Epic 16 Scout, AD-71; scout-shared-contracts.md 3.3 and 7.2) -- the "has the event catalogue changed?" counter.
  *
- * Five triggers (migration 0116) add one row to `event_catalogue_changes` per writing transaction that inserts or deletes an event or
+ * Five triggers (migrations 0116 and 0121) add one row to `event_catalogue_changes` per writing transaction that inserts or deletes an event or
  * a schedule, or really changes a column the event list reads. `readCatalogueVersion` is `'<rules>:<sum of n>'`: an opaque string,
  * compared only for equality (a client that holds the same value need not rebuild its list). The 5-minute sweep folds the rows into
  * the base row (`compactCatalogueChanges`), so the sum never changes by folding.
@@ -45,6 +45,7 @@ export const CATALOGUE_CHANGE_COLUMNS: { events: string[]; schedules: string[]; 
     'longitude',
     'timezone',
     'timezone_status',
+    'title',
   ],
   posts: ['hashtags'],
 };
