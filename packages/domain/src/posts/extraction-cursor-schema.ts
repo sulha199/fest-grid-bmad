@@ -26,6 +26,8 @@ export const extractionCursorSchema = z
     windowSize: nonNegativeInt,
     requestsMade: nonNegativeInt,
     resumeAttempts: nonNegativeInt,
+    // Optional: cursors stored before this field existed must still parse.
+    portFailures: nonNegativeInt.optional(),
     rescrapeCount: nonNegativeInt,
     lastRescrapeAt: z.string().nullable(),
     itemsPerSlide: z.number().positive().nullable(),

@@ -38,6 +38,13 @@ describe("parseExtractionCursor", () => {
     assert.deepEqual(parseExtractionCursor(cursor), cursor);
   });
 
+  it("keeps the optional count of port failures, and accepts a cursor without it", () => {
+    const cursor = sampleCursor({ portFailures: 3 });
+    assert.deepEqual(parseExtractionCursor(JSON.parse(JSON.stringify(cursor))), cursor);
+    assert.equal("portFailures" in parseExtractionCursor(sampleCursor())!, false);
+    assert.equal(parseExtractionCursor({ ...sampleCursor(), portFailures: -1 }), null);
+  });
+
   it("rejects anything that is not a cursor", () => {
     for (const value of [null, undefined, 42, "x", [], {}, JSON.stringify(sampleCursor())]) {
       assert.equal(parseExtractionCursor(value), null, String(value));
