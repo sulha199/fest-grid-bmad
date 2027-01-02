@@ -249,3 +249,13 @@ Claude Sonnet 5.5
 ## Change Log
 
 - 2027-01-02: Story 18.1 implemented (server `textSearch` leaf, trigram indexes, `title` in the catalogue trigger and list); status review.
+
+### Review Findings
+
+Code review 2027-01-02 (Blind Hunter, Edge Case Hunter, Acceptance Auditor; 0 decision-needed, 5 patch, 0 defer, 13 dismissed). Reasoning and dismissed items: `story-records/`.
+
+- [ ] [Review][Patch] Restricted-role write test not extended: AC 3/gate asks a role without owner rights to insert and update a schedule `title` and `performers` (the `PUBLIC` execute on the new function is untested) [packages/database/event-catalogue-changes.schema.test.ts:189]
+- [ ] [Review][Patch] Trigger assertion too loose: `old\.title` alternation matches any mention; assert `title` in the `UPDATE OF` list and in both OLD and NEW tuples of `WHEN` (AC 8) [apps/backend/src/lib/events/event-text-search.db.test.ts:272]
+- [ ] [Review][Patch] Parity test comment wrong: `events.location` is NOT NULL, so with `''` the old OR is `false`, not `NULL`; fix the recorded mechanism [apps/backend/src/lib/events/event-text-search.db.test.ts:253]
+- [ ] [Review][Patch] Fixture cleanup registered after the inserts: a failing insert leaves rows and breaks the row-count ratchet; register `t.after` (prefix delete) before inserting [apps/backend/src/lib/events/event-text-search.db.test.ts:175]
+- [ ] [Review][Patch] AC 6 evidence: common word (704 ms, Seq Scan on `events`) has no baseline; record the old `or` leaves' time for the same word and the plan's index names in Completion Notes [story file, Completion Notes]
