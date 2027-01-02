@@ -11,7 +11,12 @@ import { join, resolve } from 'node:path';
 const SRC = resolve(process.cwd(), 'src');
 // The domain functions are named by the dedup port alone; the two callers reach them through it.
 const ALLOWED_DERIVERS = ['lib/ports/dedup.ts'];
-const ALLOWED_CALLERS = ['lib/events/drain-match-backlog.ts', 'lib/events/match-event-to-existing.ts'];
+const ALLOWED_CALLERS = [
+  'lib/events/drain-match-backlog.ts',
+  'lib/events/match-event-to-existing.ts',
+  // Not a caller: the table of answer shapes of the remote wrapper names every port method.
+  'lib/ports/remote-answer-shape.ts',
+];
 // Any mention of the port's rule M methods, so destructuring or bracket access is caught too.
 const RULE_M_PORT_USE = /\b(decideMonthPlaceholders|pickMonthCandidate)\b/;
 
