@@ -4,7 +4,7 @@
 # `impact`/`effort` are required on open un-promoted rows only. No stored priority —
 # rank at read time with a named lens from backlog-spec.md §11.
 generated: 2026-09-04
-last_updated: "2027-01-01"
+last_updated: "2027-01-02"
 
 # ── tag registry ── every `touches` entry MUST resolve here
 tags:
@@ -5299,3 +5299,9 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [cross:process],
      note: "Deferred from: sample data in tracked files (2027-01-01). 1 finding."}
+
+  IDEA-270102-xfb:
+    {type: idea, status: backlog, created: 2027-01-02, impact: user-visible, effort: m,
+     title: "Discovery: rank events partly by what many users favorite, schedule and read",
+     ref: [implementation-artifacts/backlog/IDEA-270102-xfb-discovery-trend-signal.md],
+     touches: [app:backend, pkg:domain, pkg:database, cross:prd]}
