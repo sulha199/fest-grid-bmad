@@ -8308,7 +8308,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **Acceptance Criteria:**
 
 *   **Given** a query condition with the leaf `textSearch` `contains` a word, **then** the API returns every visible event whose name, location, any schedule name or any schedule performer contains it, ignoring case, including schedules that are not the main one; an event is returned once (AD-77 rule 2).
-*   **And** the server answers the leaf as `events.id IN` a `UNION` of one id select per searched part, never an `OR` of those parts.
+*   **And** for a word of three characters or more the server answers the leaf as `events.id = ANY (ARRAY(...))` over a `UNION ALL` of two id selects, one over `events` (name, location) and one over `schedules` (title, performers), never an `OR` across the two tables, so each trigram index can be used; a shorter word, which no trigram index can answer, is an `OR` on the event name and location plus one `EXISTS` over the event's schedules. Both shapes return the same events *(amended by the owner, 2027-01-02, after timings on a copy of production data)*.
 *   **And** a migration adds `pg_trgm` GIN indexes on `events.location`, `schedules.title` and the schedule performers (an `IMMUTABLE` function joining the array with a line break); `events.event_name` already has one. The query uses the indexed expressions (AD-77 rules 3 and 4).
 *   **And** every field map that serves events answers `textSearch`, with a test that fails for one that does not, because an unknown field is dropped silently and would match everything.
 *   **And** everything the old name, performers and location condition matched is still matched (parity test), and a negated leaf keeps events with no location.
