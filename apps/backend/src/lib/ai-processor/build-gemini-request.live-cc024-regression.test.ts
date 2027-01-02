@@ -31,6 +31,9 @@ import { type ScrapedPost } from '@festgrid/domain';
 // "the model grouped differently than expected", the same distinction the existing
 // live-carousel test already makes.
 //
+// NOTE: the committed fixtures are made-up placeholders, so point them at local copies of real posts
+// (kept outside the repository) before running this test.
+//
 // Run manually with:
 //   RUN_LIVE_GEMINI_TESTS=true SYSTEM_GEMINI_API_KEY=<key> pnpm --filter backend test
 // Override the repeat count with CC024_LIVE_RUNS=<n> (positive integer, default 3).

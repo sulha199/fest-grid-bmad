@@ -8,7 +8,7 @@ import { type GeminiExtractionPayload, transformGeminiResponseToEventInfo } from
 import { loadBackendEnv } from '../../env.js';
 
 // Story 3.6s (AC5, AC9, Task 9.2) — fast, deterministic, CI-included regression test replaying
-// the four committed one-time-captured real Gemini responses (Task 9.1) through AJV validation
+// the four committed made-up Gemini-shaped responses (Task 9.1) through AJV validation
 // and the per-event transform pipeline. Zero network calls, zero cost, fully deterministic --
 // part of the default `pnpm --filter backend test` run. This is the first of the two-tier
 // regression-fixture strategy decided with the user (AskUserQuestion) during this story's
@@ -103,8 +103,8 @@ test('CC-024 reference-post regression fixtures (deterministic, Task 9.2)', asyn
       );
       assert.strictEqual(transformed.length, payload.events.length);
 
-      // 5. Post 4's private-contact discard: the two masked phone numbers noted in README.md
-      // must never surface in any event's contactInfo (or anywhere else in the transformed
+      // 5. Post 4's private-contact discard: no phone number
+      // must ever surface in any event's contactInfo (or anywhere else in the transformed
       // output), regardless of what hasPrivateContact the model reported.
       if (fixtureCase.file.startsWith('4-')) {
         for (const event of transformed) {

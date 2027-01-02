@@ -2,7 +2,7 @@
 
 Live extraction-parity results comparing the ORIGINAL (unblurred) image vs. the BLURRED
 (pre-AI face-blur, `{ blurFacesBeforeAi: { isOwnerOptedIn: false } }`) image sent to Gemini,
-for six real Instagram posts: the four `cc-024-reference-posts` fixtures (reused by post URL
+for six Instagram posts (the links below are placeholders): the four `cc-024-reference-posts` fixtures (reused by post URL
 only -- this check re-scrapes fresh every run per AC7, it does not read their committed JSON)
 plus two new posts with no prior recorded expected result.
 

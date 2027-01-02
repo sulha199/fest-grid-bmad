@@ -35,6 +35,8 @@ import { type ProcessingJobMessage } from '@festgrid/domain/posts';
 // non-deterministic run-to-run (the CC-024 prototype's post 4 "Vifation" collapsed once in two
 // runs with no code change at all).
 //
+// NOTE: the URLs in POSTS are placeholders; replace them locally before running this test.
+//
 // Run manually with:
 //   RUN_LIVE_GEMINI_TESTS=true SYSTEM_GEMINI_API_KEY=<key> pnpm --filter backend test -- --test-name-pattern="CC-028"
 // Override the repeat count with CC028_LIVE_RUNS=<n> (positive integer, default 3).
