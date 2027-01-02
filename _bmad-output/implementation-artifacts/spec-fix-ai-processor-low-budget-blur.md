@@ -13,7 +13,7 @@ context:
 
 ## Intent
 
-**Problem:** The prod AI-processor Lambda (300s timeout) drains its queue until a 270s budget is spent, so late messages start with 30-60s left. That is below `faceBlurMinRemainingTimeMs` (60s), so the pre-AI cover blur fails closed: the post is extracted text-only, gets no thumbnail, and is never retried. 380 prod posts are in this state (`text_only_fail_closed`: 280 in Oct, 100 in Nov), e.g. post `b92beff2…` / event `ig_p_DezN8HHE2ss`.
+**Problem:** The prod AI-processor Lambda (300s timeout) drains its queue until a 270s budget is spent, so late messages start with 30-60s left. That is below `faceBlurMinRemainingTimeMs` (60s), so the pre-AI cover blur fails closed: the post is extracted text-only, gets no thumbnail, and is never retried. 380 prod posts are in this state (`text_only_fail_closed`: 280 in Oct, 100 in Nov), e.g. post `b92beff2…` / event `ig_p_FakePost056`.
 
 **Approach:** When face-blur is on, make the AI processor's `pollAndDrainQueue` call size its receives from a measured per-message budget and refuse to start any message when the Lambda's real remaining time is below floor + margin. Leftover queue work waits for the next 5-minute tick.
 

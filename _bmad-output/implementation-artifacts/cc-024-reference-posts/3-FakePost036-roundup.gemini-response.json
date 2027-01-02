@@ -1,0 +1,217 @@
+{
+  "isEvent": true,
+  "events": [
+    {
+      "eventName": "Example Fun Run 1",
+      "types": [
+        "COMPETITION"
+      ],
+      "categories": [
+        "SPORT"
+      ],
+      "schedules": [
+        {
+          "isMainSchedule": true,
+          "eventStartDate": "2030-01-05",
+          "title": "Example session 1",
+          "location": "Example Hall"
+        }
+      ],
+      "confidenceScore": 0.9,
+      "location": "Example Hall",
+      "organizerName": "Example Organizer",
+      "minScheduleCount": 1
+    },
+    {
+      "eventName": "Example Fun Run 2",
+      "types": [
+        "COMPETITION"
+      ],
+      "categories": [
+        "SPORT"
+      ],
+      "schedules": [
+        {
+          "isMainSchedule": true,
+          "eventStartDate": "2030-01-05",
+          "title": "Example session 1",
+          "location": "Example Hall"
+        }
+      ],
+      "confidenceScore": 0.9,
+      "location": "Example Hall",
+      "organizerName": "Example Organizer",
+      "minScheduleCount": 1
+    },
+    {
+      "eventName": "Example Fun Run 3",
+      "types": [
+        "COMPETITION"
+      ],
+      "categories": [
+        "SPORT"
+      ],
+      "schedules": [
+        {
+          "isMainSchedule": true,
+          "eventStartDate": "2030-01-05",
+          "title": "Example session 1",
+          "location": "Example Hall"
+        }
+      ],
+      "confidenceScore": 0.9,
+      "location": "Example Hall",
+      "organizerName": "Example Organizer",
+      "minScheduleCount": 1
+    },
+    {
+      "eventName": "Example Fun Run 4",
+      "types": [
+        "COMPETITION"
+      ],
+      "categories": [
+        "SPORT"
+      ],
+      "schedules": [
+        {
+          "isMainSchedule": true,
+          "eventStartDate": "2030-01-05",
+          "title": "Example session 1",
+          "location": "Example Hall"
+        }
+      ],
+      "confidenceScore": 0.9,
+      "location": "Example Hall",
+      "organizerName": "Example Organizer",
+      "minScheduleCount": 1
+    },
+    {
+      "eventName": "Example Fun Run 5",
+      "types": [
+        "COMPETITION"
+      ],
+      "categories": [
+        "SPORT"
+      ],
+      "schedules": [
+        {
+          "isMainSchedule": true,
+          "eventStartDate": "2030-01-05",
+          "title": "Example session 1",
+          "location": "Example Hall"
+        }
+      ],
+      "confidenceScore": 0.9,
+      "location": "Example Hall",
+      "organizerName": "Example Organizer",
+      "minScheduleCount": 1
+    },
+    {
+      "eventName": "Example Fun Run 6",
+      "types": [
+        "COMPETITION"
+      ],
+      "categories": [
+        "SPORT"
+      ],
+      "schedules": [
+        {
+          "isMainSchedule": true,
+          "eventStartDate": "2030-01-05",
+          "title": "Example session 1",
+          "location": "Example Hall"
+        }
+      ],
+      "confidenceScore": 0.9,
+      "location": "Example Hall",
+      "organizerName": "Example Organizer",
+      "minScheduleCount": 1
+    },
+    {
+      "eventName": "Example Fun Run 7",
+      "types": [
+        "COMPETITION"
+      ],
+      "categories": [
+        "SPORT"
+      ],
+      "schedules": [
+        {
+          "isMainSchedule": true,
+          "eventStartDate": "2030-01-05",
+          "title": "Example session 1",
+          "location": "Example Hall"
+        }
+      ],
+      "confidenceScore": 0.9,
+      "location": "Example Hall",
+      "organizerName": "Example Organizer",
+      "minScheduleCount": 1
+    },
+    {
+      "eventName": "Example Fun Run 8",
+      "types": [
+        "COMPETITION"
+      ],
+      "categories": [
+        "SPORT"
+      ],
+      "schedules": [
+        {
+          "isMainSchedule": true,
+          "eventStartDate": "2030-01-05",
+          "title": "Example session 1",
+          "location": "Example Hall"
+        }
+      ],
+      "confidenceScore": 0.9,
+      "location": "Example Hall",
+      "organizerName": "Example Organizer",
+      "minScheduleCount": 1
+    },
+    {
+      "eventName": "Example Fun Run 9",
+      "types": [
+        "COMPETITION"
+      ],
+      "categories": [
+        "SPORT"
+      ],
+      "schedules": [
+        {
+          "isMainSchedule": true,
+          "eventStartDate": "2030-01-05",
+          "title": "Example session 1",
+          "location": "Example Hall"
+        }
+      ],
+      "confidenceScore": 0.9,
+      "location": "Example Hall",
+      "organizerName": "Example Organizer",
+      "minScheduleCount": 1
+    },
+    {
+      "eventName": "Example Fun Run 10",
+      "types": [
+        "COMPETITION"
+      ],
+      "categories": [
+        "SPORT"
+      ],
+      "schedules": [
+        {
+          "isMainSchedule": true,
+          "eventStartDate": "2030-01-05",
+          "title": "Example session 1",
+          "location": "Example Hall"
+        }
+      ],
+      "confidenceScore": 0.9,
+      "location": "Example Hall",
+      "organizerName": "Example Organizer",
+      "minScheduleCount": 1
+    }
+  ],
+  "groupingReason": "roundup",
+  "minEventCount": 10
+}

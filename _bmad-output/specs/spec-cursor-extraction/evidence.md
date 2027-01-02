@@ -18,9 +18,9 @@ Variants: first 2 images, first 3, all images up to 10; one run each.
 
 | Shape | First 2 images | First 3 images |
 |---|---|---|
-| Roundup `DfaE-29koB6` (6 images) | labelled `program-lineup`, 3 events (all 6 images: `roundup`, 17) | `separate-events`, 6 events |
-| Roundup `DfRtgnXE_41` (8 images) | `roundup`, 5 events (all 8: 26) | `roundup`, 10 events |
-| Separate events `DfWjrm1IAc0` (6 images, 4 events) | `single-event`, 1 event | `separate-events`, 4 events |
+| Roundup `Fake-ost075` (6 images) | labelled `program-lineup`, 3 events (all 6 images: `roundup`, 17) | `separate-events`, 6 events |
+| Roundup `FakePost_68` (8 images) | `roundup`, 5 events (all 8: 26) | `roundup`, 10 events |
+| Separate events `FakePost072` (6 images, 4 events) | `single-event`, 1 event | `separate-events`, 4 events |
 | One event, many schedules | counts grew with slides in 2 of 8: 2, 5, 19 across 2, 3 and 9 images; 6, 10, 15 across 2, 3 and 5 | same |
 | Big carousels (7+ images) | 5 of 8 stay one event with one schedule; 1 was a roundup; 2 had text-free first slides (0 events at 2-3 images) | same |
 
@@ -42,6 +42,6 @@ Output dominates cost, so the lever is how many events are extracted, not how ma
 
 ## Related prod findings
 
-- Roundup `DfRtgnXE_41` has 0 events in prod: it hit the low-budget text-only bug fixed in PR #180 and was marked extracted with no events.
+- Roundup `FakePost_68` has 0 events in prod: it hit the low-budget text-only bug fixed in PR #180 and was marked extracted with no events.
 - The Gemini client (`apps/backend/src/lib/ai-gateway/gemini-client.ts`) returns only `text`; `finishReason` and `usageMetadata` are discarded, and a JSON parse failure in `processAiJob` logs and returns silently.
 - Instagram image URLs expire about 5 days after scraping.

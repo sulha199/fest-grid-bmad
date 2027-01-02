@@ -1,0 +1,40 @@
+{
+  "isEvent": true,
+  "events": [
+    {
+      "eventName": "Example Anniversary Festival",
+      "types": [
+        "COMPETITION"
+      ],
+      "categories": [
+        "SPORT"
+      ],
+      "schedules": [
+        {
+          "isMainSchedule": true,
+          "eventStartDate": "2030-01-05",
+          "title": "Example session 1",
+          "location": "Example Hall"
+        },
+        {
+          "isMainSchedule": false,
+          "eventStartDate": "2030-01-06",
+          "title": "Example session 2",
+          "location": "Example Hall"
+        },
+        {
+          "isMainSchedule": false,
+          "eventStartDate": "2030-01-07",
+          "title": "Example session 3",
+          "location": "Example Hall"
+        }
+      ],
+      "confidenceScore": 0.9,
+      "location": "Example Hall",
+      "organizerName": "Example Organizer",
+      "minScheduleCount": 3
+    }
+  ],
+  "groupingReason": "program-lineup",
+  "minEventCount": 1
+}

@@ -45,10 +45,10 @@ interface FixtureCase {
 
 // Expected values per _bmad-output/implementation-artifacts/cc-024-reference-posts/README.md.
 const FIXTURES: FixtureCase[] = [
-  { file: '1-DdV_7Jsk6pw-sleman-city-hall-reborn.gemini-response.json', expectedGroupingReason: 'program-lineup', expectedEventCount: 1 },
-  { file: '2-DdT1cgTlJ2k-smi-drum-contest.gemini-response.json', expectedGroupingReason: 'dependent-stages', expectedEventCount: 1 },
-  { file: '3-DcntzF0mB7z-laridijogja-roundup.gemini-response.json', expectedGroupingReason: 'roundup', expectedEventCount: 10 },
-  { file: '4-Ddi9wU6RCRQ-vifation-2026.gemini-response.json', expectedGroupingReason: 'separate-events', expectedEventCount: 3 },
+  { file: '1-Fak_Post042-program-lineup.gemini-response.json', expectedGroupingReason: 'program-lineup', expectedEventCount: 1 },
+  { file: '2-FakePost041-dependent-stages.gemini-response.json', expectedGroupingReason: 'dependent-stages', expectedEventCount: 1 },
+  { file: '3-FakePost036-roundup.gemini-response.json', expectedGroupingReason: 'roundup', expectedEventCount: 10 },
+  { file: '4-FakePost045-separate-events.gemini-response.json', expectedGroupingReason: 'separate-events', expectedEventCount: 3 },
 ];
 
 function loadFixture(file: string): GeminiExtractionPayload {

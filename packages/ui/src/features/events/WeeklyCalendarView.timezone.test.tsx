@@ -12,13 +12,13 @@ import { combineDateTime } from './format-event-date';
  * this one goes through the real component tree: `ScopedLocaleProvider` timezone -> WeeklyCalendarView
  * -> CalendarCard -> EventCardCompact status badge + `computeCalendarSegmentDateBoxContent` date box.
  *
- * Event shape is the exact one from the production report (ig_p_Den3ZP5Bf11): single day, a start
+ * Event shape is the exact one from the production report (ig_p_FakePost055): single day, a start
  * time, NO end date and NO end time.
  */
 const EVENT_DAY = '2026-10-19'; // a Monday
 const SCHEDULE = {
   id: 'sched-prod-1',
-  eventSlug: 'ig_p_Den3ZP5Bf11',
+  eventSlug: 'ig_p_FakePost055',
   eventName: 'GJLS Berapi-Api Meet & Greet',
   isMainSchedule: true,
   eventStartDate: EVENT_DAY,

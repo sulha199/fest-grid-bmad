@@ -310,7 +310,7 @@ the same cloud-environment failures as Wave 2B, none new, and the Wave 2B regres
 
 **Batch-end gate (2026-10-02, local Windows, `TZ=UTC`, volume seed cleaned):** the first run found 30 new backend failures, all stale test code, not production: 19 older fixtures inserted events with a `post_id` and no `extraction_ordinal` and hit 3.6r's CHECK constraint `events_post_id_extraction_ordinal_check`; the AI-processor lambda and URL-extraction resolver tests still stubbed Gemini with the pre-3.6s flat shape instead of `events[]`. Fixed by test-only commit `b9352bd9` (no production file touched). **Re-run:** lint 8/8; build 8/8; backend 903 run, 897 pass, 2 skipped, 4 fail (the known `.env` `SYSTEM_GEMINI_API_KEY` tests, FIND-063); domain 394, ui 816, web 550, database 10, infrastructure 4 all pass.
 
-**Ordinal suffix note:** AD-16 Rule 9 uses `~` as the separator (`ig_p_Ddi9wU6RCRQ~2`), not the `-` first proposed, because Instagram post ids are base64url and may themselves end in `-<digit>`.
+**Ordinal suffix note:** AD-16 Rule 9 uses `~` as the separator (`ig_p_FakePost045~2`), not the `-` first proposed, because Instagram post ids are base64url and may themselves end in `-<digit>`.
 
 Per story: `create-story` → `dev-story` → `code-review` → status verified in `sprint-status.yaml`.
 

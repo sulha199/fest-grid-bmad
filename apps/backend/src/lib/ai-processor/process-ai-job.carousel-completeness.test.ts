@@ -146,7 +146,7 @@ test('processAiJob carousel completeness logging tests', async (t) => {
       postId: '00000000-0000-4000-8000-0000000000c1',
       accountId: profile.id,
       content: 'Rangkuman event lari di Jogja — schedule on later slides',
-      postUrl: 'https://www.instagram.com/p/DcntzF0mB7z/',
+      postUrl: 'https://www.instagram.com/p/FakePost036/',
       publishedAt: '2026-08-29T10:24:17Z'
     };
 

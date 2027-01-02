@@ -73,7 +73,7 @@ test('brightdata-record-mapper tests', async (t) => {
 
   await t.test('extracts hashtags, stripping leading # and lowercasing (BUG-032/FIND-024)', async () => {
     const record = {
-      url: 'https://www.instagram.com/reel/DdS4MJ50EBV/',
+      url: 'https://www.instagram.com/reel/FakePost040/',
       description: 'A big thank you to Santari, our Official Sponsor of FRCC Week 2026!',
       date_posted: '2026-09-15T04:44:18.000Z',
       photos: ['https://example.com/cover.jpg'],
@@ -169,7 +169,7 @@ test('brightdata-record-mapper tests', async (t) => {
 
   await t.test('extracts locationName from location_details.name when present (FIND-024)', async () => {
     const record = {
-      url: 'https://www.instagram.com/p/DdV_eGuk6_Z/',
+      url: 'https://www.instagram.com/p/Fak_Post0_3/',
       description: 'A celebration event',
       date_posted: '2026-09-16T09:43:47.000Z',
       photos: ['https://example.com/cover.jpg'],
@@ -222,7 +222,7 @@ test('brightdata-record-mapper tests', async (t) => {
 
   await t.test('extracts ownerUsername from user_posted field (FIND-024)', async () => {
     const record = {
-      url: 'https://www.instagram.com/p/DdV_eGuk6_Z/',
+      url: 'https://www.instagram.com/p/Fak_Post0_3/',
       description: 'A post by someone',
       date_posted: '2026-09-16T09:43:47.000Z',
       photos: ['https://example.com/cover.jpg'],
@@ -408,7 +408,7 @@ test('brightdata-record-mapper tests', async (t) => {
 
   await t.test('includes both locationName and ownerUsername when both present (full record)', async () => {
     const record = {
-      url: 'https://www.instagram.com/p/DdV_eGuk6_Z/',
+      url: 'https://www.instagram.com/p/Fak_Post0_3/',
       description: 'Celebrating 8th Anniversary Sleman City Hall',
       date_posted: '2026-09-16T09:43:47.000Z',
       photos: ['https://example.com/cover.jpg'],

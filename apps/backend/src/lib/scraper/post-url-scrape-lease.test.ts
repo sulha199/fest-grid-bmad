@@ -10,14 +10,14 @@ import { POST_URL_SCRAPE_LEASE_TTL_MS, claimPostUrlScrape, postUrlScrapeLockKey 
 test('postUrlScrapeLockKey', async (t) => {
   await t.test('spellings of one post share a key: trailing slash, www, tracking query, /p/ versus /reel/', () => {
     const keys = new Set([
-      'https://www.instagram.com/p/Cx9uWttkSN/',
-      'https://instagram.com/p/Cx9uWttkSN',
-      'https://www.instagram.com/p/Cx9uWttkSN/?igsh=abc123',
-      'https://www.instagram.com/reel/Cx9uWttkSN/',
-      '  https://www.instagram.com/p/Cx9uWttkSN/  ',
+      'https://www.instagram.com/p/FakePost07/',
+      'https://instagram.com/p/FakePost07',
+      'https://www.instagram.com/p/FakePost07/?igsh=abc123',
+      'https://www.instagram.com/reel/FakePost07/',
+      '  https://www.instagram.com/p/FakePost07/  ',
     ].map(postUrlScrapeLockKey));
     assert.strictEqual(keys.size, 1);
-    assert.match([...keys][0], /^post-url-scrape:instagram:Cx9uWttkSN$/);
+    assert.match([...keys][0], /^post-url-scrape:instagram:FakePost07$/);
   });
 
   await t.test('different posts get different keys', () => {

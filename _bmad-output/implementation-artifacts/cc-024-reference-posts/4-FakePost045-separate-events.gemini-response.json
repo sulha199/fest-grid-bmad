@@ -1,0 +1,73 @@
+{
+  "isEvent": true,
+  "events": [
+    {
+      "eventName": "Example Cup - Billiard",
+      "types": [
+        "COMPETITION"
+      ],
+      "categories": [
+        "SPORT"
+      ],
+      "schedules": [
+        {
+          "isMainSchedule": true,
+          "eventStartDate": "2030-01-05",
+          "title": "Example session 1",
+          "location": "Example Hall"
+        }
+      ],
+      "confidenceScore": 0.9,
+      "location": "Example Hall",
+      "organizerName": "Example Organizer",
+      "minScheduleCount": 1,
+      "hasPrivateContact": true
+    },
+    {
+      "eventName": "Example Cup - Chess",
+      "types": [
+        "COMPETITION"
+      ],
+      "categories": [
+        "SPORT"
+      ],
+      "schedules": [
+        {
+          "isMainSchedule": true,
+          "eventStartDate": "2030-01-05",
+          "title": "Example session 1",
+          "location": "Example Hall"
+        }
+      ],
+      "confidenceScore": 0.9,
+      "location": "Example Hall",
+      "organizerName": "Example Organizer",
+      "minScheduleCount": 1,
+      "hasPrivateContact": true
+    },
+    {
+      "eventName": "Example Cup - Futsal",
+      "types": [
+        "COMPETITION"
+      ],
+      "categories": [
+        "SPORT"
+      ],
+      "schedules": [
+        {
+          "isMainSchedule": true,
+          "eventStartDate": "2030-01-05",
+          "title": "Example session 1",
+          "location": "Example Hall"
+        }
+      ],
+      "confidenceScore": 0.9,
+      "location": "Example Hall",
+      "organizerName": "Example Organizer",
+      "minScheduleCount": 1,
+      "hasPrivateContact": true
+    }
+  ],
+  "groupingReason": "separate-events",
+  "minEventCount": 3
+}

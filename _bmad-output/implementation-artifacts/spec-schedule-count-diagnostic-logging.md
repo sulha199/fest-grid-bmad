@@ -13,7 +13,7 @@ context:
 
 ## Intent
 
-**Problem:** For some prod posts the AI reports N schedules but fewer are stored, e.g. post `b0fdae96…` (slug `ig_p_DfWWCCIzNw1`): audit says 16 schedules extracted over 6 events, 8 stored, and the event "Bus Samsat Keliling" kept only the first 2 of its 10. 48 of 2,890 recent posts show it. Reading the code, the DB and the ingestor log finds no cause, and neither the model response nor the queue message is persisted, so the loss cannot be located after the fact.
+**Problem:** For some prod posts the AI reports N schedules but fewer are stored, e.g. post `b0fdae96…` (slug `ig_p_FakePost071`): audit says 16 schedules extracted over 6 events, 8 stored, and the event "Bus Samsat Keliling" kept only the first 2 of its 10. 48 of 2,890 recent posts show it. Reading the code, the DB and the ingestor log finds no cause, and neither the model response nor the queue message is persisted, so the loss cannot be located after the fact.
 
 **Approach:** Add greppable, log-only counters at the three hand-off points (model payload → built message → queue body → rows inserted), plus one warning when rows inserted differ from rows sent, so the next occurrence names the step that drops them. No behavior change.
 

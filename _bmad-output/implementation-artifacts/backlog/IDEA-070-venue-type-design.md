@@ -12,7 +12,7 @@ Spawned by the AI-filter bug "exiting outdoor event for kids in weekend" (BUG-06
 ## What happened
 
 The prompt resolved to `categories: FAMILY_AND_KIDS … at OUTDOOR` and returned **zero** events,
-though an obvious match existed (`ig_p_Dej1mMNAU5_`, a `FAMILY_AND_KIDS` event). The model had
+though an obvious match existed (`ig_p_FakePost05_`, a `FAMILY_AND_KIDS` event). The model had
 emitted `venueType: "OUTDOOR"`; the query compares it with a case-sensitive `eq` against
 `schedules.location_details->>'venueType'`.
 

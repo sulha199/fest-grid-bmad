@@ -15,7 +15,7 @@ sources: []
 
 ## Why
 
-A pain to solve. Posts with more images than the extraction read cap (cover + 5) import only a fraction of their events: post `DfLcqoqj-al` (a curator roundup, cover + 13 slides, poster text "203 events in Jogja across 2027") yielded 8 events. Three caps stack: 5 slides read (`MAX_CAROUSEL_IMAGES`), a prompt cap of 10 events that the model ignores and code truncates, and 8192 output tokens (about 30 events per call). Each roundup item then becomes its own stub page that gives no hint that other items exist. About 4.9% of posts exceed the read cap, but most of those are single-event photo carousels that must not be chunked, so extra extraction has to be selective. AD-13 rejected multi-call extraction until the batched cap "proves insufficient in practice"; this is that evidence.
+A pain to solve. Posts with more images than the extraction read cap (cover + 5) import only a fraction of their events: post `FakePost-66` (a curator roundup, cover + 13 slides, poster text "203 events in Jogja across 2027") yielded 8 events. Three caps stack: 5 slides read (`MAX_CAROUSEL_IMAGES`), a prompt cap of 10 events that the model ignores and code truncates, and 8192 output tokens (about 30 events per call). Each roundup item then becomes its own stub page that gives no hint that other items exist. About 4.9% of posts exceed the read cap, but most of those are single-event photo carousels that must not be chunked, so extra extraction has to be selective. AD-13 rejected multi-call extraction until the batched cap "proves insufficient in practice"; this is that evidence.
 
 ## Capabilities
 
@@ -37,7 +37,7 @@ A pain to solve. Posts with more images than the extraction read cap (cover + 5)
 
 - **CAP-5**
   - **intent:** Events found by later steps join the same post as roundup stubs without duplicating events from earlier steps.
-  - **success:** Replaying the 26-event roundup `DfRtgnXE_41` in 3 steps yields 26 distinct events once; a step that re-finds an earlier event (same normalized name and start date) adds nothing.
+  - **success:** Replaying the 26-event roundup `FakePost_68` in 3 steps yields 26 distinct events once; a step that re-finds an earlier event (same normalized name and start date) adds nothing.
 
 - **CAP-6**
   - **intent:** The work per post is bounded by construction, and operators can switch the loop off.
@@ -83,7 +83,7 @@ A pain to solve. Posts with more images than the extraction read cap (cover + 5)
 
 ## Success signal
 
-Re-extracting a roundup like `DfLcqoqj-al` (cover + 13 slides) imports the items from all 14 images, flags the post partial only if a step could not finish, and its stub pages list their siblings; a 3-slide single-event post still costs exactly one request.
+Re-extracting a roundup like `FakePost-66` (cover + 13 slides) imports the items from all 14 images, flags the post partial only if a step could not finish, and its stub pages list their siblings; a 3-slide single-event post still costs exactly one request.
 
 ## Assumptions
 

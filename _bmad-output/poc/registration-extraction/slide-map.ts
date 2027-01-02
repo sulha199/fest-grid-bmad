@@ -41,7 +41,7 @@ async function call(schema: any, system: string, parts: any[], tag: string, maxO
   }
 }
 
-const ids = (args.ids ? args.ids.split(',') : ['Df5DGnxmn-C', 'Df9JOHkoCST', 'Df9gS1PoGQx', 'DfzUk-8msPo', 'Df7DJodEoR6', 'Df6RcryoKou']).filter((id) => live.has(id));
+const ids = (args.ids ? args.ids.split(',') : ['FakePost0-9', 'FakePost064', 'FakePost065', 'FakeP-st080', 'FakePost063', 'FakePost060']).filter((id) => live.has(id));
 const names: Record<string, string[]> = existsSync(NAMES) ? JSON.parse(readFileSync(NAMES, 'utf8')) : {};
 console.log(`slide map: ${ids.length} posts, runs ${runs}`);
 

@@ -281,7 +281,7 @@ test('process-brightdata-result tests', async (t) => {
 
     const records = [
       {
-        url: 'https://www.instagram.com/reel/DdS4MJ50EBV/',
+        url: 'https://www.instagram.com/reel/FakePost040/',
         description: 'A big thank you to Santari, our Official Sponsor of FRCC Week 2026!',
         date_posted: '2026-09-15T04:44:18.000Z',
         photos: ['https://example.com/cover.jpg'],
@@ -296,7 +296,7 @@ test('process-brightdata-result tests', async (t) => {
       .from(posts)
       .where(eq(posts.accountId, testProfileId));
 
-    const post = persistedPosts.find(p => p.postUrl === 'https://www.instagram.com/reel/DdS4MJ50EBV/');
+    const post = persistedPosts.find(p => p.postUrl === 'https://www.instagram.com/reel/FakePost040/');
     assert.ok(post);
     assert.deepStrictEqual(post.hashtags, ['frcc2026', 'santari']);
   });
@@ -369,7 +369,7 @@ test('process-brightdata-result tests', async (t) => {
     // Real Bright Data record from slemancityhall account, 2026-09-17
     const records = [
       {
-        url: 'https://www.instagram.com/p/DdV_eGuk6_Z/',
+        url: 'https://www.instagram.com/p/Fak_Post0_3/',
         user_posted: 'slemancityhall',
         description: 'Celebrating 8th Anniversary Sleman City Hall: REBORN ✨\n\nDelapan tahun bukan sekadar perjalanan waktu, tapi tentang tiap tawa, cerita, dan kenangan yang tumbuh di sini. Reborn hadir sebagai simbol untuk Reset, Recharge, dan Reconnect menguatkan fondasi untuk terus melangkah dan memberikan yang terbaik untukmu.\n\n🎤 Special Performance: Pongki Barata (28 Oktober 2026)\n🎪 Circus Entertainment (28 Okt – 1 Nov 2026)\n🎨 Creative Workshop, Market, & Competition\n🎆 Spectacular Fireworks Show (1 Nov 2026)\n\n📍 Atrium & Plaza Rama, Sleman City Hall\n\nCatat Tanggalnya ya Sobat Slecy!\n\n#SlemanCityHall #PavilionOfJogja',
         hashtags: ['#SlemanCityHall', '#PavilionOfJogja'],
@@ -400,7 +400,7 @@ test('process-brightdata-result tests', async (t) => {
 
     assert.strictEqual(persistedPosts.length, 1);
     const post = persistedPosts[0];
-    assert.strictEqual(post.postUrl, 'https://www.instagram.com/p/DdV_eGuk6_Z/');
+    assert.strictEqual(post.postUrl, 'https://www.instagram.com/p/Fak_Post0_3/');
     assert.strictEqual(post.locationName, 'Sleman City Hall');
     assert.strictEqual(post.ownerUsername, 'slemancityhall');
     assert.deepStrictEqual(post.hashtags, ['slemancityhall', 'pavilionofjogja']);

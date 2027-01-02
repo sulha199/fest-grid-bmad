@@ -46,12 +46,12 @@ interface ParityPost {
 }
 
 const POSTS: ParityPost[] = [
-  { url: 'https://www.instagram.com/p/DdV_7Jsk6pw/', label: '1-sleman-city-hall-reborn (cc-024)', hasRecordedBaseline: true },
-  { url: 'https://www.instagram.com/p/DdT1cgTlJ2k/', label: '2-smi-drum-contest (cc-024)', hasRecordedBaseline: true },
-  { url: 'https://www.instagram.com/p/DcntzF0mB7z/', label: '3-laridijogja-roundup (cc-024)', hasRecordedBaseline: true },
-  { url: 'https://www.instagram.com/p/Ddi9wU6RCRQ/', label: '4-vifation-2026 (cc-024)', hasRecordedBaseline: true },
-  { url: 'https://www.instagram.com/suzurunberiman/p/Dd6SHRZzxI8/', label: '5-suzurunberiman (new, AC7)', hasRecordedBaseline: false },
-  { url: 'https://www.instagram.com/merapiperformance/p/DdVwNyFATse/', label: '6-merapiperformance (new, AC7)', hasRecordedBaseline: false },
+  { url: 'https://www.instagram.com/p/Fak_Post042/', label: '1-sleman-city-hall-reborn (cc-024)', hasRecordedBaseline: true },
+  { url: 'https://www.instagram.com/p/FakePost041/', label: '2-smi-drum-contest (cc-024)', hasRecordedBaseline: true },
+  { url: 'https://www.instagram.com/p/FakePost036/', label: '3-laridijogja-roundup (cc-024)', hasRecordedBaseline: true },
+  { url: 'https://www.instagram.com/p/FakePost045/', label: '4-vifation-2026 (cc-024)', hasRecordedBaseline: true },
+  { url: 'https://www.instagram.com/fake_account_1/p/FakePost038/', label: '5-suzurunberiman (new, AC7)', hasRecordedBaseline: false },
+  { url: 'https://www.instagram.com/fake_account_2/p/FakePost044/', label: '6-merapiperformance (new, AC7)', hasRecordedBaseline: false },
 ];
 
 interface RunOutcome {

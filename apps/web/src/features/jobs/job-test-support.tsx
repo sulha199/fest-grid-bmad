@@ -21,7 +21,7 @@ export function makeFragment(overrides: Record<string, unknown> = {}): JobProgre
     finishedAt: null,
     deadlineAt: '2026-11-13T14:10:00.000Z',
     completedAfterDeadline: false,
-    subject: { kind: 'POST', accountId: null, platform: null, username: null, displayName: null, profileImageUrl: null, postCount: null, postCode: 'DcntzF0mB7z', postId: 'p1' },
+    subject: { kind: 'POST', accountId: null, platform: null, username: null, displayName: null, profileImageUrl: null, postCount: null, postCode: 'FakePost036', postId: 'p1' },
     steps: [
       { key: 'refresh', state: 'DONE', done: null, total: null },
       { key: 'preview', state: 'CURRENT', done: null, total: null },

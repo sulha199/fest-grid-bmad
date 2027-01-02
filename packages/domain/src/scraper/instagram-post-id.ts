@@ -2,7 +2,7 @@ const SHORTCODE_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz
 const MAX_MEDIA_ID = 2n ** 64n;
 
 /**
- * The numeric media id of an Instagram post, from its URL shortcode (`/p/Cx9uWttkSN/`).
+ * The numeric media id of an Instagram post, from its URL shortcode (`/p/FakePost07/`).
  *
  * The shortcode is the id written in base 64 with the alphabet `A-Za-z0-9-_` (verified on 400 real
  * shortcode and id pairs, 2026-10-31). Ids exceed 2^53, so the result is a `BigInt`: a `number` would

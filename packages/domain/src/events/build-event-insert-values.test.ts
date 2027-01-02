@@ -248,21 +248,21 @@ function messageForSlugTests(): ExtractedEventMessage {
 test('buildEventInsertValues - builds the platform-prefixed slug when the source post is fully resolvable', () => {
   const result = buildEventInsertValues(messageForSlugTests(), {
     platform: 'instagram',
-    platformPostId: 'Cx9uWttkSN',
+    platformPostId: 'FakePost07',
     platformPostType: 'p',
   });
 
-  assert.strictEqual(result.event.slug, 'ig_p_Cx9uWttkSN');
+  assert.strictEqual(result.event.slug, 'ig_p_FakePost07');
 });
 
 test('buildEventInsertValues - carries platformPostType verbatim (e.g. "reel"), never normalized', () => {
   const result = buildEventInsertValues(messageForSlugTests(), {
     platform: 'instagram',
-    platformPostId: 'Cx9uWttkSN',
+    platformPostId: 'FakePost07',
     platformPostType: 'reel',
   });
 
-  assert.strictEqual(result.event.slug, 'ig_reel_Cx9uWttkSN');
+  assert.strictEqual(result.event.slug, 'ig_reel_FakePost07');
 });
 
 test('buildEventInsertValues - omits slug when platformPostId is null (unparseable at scrape time)', () => {
@@ -284,7 +284,7 @@ test('buildEventInsertValues - omits slug when sourcePost is null (post row not 
 test('buildEventInsertValues - omits slug when the platform does not resolve via getPlatformSlug(), never guessing', () => {
   const result = buildEventInsertValues(messageForSlugTests(), {
     platform: 'tiktok',
-    platformPostId: 'Cx9uWttkSN',
+    platformPostId: 'FakePost07',
     platformPostType: 'p',
   });
 
@@ -308,22 +308,22 @@ test('buildEventInsertValues - ordinal 0 with a resolvable sourcePost produces n
   const message: ExtractedEventMessage = { ...messageForSlugTests(), extractionOrdinal: 0 };
   const result = buildEventInsertValues(message, {
     platform: 'instagram',
-    platformPostId: 'Cx9uWttkSN',
+    platformPostId: 'FakePost07',
     platformPostType: 'p',
   });
 
-  assert.strictEqual(result.event.slug, 'ig_p_Cx9uWttkSN');
+  assert.strictEqual(result.event.slug, 'ig_p_FakePost07');
 });
 
 test('buildEventInsertValues - ordinal 2 with a resolvable sourcePost appends the ~2 suffix', () => {
   const message: ExtractedEventMessage = { ...messageForSlugTests(), extractionOrdinal: 2 };
   const result = buildEventInsertValues(message, {
     platform: 'instagram',
-    platformPostId: 'Cx9uWttkSN',
+    platformPostId: 'FakePost07',
     platformPostType: 'p',
   });
 
-  assert.strictEqual(result.event.slug, 'ig_p_Cx9uWttkSN~2');
+  assert.strictEqual(result.event.slug, 'ig_p_FakePost07~2');
 });
 
 test('buildEventInsertValues - ordinal undefined/0 with no resolvable sourcePost still omits the slug key entirely', () => {
@@ -340,7 +340,7 @@ test('buildEventInsertValues - ordinal undefined/0 with no resolvable sourcePost
   const messageOrdinalTwo: ExtractedEventMessage = { ...messageForSlugTests(), extractionOrdinal: 2 };
   const resultUnresolvedPlatform = buildEventInsertValues(messageOrdinalTwo, {
     platform: 'tiktok',
-    platformPostId: 'Cx9uWttkSN',
+    platformPostId: 'FakePost07',
     platformPostType: 'p',
   });
   assert.strictEqual('slug' in resultUnresolvedPlatform.event, false);

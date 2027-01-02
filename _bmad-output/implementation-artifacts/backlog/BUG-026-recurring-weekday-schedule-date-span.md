@@ -9,7 +9,7 @@ captured: 2026-09-11
 ## Capture
 
 Reported by user via `bmad-help` against a real scraped event (Pakuwon Mall Jogja
-"SEPTEMBER FEAST", IG `p/Dcx14Dak8zN`). Caption states the promo is "Valid only from Monday to
+"SEPTEMBER FEAST", IG `p/FakePost037`). Caption states the promo is "Valid only from Monday to
 Wednesday during September 2026" with explicit per-day date lists (Mon: 7/14/21/28, Tue:
 8/15/22/29, Wed: 9/16/23/30). Extraction correctly produced 3 named schedules
 (Monday/Tuesday/Wednesday Special Feast) but each one's `eventStartDate`/`eventEndDate`

@@ -34,10 +34,10 @@ post-URL mode).
 
 This is not a guess/workaround — it's confirmed empirically by Story 3.4d's own Task 1b
 live-run evidence:
-- `3-4d-task1b-runs/run-03-apify-instagram-post-scraper-getpostbyurl-valid.md` (input
-  `{"username": ["https://www.instagram.com/p/Db9-oj1EaiF/"], "dataDetailLevel": "basicData"}`,
+- `3-4d-task1b-runs/run-03-apify-instagram-post-scraper-getpostbyurl-valid.md` (raw output removed) (input
+  `{"username": ["https://www.instagram.com/p/Fak-Post009/"], "dataDetailLevel": "basicData"}`,
   returns the post)
-- `3-4d-task1b-runs/run-04-...-getpostbyurl-invalid.md` (same shape, not-found post)
+- `3-4d-task1b-runs/run-04-...-getpostbyurl-invalid.md` (raw output removed) (same shape, not-found post)
 
 Fixing `instagram-adapter.ts` fixes both call sites named in this bug: `poc-ingestion-preview.ts`
 calls `getScraperAdapter(platform).getPostByUrl(url)` directly, and the resolver's by-URL

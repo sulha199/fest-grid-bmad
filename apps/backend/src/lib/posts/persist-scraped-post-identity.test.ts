@@ -87,7 +87,7 @@ test('persistScrapedPost: platform identity is part of "already exists"', async 
     assert.strictEqual(first.alreadyExisted, false);
 
     const { result: second, names } = await captureEmittedMetrics(() =>
-      persistScrapedPost(base(`https://www.instagram.com/identity.test/p/${code}/`))
+      persistScrapedPost(base(`https://www.instagram.com/fake_account_3/p/${code}/`))
     );
 
     assert.strictEqual(second.alreadyExisted, true);
@@ -102,7 +102,7 @@ test('persistScrapedPost: platform identity is part of "already exists"', async 
     for (const variant of [
       `https://instagram.com/p/${code}`,
       `https://www.instagram.com/p/${code}/?img_index=2`,
-      `https://www.instagram.com/some.other/p/${code}/`,
+      `https://www.instagram.com/fake_account_4/p/${code}/`,
     ]) {
       const again = await persistScrapedPost(base(variant));
       assert.strictEqual(again.alreadyExisted, true, variant);
@@ -117,7 +117,7 @@ test('persistScrapedPost: platform identity is part of "already exists"', async 
     assert.strictEqual(first.post.imageUrl, null);
 
     const second = await persistScrapedPost(
-      base(`https://instagram.com/x.y/p/${code}/`, { imageUrl: 'https://cdn.example.com/a.jpg', videoUrl: 'https://cdn.example.com/a.mp4' })
+      base(`https://instagram.com/fake_account_5/p/${code}/`, { imageUrl: 'https://cdn.example.com/a.jpg', videoUrl: 'https://cdn.example.com/a.mp4' })
     );
     assert.strictEqual(second.alreadyExisted, true);
     assert.strictEqual(second.post.imageUrl, 'https://cdn.example.com/a.jpg');
@@ -191,9 +191,9 @@ test('persistScrapedPost: platform identity is part of "already exists"', async 
     const code = newShortcode();
     const urls = [
       `https://www.instagram.com/p/${code}/`,
-      `https://instagram.com/racer.one/p/${code}`,
+      `https://instagram.com/fake_account_6/p/${code}`,
       `https://www.instagram.com/p/${code}/?utm_source=ig_web_copy_link`,
-      `https://www.instagram.com/racer.two/p/${code}/`,
+      `https://www.instagram.com/fake_account_7/p/${code}/`,
     ];
     const { result: results, names } = await captureEmittedMetrics(() =>
       Promise.all(urls.map((url) => persistScrapedPost(base(url))))
@@ -218,7 +218,7 @@ test('persistScrapedPost: platform identity is part of "already exists"', async 
     const code = newShortcode();
     const first = await persistScrapedPost(base(`https://www.instagram.com/p/${code}/`));
     // A random run id violates the scraper_actor_runs FK on the first insert attempt.
-    const second = await persistScrapedPost(base(`https://instagram.com/fk.user/p/${code}`, { scraperActorRunId: randomUUID() }));
+    const second = await persistScrapedPost(base(`https://instagram.com/fake_account_8/p/${code}`, { scraperActorRunId: randomUUID() }));
     assert.strictEqual(second.alreadyExisted, true);
     assert.strictEqual(second.post.id, first.post.id);
   });

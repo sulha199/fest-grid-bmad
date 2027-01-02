@@ -91,7 +91,7 @@ describe('JobsContent, an ordinary user', () => {
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
     expect(headings).toEqual(['In progress', 'Finished']);
     expect(within(rows[1]).getByText('Took 1 min 20 s', { exact: false })).toBeInTheDocument();
-    expect(within(rows[0]).getByText('Post DcntzF0mB7z')).toBeInTheDocument();
+    expect(within(rows[0]).getByText('Post FakePost036')).toBeInTheDocument();
     // The status is text as well as colour, and the row's link name carries title and status.
     expect(rows[1]).toHaveAccessibleName(/^Open details: .*, Done$/);
     // Ordinary users never see the filter row or an owner line.

@@ -759,10 +759,10 @@ interface EventInfo {
   id: string;
   /**
    * A unique, URL-friendly slug. For events sourced from a social media post, generated as
-   * `{platform-slug}_{postType}_{platformPostId}` (e.g. `ig_p_Cx9uWttkSN`) -- see the Architecture
+   * `{platform-slug}_{postType}_{platformPostId}` (e.g. `ig_p_FakePost07`) -- see the Architecture
    * Spine's AD-16. **(Amended 2026-10-01, AD-16/AD-30)** The slug names the event's **primary**
    * post (`postId`, below). When one post yields several events, every event after the first
-   * (extraction ordinal > 0) appends `~{ordinal}` (e.g. `ig_p_Ddi9wU6RCRQ`, `ig_p_Ddi9wU6RCRQ~2`).
+   * (extraction ordinal > 0) appends `~{ordinal}` (e.g. `ig_p_FakePost045`, `ig_p_FakePost045~2`).
    * When the primary post changes, the event is re-slugged and the old slug permanently redirects
    * to the new one. Events with no resolvable source post fall back to a random hex string
    * (`randomBytes(6).toString('hex')`, the same mechanism previously and incorrectly documented

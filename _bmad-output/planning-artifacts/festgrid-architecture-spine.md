@@ -624,8 +624,8 @@ This document defines the core architectural invariants for the FestDaily applic
     ownership); and gating the event-detail page's primary content render on the oEmbed HTTP round
     trip.
 *   **Rule:**
-    1.  **Slug shape:** `{platformSlug}_{postType}_{platformPostId}` (e.g. `ig_p_Cx9uWttkSN`,
-        `ig_reel_Cx9uWttkSN`), built from `getPlatformSlug()`'s existing output — never a new
+    1.  **Slug shape:** `{platformSlug}_{postType}_{platformPostId}` (e.g. `ig_p_FakePost07`,
+        `ig_reel_FakePost07`), built from `getPlatformSlug()`'s existing output — never a new
         mapping. Parsing splits on the first two `_` occurrences only (`platformSlug` and `postType`
         are both fixed, known vocabularies that never themselves contain `_`); everything after the
         second `_` is the opaque `platformPostId`, which may itself safely contain `_`/`-` since it
@@ -706,7 +706,7 @@ This document defines the core architectural invariants for the FestDaily applic
     8–12 build on top of that work — the dependency Stories 3.6t/3.6v already record.
     8.  **The slug names the primary post.** For an event with a primary post (`events.post_id`,
         AD-30), the slug is the Rule 1 form built from that post, plus `~{ordinal}` when
-        `events.extraction_ordinal > 0` (`ig_p_Ddi9wU6RCRQ`, `ig_p_Ddi9wU6RCRQ~2`). Ordinal 0 keeps
+        `events.extraction_ordinal > 0` (`ig_p_FakePost045`, `ig_p_FakePost045~2`). Ordinal 0 keeps
         the unsuffixed form, so every existing slug is unchanged. This invariant is what keeps
         Rule 6's DB-free oEmbed correct: Rule 6 reads only the id/type segments and ignores the
         ordinal.

@@ -42,7 +42,7 @@ function makePreview(overrides: Partial<ReextractionPreview> = {}): Reextraction
         links: [{ url: 'http://www.gembirunloka.id', label: null }],
         registrationOptions: [],
         schedules: [{ title: 'Race day', startDate: '2026-11-08', endDate: null, isMain: true }],
-        dedup: { tier: ReextractionDedupTier.Mid, score: 0.87, candidateSlug: 'ig_p_DeZE84tha0E', candidateName: 'GembiRun Loka 2026 (race day)' },
+        dedup: { tier: ReextractionDedupTier.Mid, score: 0.87, candidateSlug: 'ig_p_FakePost047', candidateName: 'GembiRun Loka 2026 (race day)' },
       },
     ],
     ...overrides,
@@ -183,16 +183,16 @@ describe('ReextractPreviewResult (AD-40)', () => {
     expect(screen.getByText(/Grouping: single event/)).toBeInTheDocument();
     expect(screen.getByText('GembiRun Loka 2026', { selector: 'span' })).toBeInTheDocument();
     expect(screen.getByTestId('reextract-tier')).toHaveTextContent('Would queue for review 0.87');
-    expect(screen.getByRole('link', { name: 'GembiRun Loka 2026 (race day)' })).toHaveAttribute('href', '/events/ig_p_DeZE84tha0E');
+    expect(screen.getByRole('link', { name: 'GembiRun Loka 2026 (race day)' })).toHaveAttribute('href', '/events/ig_p_FakePost047');
     expect(screen.getByText(/★ Race day: 2026-11-08/)).toBeInTheDocument();
     expect(screen.getByText(/Venue matching in this preview uses the location text only/)).toBeInTheDocument();
   });
 
   it('flags an item whose (post, ordinal) slot is already taken, and a stub', () => {
     const preview = makePreview();
-    preview.events[0] = { ...preview.events[0], alreadyRepresentedBySlug: 'ig_p_Debx7_4FAhC', isStub: true };
+    preview.events[0] = { ...preview.events[0], alreadyRepresentedBySlug: 'ig_p_FakeP_st048', isStub: true };
     render(wrap(<ReextractPreviewResult preview={preview} />));
-    expect(screen.getByRole('link', { name: 'ig_p_Debx7_4FAhC' })).toHaveAttribute('href', '/events/ig_p_Debx7_4FAhC');
+    expect(screen.getByRole('link', { name: 'ig_p_FakeP_st048' })).toHaveAttribute('href', '/events/ig_p_FakeP_st048');
     expect(screen.getByText('Stub')).toBeInTheDocument();
   });
 

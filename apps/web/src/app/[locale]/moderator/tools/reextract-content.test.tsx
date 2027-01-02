@@ -46,17 +46,17 @@ describe('Moderator Tools, Re-extract (Post URL tab) on the shared host (Story 1
   it('Preview starts the job from the typed URL, attaches to it from the start result and opens the progress dialog; nothing is looked up on mount', async () => {
     render(ui());
     expect(log.filter((l) => l.operation === 'ActiveJobs')).toHaveLength(0);
-    await userEvent.type(screen.getByLabelText('Post URL'), ' https://www.instagram.com/p/DcntzF0mB7z/ ');
+    await userEvent.type(screen.getByLabelText('Post URL'), ' https://www.instagram.com/p/FakePost036/ ');
     await userEvent.click(screen.getByRole('button', { name: 'Preview' }));
     const dialog = await screen.findByRole('dialog');
-    expect(log.find((l) => l.operation === 'PreviewPostReextraction')?.variables).toEqual({ url: 'https://www.instagram.com/p/DcntzF0mB7z/' });
+    expect(log.find((l) => l.operation === 'PreviewPostReextraction')?.variables).toEqual({ url: 'https://www.instagram.com/p/FakePost036/' });
     expect(within(dialog).getAllByRole('listitem')[0]).toHaveTextContent('Fetching fresh images');
     expect(screen.queryByText(/Extracting. This can take up to a minute/)).not.toBeInTheDocument();
   });
 
   it('the dialog can be minimized to a chip beside the form and re-opened, and closing never drops the job (no second start)', async () => {
     render(ui());
-    await userEvent.type(screen.getByLabelText('Post URL'), 'https://www.instagram.com/p/DcntzF0mB7z/');
+    await userEvent.type(screen.getByLabelText('Post URL'), 'https://www.instagram.com/p/FakePost036/');
     await userEvent.click(screen.getByRole('button', { name: 'Preview' }));
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Minimize' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
