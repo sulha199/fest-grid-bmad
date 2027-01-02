@@ -34,6 +34,7 @@ import {
 } from '../posts/extraction-cursor-store.js';
 import { resolvePostPublisherOptIn } from '../posts/resolve-post-publisher-opt-in.js';
 import { buildGeminiExtractionRequest } from './build-gemini-request.js';
+import { RemotePortError } from '../ports/remote.js';
 import { buildExtractedEventMessage } from './build-extracted-event-message.js';
 import { createGeocodeSession } from '../geolocation/geocode-session.js';
 import { runPostExtractionCall } from './post-extraction-call.js';
@@ -144,17 +145,12 @@ export async function processExtractionStep(message: ProcessingJobMessage, deps:
     const windowUrls = cursor.unreadImageUrls.slice(0, Math.max(1, cursor.windowSize));
 
     // One window, with the split-and-retry safety net of AD-49 (an at-risk answer is split in half and retried, down to a
-    // single slide). Every request counts toward the bound, persisted before the call (AD-51 Rule 1).
+    // single slide). Every request counts toward the bound, persisted before the model call (AD-51 Rule 1). It is built before
+    // it is counted: building asks the extraction port, which can fail (remote.ts), and that failure must consume nothing.
     const runWindow = async (urls: string[]): Promise<WindowRun> => {
       if (!canMakeRequest(cursor.requestsMade, cursor.unreadAtStart)) {
         throw new ChainStop('request_bound');
       }
-      const counted: ExtractionCursor = { ...cursor, requestsMade: cursor.requestsMade + 1 };
-      if (!(await advanceExtractionCursor(postId, lease(), counted))) {
-        throw new ChainStop('lease_lost');
-      }
-      cursor = counted;
-
       const built = await buildGeminiExtractionRequest(
         {
           postId,
@@ -174,6 +170,11 @@ export async function processExtractionStep(message: ProcessingJobMessage, deps:
             : {}),
         }
       );
+      const counted: ExtractionCursor = { ...cursor, requestsMade: cursor.requestsMade + 1 };
+      if (!(await advanceExtractionCursor(postId, lease(), counted))) {
+        throw new ChainStop('lease_lost');
+      }
+      cursor = counted;
       const result = await deps.callGemini({ ...built.request, provider: 'gemini', subscriberUserIds });
       const maxOutputTokens = built.request.maxOutputTokens ?? env.geminiMaxOutputTokens;
       const outputSignals = classifyGeminiOutput({
@@ -419,6 +420,15 @@ export async function processExtractionStep(message: ProcessingJobMessage, deps:
     if (error instanceof ChainStop && error.reason === 'unusable_response') {
       await endChain(true, 'unusable_response');
       return;
+    }
+    // A port failure before any request of this step was counted: give back the resume attempt that may have queued this step,
+    // so that a long outage of the remote function cannot use up the chain's attempts. Best effort.
+    if (error instanceof RemotePortError && cursor.requestsMade === taken.requestsMade && cursor.resumeAttempts > 0) {
+      try {
+        await advanceExtractionCursor(postId, lease(), { ...cursor, resumeAttempts: cursor.resumeAttempts - 1 });
+      } catch (refundError) {
+        console.error(`[extraction-step] post=${postId} could not give back the resume attempt:`, refundError instanceof Error ? refundError.name : 'unknown');
+      }
     }
     // Anything else (a Gemini or ingestion-queue failure): the chain is left as it is, with its cursor, for the resume pass.
     console.error(`[extraction-step] post=${postId} step failed; the cursor is kept for the resume pass:`, error);
