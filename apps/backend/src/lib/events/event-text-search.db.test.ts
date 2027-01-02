@@ -128,7 +128,7 @@ test('migration 0121: function is IMMUTABLE, indexes exist with the partial pred
   assert.match(def.idx_schedules_performers_trgm, /schedule_performers_search_text\(performers\)/);
   const trg = (await db.execute(sql`select pg_get_triggerdef(oid) as d from pg_trigger where tgname = 'trg_schedules_catalogue_update'`)) as unknown as Array<{ d: string }>;
   assert.match(trg[0].d, /UPDATE OF [^]*\btitle\b[^]* ON /);
-  // `title` is the last member of both tuples of the WHEN clause (OLD side and NEW side)
+  // Postgres stores the row-tuple comparison as an OR of per-column tests: `title` must be compared on the OLD and the NEW side in WHEN
   const when = trg[0].d.slice(trg[0].d.search(/\bWHEN\b/i));
-  assert.match(when, /\(old\.[^]*\bold\.title\) IS DISTINCT FROM \(new\.[^]*\bnew\.title\)/i);
+  assert.match(when, /\bold\.title IS DISTINCT FROM new\.title\b/i);
 });

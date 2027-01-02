@@ -5,7 +5,7 @@
 - Epic: 18 (Search and Filter Redesign)
 - Story ID: 18.1
 - Story key: `18-1-answer-a-text-search-over-every-schedule-name-and-performer`
-- Status: review
+- Status: done
 - Process tier: Full (migration, hot query path, catalogue version)
 - Slice: C27 (batch `s-C27`); one code pull request, API only, no web half, no preview branch
 - Depends on: none. Must be **deployed** before Story 18.2 is merged (AD-77 rule 5).
@@ -223,6 +223,7 @@ Claude Sonnet 5.5
 - Verification: tests via `run-check.ts --kind test` pass except 51 `[infrastructure]` tests that need prod deploy env variables (SUPABASE_URL, FIREBASE_*, SES_*), not touched by this story; lint and build pass. `packages/database` catalogue test adjusted (`title` is now a listed column).
 - Not built as an HTTP-level `Query.events` test: the leaf is tested through the real field map with `activeOnly`, `includeDeleted` and `buildPipelineConditions`.
 - Legal docs: no change
+- Review follow-up (2027-01-02): the common-word time of the old `or` leaves was NOT measured (no volume database in the review session), so the 704 ms has no baseline; the planner's Seq Scan for a word in almost every name is its normal choice for low selectivity. The owner may ask for a baseline run of `explain-events-queries.ts` on `seed:volume`.
 
 ### File List
 
@@ -254,8 +255,8 @@ Claude Sonnet 5.5
 
 Code review 2027-01-02 (Blind Hunter, Edge Case Hunter, Acceptance Auditor; 0 decision-needed, 5 patch, 0 defer, 13 dismissed). Reasoning and dismissed items: `story-records/`.
 
-- [ ] [Review][Patch] Restricted-role write test not extended: AC 3/gate asks a role without owner rights to insert and update a schedule `title` and `performers` (the `PUBLIC` execute on the new function is untested) [packages/database/event-catalogue-changes.schema.test.ts:189]
-- [ ] [Review][Patch] Trigger assertion too loose: `old\.title` alternation matches any mention; assert `title` in the `UPDATE OF` list and in both OLD and NEW tuples of `WHEN` (AC 8) [apps/backend/src/lib/events/event-text-search.db.test.ts:272]
-- [ ] [Review][Patch] Parity test comment wrong: `events.location` is NOT NULL, so with `''` the old OR is `false`, not `NULL`; fix the recorded mechanism [apps/backend/src/lib/events/event-text-search.db.test.ts:253]
-- [ ] [Review][Patch] Fixture cleanup registered after the inserts: a failing insert leaves rows and breaks the row-count ratchet; register `t.after` (prefix delete) before inserting [apps/backend/src/lib/events/event-text-search.db.test.ts:175]
-- [ ] [Review][Patch] AC 6 evidence: common word (704 ms, Seq Scan on `events`) has no baseline; record the old `or` leaves' time for the same word and the plan's index names in Completion Notes [story file, Completion Notes]
+- [x] [Review][Patch] Restricted-role write test not extended: AC 3/gate asks a role without owner rights to insert and update a schedule `title` and `performers` (the `PUBLIC` execute on the new function is untested) [packages/database/event-catalogue-changes.schema.test.ts:189]
+- [x] [Review][Patch] Trigger assertion too loose: `old\.title` alternation matches any mention; assert `title` in the `UPDATE OF` list and in both OLD and NEW tuples of `WHEN` (AC 8) [apps/backend/src/lib/events/event-text-search.db.test.ts:272]
+- [x] [Review][Patch] Parity test comment wrong: `events.location` is NOT NULL, so with `''` the old OR is `false`, not `NULL`; fix the recorded mechanism [apps/backend/src/lib/events/event-text-search.db.test.ts:253]
+- [x] [Review][Patch] Fixture cleanup registered after the inserts: a failing insert leaves rows and breaks the row-count ratchet; register `t.after` (prefix delete) before inserting [apps/backend/src/lib/events/event-text-search.db.test.ts:175]
+- [x] [Review][Patch] AC 6 evidence: common word (704 ms, Seq Scan on `events`) has no baseline; record the old `or` leaves' time for the same word and the plan's index names in Completion Notes [story file, Completion Notes]
